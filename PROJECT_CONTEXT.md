@@ -30,7 +30,7 @@ deploy/                       compose, caddy, prometheus, grafana, loki (Еди�
 docs/adr/                     архитектурные решения
 ```
 
-Go-модуль: `github.com/qor/backend`, Go 1.26.
+Go-модуль: `github.com/mmoldabe-dev/QOR/backend`, Go 1.26.
 
 ## Архитектура
 
@@ -89,8 +89,10 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 ## Команды
 
+Локальный API: в `backend/` скопировать `.env.example` в `.env`, указать `DATABASE_URL` и выполнить `go run ./cmd/api`. API читает `.env` из рабочего каталога, переменные окружения имеют приоритет. Служебные ручки: `/healthz`, `/readyz` (проверка PostgreSQL), `/metrics`.
+
 Планируются в корневом Makefile (Едиге): `make up`, `down`, `gen`, `check`, `deploy`. Пока не созданы.
 
 ## Текущее состояние
 
-Этап 0, Мадияр: созданы структура, `go.mod` и черновик OpenAPI v0. Дальше: ревью OpenAPI с Абаем, каркас backend, миграции (users, funds, fund_members, ledger), `PaymentProvider`, схемы событий, ADR-001 и ADR-002.
+Этап 0, Мадияр: созданы структура, черновик OpenAPI v0 и каркас backend. Дальше: ревью OpenAPI с Абаем, миграции (users, funds, fund_members, ledger), `PaymentProvider`, схемы событий, ADR-001 и ADR-002.
