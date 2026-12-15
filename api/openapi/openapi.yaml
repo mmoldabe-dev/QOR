@@ -1,0 +1,2795 @@
+openapi: 3.0.3
+info:
+  title: QOR API
+  version: 0.1.0
+  description: |
+    Публичный контракт MVP для коллективных фондов на Zcash testnet.
+
+    Все суммы передаются десятичными строками в zatoshi (1 ZEC = 100 000 000 zatoshi).
+    Денежные значения проверяются в диапазоне int64. Баланс считается по проводкам.
+    Временные метки передаются в RFC 3339. Идентификаторы и курсоры непрозрачны для клиента.
+
+    API и web обслуживаются на одном origin. Для методов, меняющих состояние, сервер
+    требует JSON там, где объявлено тело, заголовок X-CSRF-Protection и точное совпадение
+    Origin с origin приложения. Сессионная cookie не передаётся в теле ответов.
+
+    Роли действуют внутри фонда. Owner управляет фондом и ролями. Admin управляет
+    приглашениями, member работает с расходами, restricted может читать и пополнять.
+    Для DKG и FROST дополнительно проверяется участие в соответствующей сессии.
+    Отсутствующий фонд и фонд, в котором у пользователя нет активного членства, дают
+    одинаковый 404. Доступ к кошельку или заявке наследует эту проверку.
+servers:
+- url: /api/v1
+tags:
+- name: Auth
+- name: Funds
+- name: Membership
+- name: Keygen
+- name: Wallet
+- name: Proposals
+- name: Signing
+- name: Events
+security:
+- sessionCookie: []
+paths:
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      operationId: register
+      summary: Зарегистрироваться и начать сессию
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              email: madiyar@example.test
+              password: example-password
+              name: Мадияр
+      responses:
+        '201':
+          description: Пользователь создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 11111111-1111-4111-8111-111111111111
+                email: madiyar@example.test
+                name: Мадияр
+          headers:
+            Set-Cookie:
+              description: Установка браузерной сессии. При успешном входе идентификатор обновляется.
+              schema:
+                type: string
+              example: __Host-qor_session=example-session; Path=/; Secure; HttpOnly; SameSite=Lax
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/EmailConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      operationId: login
+      summary: Начать сессию
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: madiyar@example.test
+              password: example-password
+      responses:
+        '200':
+          description: Сессия создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 11111111-1111-4111-8111-111111111111
+                email: madiyar@example.test
+                name: Мадияр
+          headers:
+            Set-Cookie:
+              description: Установка браузерной сессии. При успешном входе идентификатор обновляется.
+              schema:
+                type: string
+              example: __Host-qor_session=example-session; Path=/; Secure; HttpOnly; SameSite=Lax
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      operationId: logout
+      summary: Завершить сессию
+      description: Удаляет cookie и возвращает 204 также при отсутствии действующей сессии.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Текущая сессия отозвана. Тело ответа пустое.
+          headers:
+            Set-Cookie:
+              description: Удаление сессионной cookie.
+              schema:
+                type: string
+              example: __Host-qor_session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /me:
+    get:
+      tags:
+      - Auth
+      operationId: getMe
+      summary: Получить свой профиль
+      responses:
+        '200':
+          description: Текущий пользователь.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 11111111-1111-4111-8111-111111111111
+                email: madiyar@example.test
+                name: Мадияр
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds:
+    get:
+      tags:
+      - Funds
+      operationId: listFunds
+      summary: Получить свои фонды
+      description: Порядок по времени создания и ID от новых к старым.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница результатов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundPage'
+              example:
+                items:
+                - id: 22222222-2222-4222-8222-222222222222
+                  name: Поездка в Бурабай
+                  type: permanent
+                  status: keygen
+                  threshold: 2
+                  my_role: owner
+                  created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+      - Funds
+      operationId: createFund
+      summary: Создать фонд
+      description: Создатель получает роль owner. Он задаёт порог явно. Для temporary обязательна будущая
+        дата ends_at.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFundRequest'
+            example:
+              name: Поездка в Бурабай
+              threshold: 2
+      responses:
+        '201':
+          description: Фонд создан, кошелёк ожидает DKG.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fund'
+              example:
+                id: 22222222-2222-4222-8222-222222222222
+                name: Поездка в Бурабай
+                type: permanent
+                status: keygen
+                threshold: 2
+                my_role: owner
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/FundConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Funds
+      operationId: getFund
+      summary: Получить фонд
+      responses:
+        '200':
+          description: Фонд и роль текущего пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fund'
+              example:
+                id: 22222222-2222-4222-8222-222222222222
+                name: Поездка в Бурабай
+                type: permanent
+                status: keygen
+                threshold: 2
+                my_role: owner
+                created_at: '2026-12-16T09:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Funds
+      operationId: updateFund
+      summary: Изменить параметры фонда
+      description: Только owner. Порог в этом методе не меняется. ends_at доступно для temporary.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFundRequest'
+            example:
+              name: Бурабай 2027
+      responses:
+        '200':
+          description: Обновлённый фонд.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fund'
+              example:
+                id: 22222222-2222-4222-8222-222222222222
+                name: Бурабай 2027
+                type: permanent
+                status: keygen
+                threshold: 2
+                my_role: owner
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/FundConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/invites:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    post:
+      tags:
+      - Membership
+      operationId: createInvite
+      summary: Создать одноразовое приглашение
+      description: |-
+        Только owner или admin. Web добавляет
+        токен во fragment ссылки приглашения. Ответы с токеном требуют Cache-Control: no-store.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInviteRequest'
+            example:
+              role: member
+      responses:
+        '201':
+          description: Приглашение создано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+              example:
+                id: 77777777-7777-4777-8777-777777777777
+                fund_id: 22222222-2222-4222-8222-222222222222
+                role: member
+                token: k6tiBzR_7emF0dl3Oz9s1vNLDUlNPlct7vFMmjs_JhM
+                expires_at: '2026-12-17T09:00:00Z'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+              example: no-store
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/FundConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /invites/accept:
+    post:
+      tags:
+      - Membership
+      operationId: acceptInvite
+      summary: Принять приглашение
+      description: |-
+        Токен передаётся в JSON. Повторное принятие тем же пользователем возвращает его
+        членство. Приглашение не меняет роль уже существующего участника. Вступление после
+        запуска DKG не добавляет пользователя в выбранный состав подписантов.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInviteRequest'
+            example:
+              token: k6tiBzR_7emF0dl3Oz9s1vNLDUlNPlct7vFMmjs_JhM
+      responses:
+        '200':
+          description: Участник принят.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedInvite'
+              example:
+                fund_id: 22222222-2222-4222-8222-222222222222
+                member:
+                  id: 33333333-3333-4333-8333-333333333333
+                  user_id: 11111111-1111-4111-8111-111111111111
+                  name: Мадияр
+                  role: member
+                  is_signer: false
+                  joined_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/MembershipConflict'
+        '410':
+          $ref: '#/components/responses/InviteExpired'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/members:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Membership
+      operationId: listMembers
+      summary: Получить участников фонда
+      description: Активные участники в порядке вступления и ID, сначала вступившие раньше.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница результатов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberPage'
+              example:
+                items:
+                - id: 33333333-3333-4333-8333-333333333333
+                  user_id: 11111111-1111-4111-8111-111111111111
+                  name: Мадияр
+                  role: owner
+                  is_signer: false
+                  joined_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/members/{member_id}:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    - $ref: '#/components/parameters/MemberId'
+    patch:
+      tags:
+      - Membership
+      operationId: updateMember
+      summary: Изменить роль участника
+      description: |-
+        Только owner. Роль owner не меняется этим методом. Назначение restricted
+        участнику, включённому в текущую DKG или активный ключ, отклоняется.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRequest'
+            example:
+              role: admin
+      responses:
+        '200':
+          description: Обновлённый участник.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+              example:
+                id: 33333333-3333-4333-8333-333333333333
+                user_id: 11111111-1111-4111-8111-111111111111
+                name: Мадияр
+                role: admin
+                is_signer: false
+                joined_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/MembershipConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/keygen:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    post:
+      tags:
+      - Keygen
+      operationId: startKeygen
+      summary: Запустить DKG
+      description: |-
+        Owner запускает церемонию и входит в её состав. Каждый выбранный участник
+        активен и имеет право подписи. В одной активной церемонии состав и идентификаторы
+        фиксируются. После failed или expired можно запустить новую церемонию для фонда
+        без активного ключа.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartKeygenRequest'
+            example:
+              member_ids:
+              - 33333333-3333-4333-8333-333333333333
+              - 33333333-3333-4333-8333-333333333334
+              - 33333333-3333-4333-8333-333333333335
+      responses:
+        '201':
+          description: Церемония запущена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeygenSession'
+              example:
+                id: 55555555-5555-4555-8555-555555555555
+                fund_id: 22222222-2222-4222-8222-222222222222
+                status: round1
+                threshold: 2
+                participants:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  identifier: AQ==
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  identifier: Ag==
+                - member_id: 33333333-3333-4333-8333-333333333335
+                  identifier: Aw==
+                expires_at: '2026-12-16T09:15:00Z'
+                my_received_packages: []
+                my_round1_submitted: false
+                my_round2_submitted: false
+                my_finalized: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/KeygenConflict'
+        '422':
+          $ref: '#/components/responses/InvalidKeygenInput'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /keygen/{keygen_session_id}:
+    parameters:
+    - $ref: '#/components/parameters/KeygenSessionId'
+    get:
+      tags:
+      - Keygen
+      operationId: getKeygen
+      summary: Получить состояние DKG
+      description: |-
+        Доступно участникам церемонии. Общие пакеты и транспортные публичные ключи первого
+        раунда доступны при переходе во второй раунд. my_received_packages содержит
+        только шифротексты, адресованные текущему участнику.
+      responses:
+        '200':
+          description: Церемония и пакеты текущего участника.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeygenSession'
+              example:
+                id: 55555555-5555-4555-8555-555555555555
+                fund_id: 22222222-2222-4222-8222-222222222222
+                status: round1
+                threshold: 2
+                participants:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  identifier: AQ==
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  identifier: Ag==
+                - member_id: 33333333-3333-4333-8333-333333333335
+                  identifier: Aw==
+                expires_at: '2026-12-16T09:15:00Z'
+                my_received_packages: []
+                my_round1_submitted: false
+                my_round2_submitted: false
+                my_finalized: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /keygen/{keygen_session_id}/round1:
+    parameters:
+    - $ref: '#/components/parameters/KeygenSessionId'
+    post:
+      tags:
+      - Keygen
+      operationId: submitKeygenRound1
+      summary: Отправить публичный пакет DKG
+      description: Принятый пакет неизменяем. Сервер берёт идентификатор отправителя из сессии.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeygenRound1Request'
+            example:
+              public_package: AQIDBA==
+              transport_public_key: AQIDBA==
+      responses:
+        '200':
+          description: Первый раунд принят.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeygenSession'
+              example:
+                id: 55555555-5555-4555-8555-555555555555
+                fund_id: 22222222-2222-4222-8222-222222222222
+                status: round1
+                threshold: 2
+                participants:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  identifier: AQ==
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  identifier: Ag==
+                - member_id: 33333333-3333-4333-8333-333333333335
+                  identifier: Aw==
+                expires_at: '2026-12-16T09:15:00Z'
+                my_received_packages: []
+                my_round1_submitted: true
+                my_round2_submitted: false
+                my_finalized: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/KeygenConflict'
+        '422':
+          $ref: '#/components/responses/InvalidKeygenInput'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /keygen/{keygen_session_id}/round2:
+    parameters:
+    - $ref: '#/components/parameters/KeygenSessionId'
+    post:
+      tags:
+      - Keygen
+      operationId: submitKeygenRound2
+      summary: Отправить пакеты второго раунда DKG
+      description: |-
+        Браузер шифрует отдельный пакет для каждого другого участника, привязывая его
+        к идентификаторам текущей церемонии, отправителя и получателя. Сервер атомарно
+        принимает ровно один пакет для каждого другого участника. Доли ключа, приватный
+        ключ транспорта и открытые пакеты второго раунда через API не передаются.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeygenRound2Request'
+            example:
+              packages:
+              - recipient_member_id: 33333333-3333-4333-8333-333333333334
+                encrypted_package: AQIDBA==
+              - recipient_member_id: 33333333-3333-4333-8333-333333333335
+                encrypted_package: AQIDBA==
+      responses:
+        '200':
+          description: Второй раунд принят.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeygenSession'
+              example:
+                id: 55555555-5555-4555-8555-555555555555
+                fund_id: 22222222-2222-4222-8222-222222222222
+                status: round2
+                threshold: 2
+                participants:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  identifier: AQ==
+                  round1_package: AQIDBA==
+                  transport_public_key: AQIDBA==
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  identifier: Ag==
+                  round1_package: AQIDBA==
+                  transport_public_key: AQIDBA==
+                - member_id: 33333333-3333-4333-8333-333333333335
+                  identifier: Aw==
+                  round1_package: AQIDBA==
+                  transport_public_key: AQIDBA==
+                expires_at: '2026-12-16T09:15:00Z'
+                my_received_packages: []
+                my_round1_submitted: true
+                my_round2_submitted: true
+                my_finalized: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/KeygenConflict'
+        '422':
+          $ref: '#/components/responses/InvalidKeygenInput'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /keygen/{keygen_session_id}/finalize:
+    parameters:
+    - $ref: '#/components/parameters/KeygenSessionId'
+    post:
+      tags:
+      - Keygen
+      operationId: finalizeKeygen
+      summary: Подтвердить публичный результат DKG
+      description: |-
+        Участник локально проверяет результат и сохраняет зашифрованную долю до подтверждения.
+        Все участники должны подтвердить согласованный публичный пакет. Фонд становится
+        active, а DKG completed только после успешной регистрации кошелька.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeygenFinalizeRequest'
+            example:
+              group_public_package: AQIDBA==
+      responses:
+        '200':
+          description: Публичный результат принят.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeygenSession'
+              example:
+                id: 55555555-5555-4555-8555-555555555555
+                fund_id: 22222222-2222-4222-8222-222222222222
+                status: registering_wallet
+                threshold: 2
+                participants:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  identifier: AQ==
+                  round1_package: AQIDBA==
+                  transport_public_key: AQIDBA==
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  identifier: Ag==
+                  round1_package: AQIDBA==
+                  transport_public_key: AQIDBA==
+                - member_id: 33333333-3333-4333-8333-333333333335
+                  identifier: Aw==
+                  round1_package: AQIDBA==
+                  transport_public_key: AQIDBA==
+                expires_at: '2026-12-16T09:15:00Z'
+                my_received_packages:
+                - sender_member_id: 33333333-3333-4333-8333-333333333334
+                  encrypted_package: AQIDBA==
+                - sender_member_id: 33333333-3333-4333-8333-333333333335
+                  encrypted_package: AQIDBA==
+                my_round1_submitted: true
+                my_round2_submitted: true
+                my_finalized: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/KeygenConflict'
+        '422':
+          $ref: '#/components/responses/InvalidKeygenInput'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/balance:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Wallet
+      operationId: getFundBalance
+      summary: Получить баланс фонда
+      responses:
+        '200':
+          description: Состояние подтверждённых средств и ожидаемых пополнений.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Balance'
+              example:
+                available_zat: '150000000'
+                pots_zat: '20000000'
+                outgoing_hold_zat: '10015000'
+                guarantee_hold_zat: '0'
+                pending_incoming_zat: '5000000'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/WalletNotReady'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/deposit-address:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Wallet
+      operationId: getDepositAddress
+      summary: Получить свой адрес пополнения
+      description: Адрес закреплён за текущим участником и кошельком фонда.
+      responses:
+        '200':
+          description: Адрес пополнения текущего участника.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepositAddress'
+              example:
+                network: testnet
+                address: utest1exampleaddressforprism
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/WalletNotReady'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /funds/{fund_id}/transactions:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Wallet
+      operationId: listFundTransactions
+      summary: Получить операции кошелька фонда
+      description: Порядок по времени обнаружения и txid от новых к старым.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница результатов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPage'
+              example:
+                items:
+                - txid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  direction: incoming
+                  amount_zat: '150000000'
+                  confirmations: 3
+                  status: confirmed
+                  detected_at: '2026-12-16T09:00:00Z'
+                  my_deposit_zat: '150000000'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/WalletNotReady'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/proposals:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Proposals
+      operationId: listProposals
+      summary: Получить заявки фонда
+      description: Порядок по времени создания и ID от новых к старым. Возвращает заявки всех статусов.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница результатов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProposalPage'
+              example:
+                items:
+                - amount_zat: '10000000'
+                  max_fee_zat: '15000'
+                  recipient: utest1examplerecipientforprism
+                  purpose: Жильё
+                  expires_at: '2026-12-17T09:00:00Z'
+                  id: 44444444-4444-4444-8444-444444444444
+                  fund_id: 22222222-2222-4222-8222-222222222222
+                  author_member_id: 33333333-3333-4333-8333-333333333333
+                  kind: spend
+                  version: 1
+                  status: voting
+                  created_at: '2026-12-16T09:00:00Z'
+                  votes:
+                    approvals: 0
+                    rejections: 0
+                    eligible: 3
+                    threshold: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+      - Proposals
+      operationId: createProposal
+      summary: Создать заявку на расход
+      description: |-
+        Активный участник с ролью owner, admin или member может создать заявку
+        в активном фонде. Адрес проверяется для testnet. expires_at должен быть в будущем.
+        amount_zat + max_fee_zat должны помещаться в int64. При одобрении эта сумма
+        резервируется атомарно. После подтверждения неиспользованная часть резерва возвращается.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProposalRequest'
+            example:
+              amount_zat: '10000000'
+              max_fee_zat: '15000'
+              recipient: utest1examplerecipientforprism
+              purpose: Жильё
+              expires_at: '2026-12-17T09:00:00Z'
+      responses:
+        '201':
+          description: Заявка создана, голосование открыто.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+              example:
+                amount_zat: '10000000'
+                max_fee_zat: '15000'
+                recipient: utest1examplerecipientforprism
+                purpose: Жильё
+                expires_at: '2026-12-17T09:00:00Z'
+                id: 44444444-4444-4444-8444-444444444444
+                fund_id: 22222222-2222-4222-8222-222222222222
+                author_member_id: 33333333-3333-4333-8333-333333333333
+                kind: spend
+                version: 1
+                status: voting
+                created_at: '2026-12-16T09:00:00Z'
+                votes:
+                  approvals: 0
+                  rejections: 0
+                  eligible: 3
+                  threshold: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ProposalConflict'
+        '422':
+          $ref: '#/components/responses/InvalidProposal'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /proposals/{proposal_id}:
+    parameters:
+    - $ref: '#/components/parameters/ProposalId'
+    get:
+      tags:
+      - Proposals
+      operationId: getProposal
+      summary: Получить заявку и прогресс голосования
+      responses:
+        '200':
+          description: Заявка с прогрессом голосования текущей версии.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+              example:
+                amount_zat: '10000000'
+                max_fee_zat: '15000'
+                recipient: utest1examplerecipientforprism
+                purpose: Жильё
+                expires_at: '2026-12-17T09:00:00Z'
+                id: 44444444-4444-4444-8444-444444444444
+                fund_id: 22222222-2222-4222-8222-222222222222
+                author_member_id: 33333333-3333-4333-8333-333333333333
+                kind: spend
+                version: 1
+                status: voting
+                created_at: '2026-12-16T09:00:00Z'
+                votes:
+                  approvals: 0
+                  rejections: 0
+                  eligible: 3
+                  threshold: 2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Proposals
+      operationId: updateProposal
+      summary: Изменить заявку
+      description: |-
+        Только автор до одобрения, пока состояние voting или insufficient_funds и срок
+        ещё не истёк. Любое фактическое изменение повышает version, сбрасывает голоса и
+        commitments и возвращает заявку в voting. Повтор текущих значений с актуальной
+        версией ничего не меняет. Устаревшая версия даёт 409 proposal_changed.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProposalRequest'
+            example:
+              version: 1
+              purpose: Аванс за жильё
+      responses:
+        '200':
+          description: Изменённая заявка.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+              example:
+                amount_zat: '10000000'
+                max_fee_zat: '15000'
+                recipient: utest1examplerecipientforprism
+                purpose: Аванс за жильё
+                expires_at: '2026-12-17T09:00:00Z'
+                id: 44444444-4444-4444-8444-444444444444
+                fund_id: 22222222-2222-4222-8222-222222222222
+                author_member_id: 33333333-3333-4333-8333-333333333333
+                kind: spend
+                version: 2
+                status: voting
+                created_at: '2026-12-16T09:00:00Z'
+                votes:
+                  approvals: 0
+                  rejections: 0
+                  eligible: 3
+                  threshold: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ProposalConflict'
+        '422':
+          $ref: '#/components/responses/InvalidProposal'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /proposals/{proposal_id}/cancel:
+    parameters:
+    - $ref: '#/components/parameters/ProposalId'
+    post:
+      tags:
+      - Proposals
+      operationId: cancelProposal
+      summary: Отменить заявку
+      description: |-
+        Только автор до одобрения в voting или insufficient_funds. Если одобрение
+        выиграло гонку с отменой, сервер вернёт конфликт и сохранит резерв.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelProposalRequest'
+            example:
+              version: 1
+      responses:
+        '200':
+          description: Заявка отменена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+              example:
+                amount_zat: '10000000'
+                max_fee_zat: '15000'
+                recipient: utest1examplerecipientforprism
+                purpose: Жильё
+                expires_at: '2026-12-17T09:00:00Z'
+                id: 44444444-4444-4444-8444-444444444444
+                fund_id: 22222222-2222-4222-8222-222222222222
+                author_member_id: 33333333-3333-4333-8333-333333333333
+                kind: spend
+                version: 1
+                status: cancelled
+                created_at: '2026-12-16T09:00:00Z'
+                votes:
+                  approvals: 0
+                  rejections: 0
+                  eligible: 3
+                  threshold: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ProposalConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /proposals/{proposal_id}/votes:
+    parameters:
+    - $ref: '#/components/parameters/ProposalId'
+    post:
+      tags:
+      - Proposals
+      operationId: castVote
+      summary: Проголосовать по заявке
+      description: |-
+        Голосуют участники активного ключа. Один неизменяемый голос на участника
+        и версию. Для approve создайте одноразовые nonces в браузере и передайте только
+        commitment. Для reject commitment запрещён. По достижении порога сервер
+        атомарно проверяет баланс и резервирует сумму с максимальной комиссией.
+        При нехватке средств голос сохраняется, статус становится insufficient_funds.
+        При росте доступного остатка сервер повторяет проверку до expires_at.
+        Если порог недостижим из-за reject, заявка переходит в rejected.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CastVoteRequest'
+            example:
+              proposal_version: 1
+              decision: approve
+              commitment: AQIDBA==
+      responses:
+        '200':
+          description: Голос принят. Возвращается актуальное состояние заявки на момент приёма.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+              example:
+                amount_zat: '10000000'
+                max_fee_zat: '15000'
+                recipient: utest1examplerecipientforprism
+                purpose: Жильё
+                expires_at: '2026-12-17T09:00:00Z'
+                id: 44444444-4444-4444-8444-444444444444
+                fund_id: 22222222-2222-4222-8222-222222222222
+                author_member_id: 33333333-3333-4333-8333-333333333333
+                kind: spend
+                version: 1
+                status: approved
+                created_at: '2026-12-16T09:00:00Z'
+                votes:
+                  approvals: 2
+                  rejections: 0
+                  eligible: 3
+                  threshold: 2
+                  my_decision: approve
+                signing_session_id: 66666666-6666-4666-8666-666666666666
+                signing_expires_at: '2026-12-16T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ProposalConflict'
+        '422':
+          $ref: '#/components/responses/InvalidSigningInput'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /signing/{signing_session_id}:
+    parameters:
+    - $ref: '#/components/parameters/SigningSessionId'
+    get:
+      tags:
+      - Signing
+      operationId: getSigningSession
+      summary: Получить состояние сессии подписи
+      description: |-
+        Только выбранный подписант. После переподключения клиент находит текущую
+        сессию через GET /proposals/{proposal_id}. Первый раунд первой сессии может
+        использовать commitments из голосования. До попытки отправки просроченную сессию
+        можно заменить сессией из участников, проголосовавших за. Резерв сохраняется,
+        требуются свежие commitments. Когда истекает signing_expires_at и попыток отправки
+        не было, заявка завершается как failed и резерв возвращается. После возможной
+        отправки повторная сборка и освобождение резерва допустимы только при
+        однозначном подтверждении того, что предыдущая транзакция уже не может пройти.
+      responses:
+        '200':
+          description: Текущая сессия и прогресс выбранного подписанта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningSession'
+              example:
+                id: 66666666-6666-4666-8666-666666666666
+                proposal_id: 44444444-4444-4444-8444-444444444444
+                proposal_version: 1
+                status: collecting_shares
+                signer_member_ids:
+                - 33333333-3333-4333-8333-333333333333
+                - 33333333-3333-4333-8333-333333333334
+                deadline: '2026-12-16T09:15:00Z'
+                intent:
+                  network: testnet
+                  recipient: utest1examplerecipientforprism
+                  amount_zat: '10000000'
+                  max_fee_zat: '15000'
+                my_commitment_submitted: true
+                my_share_submitted: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /signing/{signing_session_id}/commitments:
+    parameters:
+    - $ref: '#/components/parameters/SigningSessionId'
+    post:
+      tags:
+      - Signing
+      operationId: submitSigningCommitment
+      summary: Отправить свежий commitment для сессии подписи
+      description: |-
+        Только выбранный подписант в collecting_commitments. Для новой сессии создайте
+        новые nonces. Принятый commitment нельзя заменить, а ранее использованные
+        commitments нельзя переносить между сессиями.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SigningCommitmentRequest'
+            example:
+              commitment: AQIDBA==
+      responses:
+        '200':
+          description: Commitment принят.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningSession'
+              example:
+                id: 66666666-6666-4666-8666-666666666666
+                proposal_id: 44444444-4444-4444-8444-444444444444
+                proposal_version: 1
+                status: collecting_commitments
+                signer_member_ids:
+                - 33333333-3333-4333-8333-333333333333
+                - 33333333-3333-4333-8333-333333333334
+                deadline: '2026-12-16T09:15:00Z'
+                intent:
+                  network: testnet
+                  recipient: utest1examplerecipientforprism
+                  amount_zat: '10000000'
+                  max_fee_zat: '15000'
+                my_commitment_submitted: true
+                my_share_submitted: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SigningConflict'
+        '422':
+          $ref: '#/components/responses/InvalidSigningInput'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /signing/{signing_session_id}/package:
+    parameters:
+    - $ref: '#/components/parameters/SigningSessionId'
+    get:
+      tags:
+      - Signing
+      operationId: getSigningPackage
+      summary: Получить пакет подписи
+      description: |-
+        Для действующей сессии в collecting_shares. До готовности вернётся 409
+        signing_round_not_ready. Просроченный либо закрытый сеанс даёт 409
+        signing_session_closed.
+      responses:
+        '200':
+          description: Пакет доступен выбранному подписанту.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningPackage'
+              example:
+                session_id: 66666666-6666-4666-8666-666666666666
+                proposal_id: 44444444-4444-4444-8444-444444444444
+                proposal_version: 1
+                deadline: '2026-12-16T09:15:00Z'
+                intent:
+                  network: testnet
+                  recipient: utest1examplerecipientforprism
+                  amount_zat: '10000000'
+                  max_fee_zat: '15000'
+                fee_zat: '10000'
+                verification_payload: AQIDBA==
+                package: AQIDBA==
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SigningConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /signing/{signing_session_id}/shares:
+    parameters:
+    - $ref: '#/components/parameters/SigningSessionId'
+    post:
+      tags:
+      - Signing
+      operationId: submitSignatureShare
+      summary: Отправить частичную подпись
+      description: |-
+        Только выбранный подписант. Ключ идемпотентности и готовую подпись можно
+        сохранить до подтверждения приёма, чтобы повторить HTTP-запрос. Повтор запроса
+        отправляет ту же подпись. Использованные nonces удаляются в браузере после
+        локальной подписи и никогда не передаются на сервер.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignatureShareRequest'
+            example:
+              signature_share: AQIDBA==
+      responses:
+        '200':
+          description: Частичная подпись принята. Отправка в сеть отслеживается по заявке.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningSession'
+              example:
+                id: 66666666-6666-4666-8666-666666666666
+                proposal_id: 44444444-4444-4444-8444-444444444444
+                proposal_version: 1
+                status: collecting_shares
+                signer_member_ids:
+                - 33333333-3333-4333-8333-333333333333
+                - 33333333-3333-4333-8333-333333333334
+                deadline: '2026-12-16T09:15:00Z'
+                intent:
+                  network: testnet
+                  recipient: utest1examplerecipientforprism
+                  amount_zat: '10000000'
+                  max_fee_zat: '15000'
+                my_commitment_submitted: true
+                my_share_submitted: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SigningConflict'
+        '422':
+          $ref: '#/components/responses/InvalidSigningInput'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /ws:
+    get:
+      tags:
+      - Events
+      operationId: connectEvents
+      summary: Подключиться к событиям фонда
+      description: |-
+        WebSocket использует сессионную cookie и проверяет origin. Сервер публикует
+        только события доступных пользователю фондов, а персональные события подписи
+        адресует выбранным подписантам. После переподключения клиент перечитывает
+        состояние через REST. Формат сообщений задаётся схемами событий отдельно.
+      responses:
+        '101':
+          description: Соединение переключено на WebSocket. HTTP-тело отсутствует.
+          headers:
+            Upgrade:
+              schema:
+                type: string
+                enum:
+                - websocket
+              example: websocket
+            Connection:
+              schema:
+                type: string
+                enum:
+                - Upgrade
+              example: Upgrade
+            Sec-WebSocket-Accept:
+              schema:
+                type: string
+              example: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-qor_session
+      description: Сессионная cookie с Secure, HttpOnly, SameSite=Lax и Path=/.
+  parameters:
+    FundId:
+      name: fund_id
+      in: path
+      description: Идентификатор фонда.
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    MemberId:
+      name: member_id
+      in: path
+      description: Идентификатор участника внутри фонда.
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    ProposalId:
+      name: proposal_id
+      in: path
+      description: Идентификатор заявки.
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    KeygenSessionId:
+      name: keygen_session_id
+      in: path
+      description: Идентификатор церемонии DKG.
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    SigningSessionId:
+      name: signing_session_id
+      in: path
+      description: Идентификатор сессии подписи.
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    Cursor:
+      name: cursor
+      in: query
+      description: Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров.
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2048
+    Limit:
+      name: limit
+      in: query
+      description: Максимум элементов в странице.
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 20
+    Csrf:
+      name: X-CSRF-Protection
+      in: header
+      description: Для запроса с доверенного origin передайте 1.
+      required: true
+      schema:
+        type: string
+        enum:
+        - '1'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: |-
+        Ключ уникален для пользователя и операции, включая целевой ресурс.
+        Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+        ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+        Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+        Для нового пользовательского действия сгенерируйте новый ключ.
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: ^[A-Za-z0-9._~-]+$
+  responses:
+    BadRequest:
+      description: Некорректный запрос.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_request
+    Unauthorized:
+      description: Нужна действующая сессия.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            code: authentication_required
+    InvalidCredentials:
+      description: Пара email/пароль не прошла проверку.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            code: invalid_credentials
+    Forbidden:
+      description: Недостаточно прав или запрос не прошёл CSRF-проверку.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            permission_denied:
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                code: permission_denied
+            csrf_failed:
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                code: csrf_failed
+    NotFound:
+      description: Ресурс отсутствует или недоступен текущему пользователю.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: not_found
+    EmailConflict:
+      description: Email уже зарегистрирован.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: email_in_use
+    FundConflict:
+      description: Текущее состояние фонда не допускает операцию.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            fund_state_conflict:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: fund_state_conflict
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    MembershipConflict:
+      description: Роль или состояние приглашения не допускают операцию.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            membership_conflict:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: membership_conflict
+            signer_roster_locked:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: signer_roster_locked
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    KeygenConflict:
+      description: Церемония или раунд недоступны в текущем состоянии.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            keygen_round_closed:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: keygen_round_closed
+            keygen_roster_changed:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: keygen_roster_changed
+            keygen_result_conflict:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: keygen_result_conflict
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    WalletNotReady:
+      description: Кошелёк фонда ещё не готов.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: wallet_not_ready
+    ProposalConflict:
+      description: Заявка изменилась или операция для неё сейчас недоступна.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            proposal_changed:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: proposal_changed
+            proposal_state_conflict:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: proposal_state_conflict
+            fund_state_conflict:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: fund_state_conflict
+            vote_already_cast:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: vote_already_cast
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    SigningConflict:
+      description: Сессия истекла или раунд пока недоступен.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            signing_round_not_ready:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: signing_round_not_ready
+            signing_session_closed:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: signing_session_closed
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    InviteExpired:
+      description: Срок действия приглашения истёк или оно уже использовано другим пользователем.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Gone
+            status: 410
+            code: invite_unavailable
+    InvalidProposal:
+      description: Некорректные параметры расхода.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            invalid_recipient:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: invalid_recipient
+            invalid_amount:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: invalid_amount
+            invalid_fee_limit:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: invalid_fee_limit
+    InvalidKeygenInput:
+      description: Некорректный состав церемонии или пакет DKG.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            invalid_keygen_roster:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: invalid_keygen_roster
+            invalid_keygen_package:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: invalid_keygen_package
+    InvalidSigningInput:
+      description: Commitment или частичная подпись не прошли проверку.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            invalid_commitment:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: invalid_commitment
+            invalid_signature_share:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: invalid_signature_share
+    Unavailable:
+      description: Сервис временно недоступен.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: service_unavailable
+    InternalError:
+      description: Внутренняя ошибка сервера.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            code: internal_error
+    RateLimited:
+      description: Слишком много запросов.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+          example: 60
+          description: Через сколько секунд можно повторить запрос.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            code: rate_limited
+  schemas:
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457). Для обработки ошибок используйте code.
+      required:
+      - type
+      - title
+      - status
+      - code
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+    Id:
+      type: string
+      format: uuid
+    Timestamp:
+      type: string
+      format: date-time
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+    Password:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 128
+      writeOnly: true
+    FundName:
+      type: string
+      minLength: 1
+      maxLength: 100
+    Address:
+      type: string
+      minLength: 1
+      maxLength: 512
+      description: Адрес Zcash testnet.
+    Zatoshi:
+      type: string
+      pattern: ^(0|[1-9][0-9]{0,18})$
+      maxLength: 19
+      description: Целое число от 0 до 9223372036854775807 в виде десятичной строки.
+    PositiveZatoshi:
+      type: string
+      pattern: ^[1-9][0-9]{0,18}$
+      maxLength: 19
+      description: Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+    Threshold:
+      type: integer
+      format: int32
+      minimum: 2
+    ProposalVersion:
+      type: integer
+      format: int32
+      minimum: 1
+    Role:
+      type: string
+      enum:
+      - owner
+      - admin
+      - member
+      - restricted
+    AssignableRole:
+      type: string
+      enum:
+      - admin
+      - member
+      - restricted
+    InviteRole:
+      type: string
+      enum:
+      - member
+      - restricted
+    FundType:
+      type: string
+      enum:
+      - permanent
+      - temporary
+      - family
+    FundStatus:
+      type: string
+      enum:
+      - keygen
+      - active
+      - closing
+      - closed
+    KeygenStatus:
+      type: string
+      enum:
+      - round1
+      - round2
+      - finalizing
+      - registering_wallet
+      - completed
+      - failed
+      - expired
+    ProposalStatus:
+      type: string
+      enum:
+      - voting
+      - approved
+      - insufficient_funds
+      - rejected
+      - cancelled
+      - expired
+      - signing
+      - broadcast
+      - confirmed
+      - failed
+    SigningStatus:
+      type: string
+      enum:
+      - collecting_commitments
+      - preparing_package
+      - collecting_shares
+      - broadcasting
+      - broadcast
+      - expired
+      - failed
+    VoteDecision:
+      type: string
+      enum:
+      - approve
+      - reject
+    Txid:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    InviteToken:
+      type: string
+      minLength: 32
+      maxLength: 128
+      pattern: ^[A-Za-z0-9_-]+$
+      description: Одноразовый URL-safe токен. Не записывать в логи.
+    OpaqueBytes:
+      type: string
+      format: byte
+      minLength: 4
+      maxLength: 1048576
+      description: Стандартный base64 с padding. Формат байтов согласуется с signer-wasm.
+    User:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - email
+      - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          $ref: '#/components/schemas/Email'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - password
+      - name
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          $ref: '#/components/schemas/Password'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - password
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 128
+          writeOnly: true
+    Fund:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - type
+      - status
+      - threshold
+      - my_role
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/FundName'
+        type:
+          $ref: '#/components/schemas/FundType'
+        status:
+          $ref: '#/components/schemas/FundStatus'
+        threshold:
+          $ref: '#/components/schemas/Threshold'
+        my_role:
+          $ref: '#/components/schemas/Role'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        ends_at:
+          $ref: '#/components/schemas/Timestamp'
+        keygen_session_id:
+          $ref: '#/components/schemas/Id'
+    CreateFundRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - threshold
+      properties:
+        name:
+          $ref: '#/components/schemas/FundName'
+        threshold:
+          $ref: '#/components/schemas/Threshold'
+        type:
+          type: string
+          enum:
+          - permanent
+          - temporary
+          - family
+          default: permanent
+        ends_at:
+          $ref: '#/components/schemas/Timestamp'
+    UpdateFundRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          $ref: '#/components/schemas/FundName'
+        ends_at:
+          $ref: '#/components/schemas/Timestamp'
+    FundPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Fund'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    Member:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - user_id
+      - name
+      - role
+      - is_signer
+      - joined_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        user_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role:
+          $ref: '#/components/schemas/Role'
+        is_signer:
+          type: boolean
+        joined_at:
+          $ref: '#/components/schemas/Timestamp'
+    Invite:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fund_id
+      - role
+      - token
+      - expires_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        role:
+          $ref: '#/components/schemas/InviteRole'
+        token:
+          $ref: '#/components/schemas/InviteToken'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+    CreateInviteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - role
+      properties:
+        role:
+          $ref: '#/components/schemas/InviteRole'
+    AcceptInviteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - token
+      properties:
+        token:
+          $ref: '#/components/schemas/InviteToken'
+    AcceptedInvite:
+      type: object
+      additionalProperties: false
+      required:
+      - fund_id
+      - member
+      properties:
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        member:
+          $ref: '#/components/schemas/Member'
+    UpdateMemberRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - role
+      properties:
+        role:
+          $ref: '#/components/schemas/AssignableRole'
+    MemberPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    StartKeygenRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - member_ids
+      properties:
+        member_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 2
+          uniqueItems: true
+          description: Явный список участников с правом подписи. Длина должна быть не меньше порога фонда.
+    KeygenParticipant:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - identifier
+      properties:
+        member_id:
+          $ref: '#/components/schemas/Id'
+        identifier:
+          $ref: '#/components/schemas/OpaqueBytes'
+        transport_public_key:
+          $ref: '#/components/schemas/OpaqueBytes'
+        round1_package:
+          $ref: '#/components/schemas/OpaqueBytes'
+    KeygenEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - recipient_member_id
+      - encrypted_package
+      properties:
+        recipient_member_id:
+          $ref: '#/components/schemas/Id'
+        encrypted_package:
+          $ref: '#/components/schemas/OpaqueBytes'
+    InboundKeygenEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - sender_member_id
+      - encrypted_package
+      properties:
+        sender_member_id:
+          $ref: '#/components/schemas/Id'
+        encrypted_package:
+          $ref: '#/components/schemas/OpaqueBytes'
+    KeygenSession:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fund_id
+      - status
+      - threshold
+      - participants
+      - expires_at
+      - my_received_packages
+      - my_round1_submitted
+      - my_round2_submitted
+      - my_finalized
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          $ref: '#/components/schemas/KeygenStatus'
+        threshold:
+          $ref: '#/components/schemas/Threshold'
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeygenParticipant'
+          minItems: 2
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        my_received_packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/InboundKeygenEnvelope'
+        my_round1_submitted:
+          type: boolean
+        my_round2_submitted:
+          type: boolean
+        my_finalized:
+          type: boolean
+    KeygenRound1Request:
+      type: object
+      additionalProperties: false
+      required:
+      - public_package
+      - transport_public_key
+      properties:
+        public_package:
+          $ref: '#/components/schemas/OpaqueBytes'
+        transport_public_key:
+          $ref: '#/components/schemas/OpaqueBytes'
+    KeygenRound2Request:
+      type: object
+      additionalProperties: false
+      required:
+      - packages
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeygenEnvelope'
+          minItems: 1
+    KeygenFinalizeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - group_public_package
+      properties:
+        group_public_package:
+          $ref: '#/components/schemas/OpaqueBytes'
+    Balance:
+      type: object
+      additionalProperties: false
+      description: Зарезервированные суммы уже исключены из available_zat. pending_incoming_zat ещё не
+        зачислено.
+      required:
+      - available_zat
+      - pots_zat
+      - outgoing_hold_zat
+      - guarantee_hold_zat
+      - pending_incoming_zat
+      properties:
+        available_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        pots_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        outgoing_hold_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        guarantee_hold_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        pending_incoming_zat:
+          $ref: '#/components/schemas/Zatoshi'
+    DepositAddress:
+      type: object
+      additionalProperties: false
+      required:
+      - network
+      - address
+      properties:
+        network:
+          type: string
+          enum:
+          - testnet
+        address:
+          $ref: '#/components/schemas/Address'
+    ChainTransaction:
+      type: object
+      additionalProperties: false
+      description: |-
+        Одна запись на фонд и txid. Для входящей транзакции amount_zat суммирует
+        выходы фонда. my_deposit_zat указывает часть на адрес текущего участника, если она есть.
+        Для исходящей транзакции amount_zat исключает сдачу и комиссию.
+      required:
+      - txid
+      - direction
+      - amount_zat
+      - confirmations
+      - status
+      - detected_at
+      properties:
+        txid:
+          $ref: '#/components/schemas/Txid'
+        direction:
+          type: string
+          enum:
+          - incoming
+          - outgoing
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        fee_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        confirmations:
+          type: integer
+          format: int32
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          - failed
+        detected_at:
+          $ref: '#/components/schemas/Timestamp'
+        my_deposit_zat:
+          $ref: '#/components/schemas/Zatoshi'
+    TransactionPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainTransaction'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    SigningIntent:
+      type: object
+      additionalProperties: false
+      required:
+      - network
+      - recipient
+      - amount_zat
+      - max_fee_zat
+      properties:
+        network:
+          type: string
+          enum:
+          - testnet
+        recipient:
+          $ref: '#/components/schemas/Address'
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        max_fee_zat:
+          $ref: '#/components/schemas/Zatoshi'
+    CreateProposalRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - amount_zat
+      - max_fee_zat
+      - recipient
+      - purpose
+      - expires_at
+      properties:
+        kind:
+          type: string
+          enum:
+          - spend
+          default: spend
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        max_fee_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        recipient:
+          $ref: '#/components/schemas/Address'
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 500
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+    UpdateProposalRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 2
+      required:
+      - version
+      properties:
+        version:
+          $ref: '#/components/schemas/ProposalVersion'
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        max_fee_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        recipient:
+          $ref: '#/components/schemas/Address'
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 500
+    CancelProposalRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      properties:
+        version:
+          $ref: '#/components/schemas/ProposalVersion'
+    VoteSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - approvals
+      - rejections
+      - eligible
+      - threshold
+      properties:
+        approvals:
+          type: integer
+          format: int32
+          minimum: 0
+        rejections:
+          type: integer
+          format: int32
+          minimum: 0
+        eligible:
+          type: integer
+          format: int32
+          minimum: 2
+        threshold:
+          $ref: '#/components/schemas/Threshold'
+        my_decision:
+          $ref: '#/components/schemas/VoteDecision'
+    Proposal:
+      type: object
+      additionalProperties: false
+      description: |-
+        signing_session_id присутствует для выбранного подписанта, когда он может
+        получить текущую сессию. expires_at ограничивает голосование, signing_expires_at
+        появляется при одобрении и ограничивает сбор подписей. txid появляется после отправки.
+      required:
+      - id
+      - fund_id
+      - author_member_id
+      - kind
+      - version
+      - status
+      - amount_zat
+      - max_fee_zat
+      - recipient
+      - purpose
+      - expires_at
+      - created_at
+      - votes
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        author_member_id:
+          $ref: '#/components/schemas/Id'
+        version:
+          $ref: '#/components/schemas/ProposalVersion'
+        status:
+          $ref: '#/components/schemas/ProposalStatus'
+        kind:
+          type: string
+          enum:
+          - spend
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        max_fee_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        recipient:
+          $ref: '#/components/schemas/Address'
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 500
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        votes:
+          $ref: '#/components/schemas/VoteSummary'
+        signing_session_id:
+          $ref: '#/components/schemas/Id'
+        signing_expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        txid:
+          $ref: '#/components/schemas/Txid'
+    ApproveVoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - proposal_version
+      - decision
+      - commitment
+      properties:
+        proposal_version:
+          $ref: '#/components/schemas/ProposalVersion'
+        decision:
+          type: string
+          enum:
+          - approve
+        commitment:
+          $ref: '#/components/schemas/OpaqueBytes'
+    RejectVoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - proposal_version
+      - decision
+      properties:
+        proposal_version:
+          $ref: '#/components/schemas/ProposalVersion'
+        decision:
+          type: string
+          enum:
+          - reject
+    CastVoteRequest:
+      oneOf:
+      - $ref: '#/components/schemas/ApproveVoteRequest'
+      - $ref: '#/components/schemas/RejectVoteRequest'
+    ProposalPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Proposal'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    SigningSession:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - proposal_id
+      - proposal_version
+      - status
+      - signer_member_ids
+      - deadline
+      - intent
+      - my_commitment_submitted
+      - my_share_submitted
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        proposal_id:
+          $ref: '#/components/schemas/Id'
+        proposal_version:
+          $ref: '#/components/schemas/ProposalVersion'
+        status:
+          $ref: '#/components/schemas/SigningStatus'
+        signer_member_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 2
+          uniqueItems: true
+        deadline:
+          $ref: '#/components/schemas/Timestamp'
+        intent:
+          $ref: '#/components/schemas/SigningIntent'
+        my_commitment_submitted:
+          type: boolean
+        my_share_submitted:
+          type: boolean
+    SigningCommitmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - commitment
+      properties:
+        commitment:
+          $ref: '#/components/schemas/OpaqueBytes'
+    SignatureShareRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - signature_share
+      properties:
+        signature_share:
+          $ref: '#/components/schemas/OpaqueBytes'
+    SigningPackage:
+      type: object
+      additionalProperties: false
+      description: |-
+        package и verification_payload передают данные для signer-wasm. Браузер
+        самостоятельно связывает подписываемые байты с неизменяемыми параметрами
+        одобренной заявки и проверяет сеть, получателя, сумму, комиссию, сдачу, отсутствие
+        неодобренных платежей и привязку к текущей сессии. JSON-поля intent и fee_zat
+        сами по себе не подтверждают содержимое транзакции.
+      required:
+      - session_id
+      - proposal_id
+      - proposal_version
+      - deadline
+      - intent
+      - fee_zat
+      - verification_payload
+      - package
+      properties:
+        session_id:
+          $ref: '#/components/schemas/Id'
+        proposal_id:
+          $ref: '#/components/schemas/Id'
+        proposal_version:
+          $ref: '#/components/schemas/ProposalVersion'
+        deadline:
+          $ref: '#/components/schemas/Timestamp'
+        intent:
+          $ref: '#/components/schemas/SigningIntent'
+        fee_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        verification_payload:
+          $ref: '#/components/schemas/OpaqueBytes'
+        package:
+          $ref: '#/components/schemas/OpaqueBytes'

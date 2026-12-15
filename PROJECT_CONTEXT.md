@@ -1,0 +1,96 @@
+# PROJECT_CONTEXT
+
+Карта проекта. При конфликте с кодом верь коду и обнови этот файл. Источник: ТЗ команды (коллективные фонды на Zcash, MVP).
+
+## Назначение
+
+Веб-приложение для общих фондов на Zcash (тестнет). Расход разрешается порогом FROST-подписей (m из n). Доли ключа живут только в браузерах участников; сервер координирует и подписать в одиночку не может. Хакатон, но код пишем как для финтеха: контракты, учёт по проводкам, тесты, метрики.
+
+## Команда
+
+- Мадияр: backend (Go), схема БД, OpenAPI, схемы событий WebSocket.
+- Азамат: zcash-svc (Rust), signer-wasm, proto.
+- Абай: web (React/TS).
+- Едиге: deploy, наблюдаемость, CI, качество.
+
+## Структура монорепо
+
+```
+api/openapi/openapi.yaml      контракт фронт <-> api (Мадияр)
+api/proto/zcash/v1/*.proto    контракт api <-> zcash-svc (Азамат)
+api/events/*.schema.json      схемы событий WebSocket (Мадияр)
+backend/                      Go, модульный монолит
+  cmd/api/                    точка входа
+  internal/platform/          конфиг, логи, метрики, outbox, фоновые задачи, WS-хаб
+  internal/modules/<m>/{domain,app,adapters}
+  migrations/                 goose, только SQL
+zcash-svc/, signer-wasm/      Rust (Азамат), пока не созданы
+web/                          React (Абай), пока не создан
+deploy/                       compose, caddy, prometheus, grafana, loki (Едиге)
+docs/adr/                     архитектурные решения
+```
+
+Go-модуль: `github.com/qor/backend`, Go 1.26.
+
+## Архитектура
+
+Модульный монолит на Go + отдельный Rust-сервис для всего, что связано с Zcash. Одна БД Postgres: денежные операции атомарны в одной транзакции.
+Браузер говорит только с api. api единственный вызывает zcash-svc (gRPC). zcash-svc единственный говорит с сетью Zcash.
+
+Модули backend: identity, funds, membership, ledger, proposals, signing, wallet, pots, splits, reimbursements, loans, deposits, limits, calendar, chat, assistant, analytics, audit, platform.
+Слои: `domain` (сущности и правила), `app` (сценарии), `adapters` (Postgres, HTTP, внешние клиенты). Модули общаются через интерфейсы и события, не лезут в таблицы друг друга. Права проверяются в `app`, не только в middleware. Хендлеры тонкие.
+Бизнес-логика не знает про Zcash: только порт `PaymentProvider` (`wallet`), для тестов `FakePaymentProvider`.
+
+## Стек backend
+
+net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, river (outbox и фоновые задачи), grpc-go + buf, coder/websocket, сессии в httpOnly-cookie + argon2id, slog (JSON), prometheus/client_golang, OpenTelemetry, testify + testcontainers-go, golangci-lint, govulncheck.
+
+Локальные инструменты (go install в ~/go/bin): buf 1.76.0, goose 3.30.2, golangci-lint 2.16.0, sqlc, oapi-codegen.
+
+## Деньги и учёт (критично)
+
+- Суммы только целые zatoshi (int64, 1 ZEC = 1e8). Без float в Go, TS, БД. В OpenAPI сумма строкой: `"amount_zat": "150000000"`.
+- Баланс не хранится полем, считается из проводок (двойная запись, сумма проводок транзакции = 0).
+- Проводки только добавляются: UPDATE и DELETE запрещены триггером.
+- `fund:available` не уходит в минус. Все денежные операции фонда под `SELECT ... FOR UPDATE` строки фонда.
+- У каждой ledger-транзакции уникальный `idempotency_key`.
+- Счета: `fund:available`, `pot:{id}`, `hold:outgoing`, `hold:guarantee:{id}`, `receivable:loan:{id}`, `external`, `fees`.
+- Периодическая сверка ledger с блокчейном, расхождение даёт метрику и алерт.
+- Блокчейн источник правды о сумме, ledger о раскладке.
+
+## Контракты
+
+- OpenAPI 3.0.3, префикс `/api/v1`, у каждого ответа `example` (из них Prism отдаёт моки).
+- Ошибки RFC 9457 (`application/problem+json`) с машинным кодом (`insufficient_funds`, `limit_exceeded`, `proposal_changed`, `not_a_member`).
+- POST, двигающие деньги или голоса: заголовок `Idempotency-Key`.
+- Изменение заявки с `version` (optimistic locking), устаревшая версия даёт 409.
+- Курсорная пагинация (`cursor`, `limit`).
+- WebSocket-события: обёртка `{id, type, fund_id, occurred_at, data}`.
+- Контракт меняется только отдельным PR, сгенерированный код руками не правим и коммитим вместе с контрактом.
+
+## Статусы заявки
+
+`voting` -> `approved` | `insufficient_funds` | `rejected` | `cancelled` | `expired`; `approved` -> `signing` -> `broadcast` -> `confirmed` | `failed`; `signing` -> `approved` при просроченной подписи. Изменение суммы или получателя сбрасывает голоса (новая версия).
+
+## Правила кода
+
+- Go: ошибки оборачиваем `fmt.Errorf("...: %w", err)`, `context` везде, без паник, без логирования ошибки на каждом уровне.
+- Логи структурные с `request_id` и `fund_id`; ключи, пароли, токены не логируются.
+- Комментарии на русском, редко, про причину. Коммиты на английском, Conventional Commits (`feat(ledger): reserve on approval`).
+- Секреты только в `.env` (в git `.env.example`). Применённые миграции не меняем.
+- Значимое решение оформляется ADR в `docs/adr/`.
+- Задача сделана: PR с ревью, тесты (для денег интеграционные на настоящей БД), обновлённый контракт, метрики и логи, работает после `make up`.
+
+## Git и окружение
+
+- main, короткие ветки `feat/`, `fix/`, `contract/`; прямой push в main запрещён.
+- Без разрешения пользователя: ветки, push, worktree, создание БД и compose, смена версий и CI.
+- Локально: Docker с плагином compose, Postgres на `/var/run/postgresql:5432`. В Docker есть чужие контейнеры, не трогать. Тесты через testcontainers.
+
+## Команды
+
+Планируются в корневом Makefile (Едиге): `make up`, `down`, `gen`, `check`, `deploy`. Пока не созданы.
+
+## Текущее состояние
+
+Этап 0, Мадияр: созданы структура, `go.mod` и черновик OpenAPI v0. Дальше: ревью OpenAPI с Абаем, каркас backend, миграции (users, funds, fund_members, ledger), `PaymentProvider`, схемы событий, ADR-001 и ADR-002.
