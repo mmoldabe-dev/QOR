@@ -2,6 +2,8 @@ module github.com/mmoldabe-dev/QOR/backend
 
 go 1.26
 
+toolchain go1.26.12
+
 require (
 	github.com/jackc/pgx/v5 v5.12.0
 	github.com/joho/godotenv v1.5.1

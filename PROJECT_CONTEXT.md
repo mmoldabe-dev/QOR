@@ -95,4 +95,12 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 ## Текущее состояние
 
-Этап 0, Мадияр: созданы структура, черновик OpenAPI v0, каркас backend с тестами и HTTP-метриками (`http_requests_total`, `http_request_duration_seconds`). Бизнес-метрики из ТЗ добавляются вместе с модулями. Дальше: ревью OpenAPI с Абаем, миграции (users, funds, fund_members, ledger), `PaymentProvider`, схемы событий, ADR-001 и ADR-002.
+Этап 0, Мадияр: готовы каркас backend (метрики, тесты), OpenAPI v0, миграции users, funds, fund_members и ledger (`backend/migrations`, применяются `goose -dir migrations postgres "$DATABASE_URL" up`), порт `PaymentProvider` с `FakePaymentProvider` (`modules/wallet`), схемы событий WebSocket (`api/events`), ADR-001 и ADR-002.
+Не сделано: ревью OpenAPI с Абаем.
+
+Известные риски и долги:
+- Блокировка строки фонда (`SELECT ... FOR UPDATE`) обязательна в каждой денежной операции: триггер ledger защищает баланс при параллельных коммитах, но без блокировки фонда возможны взаимные блокировки (`40P01`).
+- Реальный протокол zcash-svc (proto) ещё не согласован, порт `PaymentProvider` это черновик.
+- Версия Go зафиксирована `toolchain go1.26.12` (в 1.26.8 были уязвимости стандартной библиотеки).
+
+Дальше (Этап 1): модуль ledger с тестом на 100 горутин, identity, funds и membership, outbox + river, WebSocket-хаб, audit_log, бизнес-метрики.
