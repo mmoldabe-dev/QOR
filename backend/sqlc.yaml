@@ -1,0 +1,42 @@
+version: "2"
+sql:
+  - &identity
+    engine: postgresql
+    schema: migrations
+    queries: internal/modules/identity/adapters/postgres/queries.sql
+    gen:
+      go: &go
+        package: sqlcgen
+        out: internal/modules/identity/adapters/postgres/sqlcgen
+        sql_package: pgx/v5
+        overrides:
+          - {db_type: uuid, go_type: github.com/google/uuid.UUID}
+          - {db_type: uuid, nullable: true, go_type: github.com/google/uuid.NullUUID}
+          - {db_type: timestamptz, go_type: time.Time}
+          - {db_type: text, nullable: true, go_type: {type: string, pointer: true}}
+          - {db_type: "pg_catalog.int4", nullable: true, go_type: {type: int32, pointer: true}}
+          - {db_type: timestamptz, nullable: true, go_type: {import: time, type: Time, pointer: true}}
+  - <<: *identity
+    queries: internal/modules/funds/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/funds/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/membership/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/membership/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/ledger/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/ledger/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/audit/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/audit/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/platform/outbox/queries.sql
+    gen:
+      go: {<<: *go, out: internal/platform/outbox/sqlcgen}
+  - <<: *identity
+    queries: internal/platform/idempotency/queries.sql
+    gen:
+      go: {<<: *go, out: internal/platform/idempotency/sqlcgen}
