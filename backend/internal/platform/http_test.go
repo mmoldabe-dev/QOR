@@ -35,7 +35,7 @@ func TestOperationalEndpoints(t *testing.T) {
 					t.Error("database readiness check has no deadline")
 				}
 				return test.dbErr
-			})
+			}, Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -61,7 +61,7 @@ func TestOperationalEndpoints(t *testing.T) {
 func TestRequestLogHidesQueryAndKeepsRoute(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	handler, err := NewHTTPHandler(logger, func(context.Context) error { return nil })
+	handler, err := NewHTTPHandler(logger, func(context.Context) error { return nil }, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestRequestLogHidesQueryAndKeepsRoute(t *testing.T) {
 }
 
 func TestUnknownRouteAndWrongMethod(t *testing.T) {
-	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil })
+	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil }, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestUnknownRouteAndWrongMethod(t *testing.T) {
 }
 
 func TestHTTPMetrics(t *testing.T) {
-	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil })
+	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil }, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
