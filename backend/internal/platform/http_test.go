@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -53,5 +54,74 @@ func TestOperationalEndpoints(t *testing.T) {
 				t.Error("response has no request ID")
 			}
 		})
+	}
+}
+
+func TestRequestLogHidesQueryAndKeepsRoute(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	handler, err := NewHTTPHandler(logger, func(context.Context) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/healthz?token=secret-token", nil))
+
+	out := logs.String()
+	if strings.Contains(out, "secret-token") {
+		t.Errorf("request log leaks query: %s", out)
+	}
+	for _, want := range []string{`"route":"GET /healthz"`, `"status":200`, `"request_id":"` + recorder.Header().Get("X-Request-ID") + `"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("request log has no %s: %s", want, out)
+		}
+	}
+}
+
+func TestUnknownRouteAndWrongMethod(t *testing.T) {
+	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/nope", http.StatusNotFound},
+		{http.MethodPost, "/healthz", http.StatusMethodNotAllowed},
+	} {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(test.method, test.path, nil))
+		if recorder.Code != test.want {
+			t.Errorf("%s %s = %d, want %d", test.method, test.path, recorder.Code, test.want)
+		}
+	}
+}
+
+func TestHTTPMetrics(t *testing.T) {
+	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/healthz", "/healthz", "/random/secret-token-1", "/random/secret-token-2"} {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+	}
+
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	out := recorder.Body.String()
+
+	for _, want := range []string{
+		`http_requests_total{method="GET",route="/healthz",status="200"} 2`,
+		`http_requests_total{method="GET",route="unmatched",status="404"} 2`,
+		`http_request_duration_seconds_count{method="GET",route="/healthz"} 2`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("metrics have no %q", want)
+		}
+	}
+	if strings.Contains(out, "secret-token") {
+		t.Error("metrics leak request path")
 	}
 }
