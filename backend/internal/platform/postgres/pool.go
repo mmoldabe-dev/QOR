@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"syscall"
 	"time"
 
@@ -52,6 +53,9 @@ func waitForConnection(ctx context.Context, ping func(context.Context) error, lo
 		}
 
 		reason := connectionFailureReason(err)
+		if !isRetryable(err) {
+			return fmt.Errorf("connect to PostgreSQL: %s", reason)
+		}
 		if attempt == maxConnectAttempts {
 			return fmt.Errorf("connect to PostgreSQL after %d attempts: %s", attempt, reason)
 		}
@@ -68,6 +72,20 @@ func waitForConnection(ctx context.Context, ping func(context.Context) error, lo
 		case <-time.After(connectRetryDelay):
 		}
 	}
+}
+
+// isRetryable отделяет временные сбои от ошибок конфигурации: неверный пароль или
+// несуществующая БД не исправятся повтором. Ошибки класса 28 (авторизация), 3D000, 42xxx.
+// 57P03 означает, что сервер ещё запускается, это стоит повторить.
+func isRetryable(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return true
+	}
+	if pgErr.Code == "57P03" {
+		return true
+	}
+	return !strings.HasPrefix(pgErr.Code, "28") && pgErr.Code != "3D000" && !strings.HasPrefix(pgErr.Code, "42")
 }
 
 func connectionFailureReason(err error) string {

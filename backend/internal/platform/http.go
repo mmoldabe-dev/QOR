@@ -110,11 +110,16 @@ func observeRequests(next http.Handler, logger *slog.Logger, metrics *httpMetric
 		metrics.duration.WithLabelValues(r.Method, route).Observe(time.Since(start).Seconds())
 
 		// Путь и query могут содержать токены. В лог пишем только шаблон маршрута.
-		logger.DebugContext(r.Context(), "http request",
+		// Успешные запросы видны на уровне DEBUG, ошибки сервера всегда.
+		level := slog.LevelDebug
+		if status >= http.StatusInternalServerError {
+			level = slog.LevelError
+		}
+		logger.Log(r.Context(), level, "http request",
 			"request_id", requestID,
-			"route", r.Pattern,
+			"route", route,
 			"method", r.Method,
-			"status", response.status,
+			"status", status,
 			"duration_ms", time.Since(start).Milliseconds(),
 		)
 	})
