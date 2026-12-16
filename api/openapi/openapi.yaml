@@ -317,6 +317,36 @@ paths:
           $ref: '#/components/responses/FundConflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/audit/verify:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Funds
+      operationId: verifyAudit
+      summary: Проверить целостность журнала действий фонда
+      description: |-
+        Только owner или admin. Сервер пересчитывает цепочку хешей журнала фонда.
+        Если запись изменена, вставлена или удалена, valid равен false и указан
+        номер первой нарушенной записи.
+      responses:
+        '200':
+          description: Результат проверки цепочки хешей.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditVerification'
+              example:
+                valid: true
+                entries: 12
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /funds/{fund_id}/invites:
     parameters:
     - $ref: '#/components/parameters/FundId'
@@ -2203,6 +2233,24 @@ components:
         next_cursor:
           type: string
           description: Отсутствует, если это последняя страница.
+    AuditVerification:
+      type: object
+      additionalProperties: false
+      required:
+      - valid
+      - entries
+      properties:
+        valid:
+          type: boolean
+        entries:
+          type: integer
+          format: int64
+          minimum: 0
+        broken_seq:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Номер первой записи с нарушенной цепочкой. Отсутствует, если valid равен true.
     Member:
       type: object
       additionalProperties: false
