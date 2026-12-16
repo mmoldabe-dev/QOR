@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "envelope.schema.json",
+  "description": "Обёртка всех событий WebSocket. Схема data для каждого type лежит в файле <type>.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "fund_id",
+    "occurred_at",
+    "data"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/Id",
+      "description": "По нему клиент отбрасывает дубли."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "deposit.confirmed",
+        "deposit.detected",
+        "keygen.completed",
+        "keygen.round_ready",
+        "member.joined",
+        "member.left",
+        "proposal.approved",
+        "proposal.created",
+        "proposal.expired",
+        "proposal.rejected",
+        "proposal.updated",
+        "signing.package_ready",
+        "tx.broadcast",
+        "tx.confirmed",
+        "tx.failed",
+        "vote.cast"
+      ]
+    },
+    "fund_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "occurred_at": {
+      "$ref": "common.schema.json#/$defs/Timestamp"
+    },
+    "data": {
+      "type": "object"
+    }
+  }
+}

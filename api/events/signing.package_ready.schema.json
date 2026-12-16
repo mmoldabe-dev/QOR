@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "signing.package_ready.schema.json",
+  "title": "signing.package_ready",
+  "description": "Готов пакет для второго раунда подписи. Пакет забирается запросом GET /signing/{id}/package, в событии его нет. Кому: только выбранные подписанты.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "signing_session_id",
+    "proposal_id",
+    "deadline"
+  ],
+  "properties": {
+    "signing_session_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "proposal_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "deadline": {
+      "$ref": "common.schema.json#/$defs/Timestamp"
+    }
+  },
+  "examples": [
+    {
+      "signing_session_id": "11111111-1111-4111-8111-111111111111",
+      "proposal_id": "22222222-2222-4222-8222-222222222222",
+      "deadline": "2026-12-16T12:00:00Z"
+    }
+  ]
+}

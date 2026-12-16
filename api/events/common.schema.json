@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "Txid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "PositiveZatoshi": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,18}$",
+      "maxLength": 19,
+      "description": "Целое число zatoshi от 1 до 9223372036854775807 строкой, как в OpenAPI."
+    },
+    "Purpose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "ProposalVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "Role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "admin",
+        "member",
+        "restricted"
+      ]
+    },
+    "VoteDecision": {
+      "type": "string",
+      "enum": [
+        "approve",
+        "reject"
+      ]
+    }
+  }
+}

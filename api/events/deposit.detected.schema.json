@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deposit.detected.schema.json",
+  "title": "deposit.detected",
+  "description": "Пополнение замечено в сети, ещё не зачислено. Кому: все участники фонда.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "txid",
+    "amount_zat"
+  ],
+  "properties": {
+    "txid": {
+      "$ref": "common.schema.json#/$defs/Txid"
+    },
+    "amount_zat": {
+      "$ref": "common.schema.json#/$defs/PositiveZatoshi"
+    },
+    "member_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    }
+  },
+  "examples": [
+    {
+      "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "amount_zat": "150000000",
+      "member_id": "11111111-1111-4111-8111-111111111111"
+    }
+  ]
+}
