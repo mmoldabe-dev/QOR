@@ -95,4 +95,4 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 ## Текущее состояние
 
-Этап 0, Мадияр: созданы структура, черновик OpenAPI v0 и каркас backend. Дальше: ревью OpenAPI с Абаем, миграции (users, funds, fund_members, ledger), `PaymentProvider`, схемы событий, ADR-001 и ADR-002.
+Этап 0, Мадияр: созданы структура, черновик OpenAPI v0, каркас backend с тестами и HTTP-метриками (`http_requests_total`, `http_request_duration_seconds`). Бизнес-метрики из ТЗ добавляются вместе с модулями. Дальше: ревью OpenAPI с Абаем, миграции (users, funds, fund_members, ledger), `PaymentProvider`, схемы событий, ADR-001 и ADR-002.
