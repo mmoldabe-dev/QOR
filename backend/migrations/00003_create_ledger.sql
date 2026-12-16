@@ -112,8 +112,9 @@ CREATE CONSTRAINT TRIGGER ledger_entries_balanced AFTER INSERT ON ledger_entries
 CREATE CONSTRAINT TRIGGER ledger_transactions_balanced AFTER INSERT ON ledger_transactions
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_transaction_balanced();
 
--- Запасная защита: счёт без allow_negative не уходит в минус. Основная защита это
--- блокировка строки фонда в app, этот триггер ловит ошибку, если блокировку забыли.
+-- Счёт без allow_negative не уходит в минус. Блокировка на счёт сериализует параллельные
+-- коммиты: вторая транзакция ждёт первую и видит её проводки. Без неё две транзакции могли бы
+-- обе пройти проверку и увести счёт в минус. Блокировка строки фонда в app остаётся основной.
 -- +goose StatementBegin
 CREATE FUNCTION ledger_check_account_balance() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -123,6 +124,7 @@ DECLARE
 BEGIN
     SELECT allow_negative INTO negative_allowed FROM ledger_accounts WHERE id = NEW.account_id;
     IF NOT negative_allowed THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended(NEW.account_id::text, 0));
         SELECT COALESCE(sum(amount_zat), 0) INTO balance FROM ledger_entries WHERE account_id = NEW.account_id;
         IF balance < 0 THEN
             RAISE EXCEPTION 'ledger: account % balance would be negative', NEW.account_id USING ERRCODE = '23514';
