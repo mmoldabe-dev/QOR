@@ -5,14 +5,16 @@ import { expect, test } from '@playwright/test'
  * Полный сценарий «три контекста = три участника» — этап 3 ТЗ.
  */
 
-test('первая страница — дашборд демо-фонда без регистрации', async ({ page }) => {
+test('первая страница — лендинг проекта с превью, без регистрации', async ({ page }) => {
   await page.goto('/')
+  await expect(page.getByText('под коллективной подписью', { exact: false })).toBeVisible()
+  await expect(page.getByText('Как это выглядит внутри')).toBeVisible()
+  await expect(page.getByAltText('Дашборд фонда QOR на компьютере')).toBeVisible()
+  // Живое демо открывается с лендинга
+  await page.getByRole('link', { name: 'Открыть живое демо' }).first().click()
+  await expect(page).toHaveURL(/\/demo/)
   await expect(page.getByText('Общий баланс фонда')).toBeVisible()
   await expect(page.getByText('Поездка в Бурабай', { exact: false }).first()).toBeVisible()
-  await expect(page.getByText('Демо на тестовых данных', { exact: false })).toBeVisible()
-  // Инлайн-голосование видно гостю, но требует входа
-  await expect(page.getByText('Расходы на одобрении')).toBeVisible()
-  await expect(page.getByText('Недавние траты')).toBeVisible()
 })
 
 test('вход ведёт на дашборд с балансом и адресом', async ({ page }) => {
@@ -29,7 +31,7 @@ test('вход ведёт на дашборд с балансом и адрес�
 })
 
 test('гостю действие требует входа', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/demo')
   await page.getByRole('button', { name: 'Разрешить', exact: true }).first().click()
   await expect(page).toHaveURL(/\/login/)
 })
