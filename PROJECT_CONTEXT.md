@@ -25,7 +25,8 @@ backend/                      Go, модульный монолит
   internal/modules/<m>/{domain,app,adapters}
   migrations/                 goose, только SQL
 zcash-svc/, signer-wasm/      Rust (Азамат), пока не созданы
-web/                          React (Абай), пока не создан
+web/                          React (Абай): Vite+TS strict, Tailwind 4, TanStack Router/Query,
+                              клиент из OpenAPI, моки MSW, Vitest + Playwright
 deploy/                       compose, caddy, prometheus, grafana, loki (Едиге)
 docs/adr/                     архитектурные решения
 ```
@@ -91,6 +92,8 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 Локальный API: в `backend/` скопировать `.env.example` в `.env`, указать `DATABASE_URL` и выполнить `go run ./cmd/api`. API читает `.env` из рабочего каталога, переменные окружения имеют приоритет. Служебные ручки: `/healthz`, `/readyz` (проверка PostgreSQL), `/metrics`.
 
+Фронтенд: в `web/` — `npm install`, `npm run dev` (порт 5173, по умолчанию на моках MSW; `VITE_ENABLE_MSW=0` — через прокси на `127.0.0.1:8080`). Команды: `npm run gen:api` (типы из OpenAPI), `npm test`, `npm run test:e2e` (нужен `npx playwright install chromium`), `npm run lint`, `npm run build`. TypeScript зафиксирован на 5.9 (typescript-eslint и openapi-typescript ещё не поддерживают 7).
+
 Планируются в корневом Makefile (Едиге): `make up`, `down`, `gen`, `check`, `deploy`. Пока не созданы.
 
 ## Текущее состояние
@@ -116,6 +119,7 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 - Версия Go зафиксирована `toolchain go1.26.12`.
 - Идемпотентные ответы хранятся в БД как есть (ответы с секретами через этот механизм не пропускать), приглашения идемпотентны через токен, выведенный HMAC из ключа.
 - Ключи идемпотентности и лимиты не чистятся по сроку (нужна задача очистки).
-- Ревью OpenAPI с Абаем не проведено.
 
 Дальше: этап 2 (keygen, proposals, signing) вместе с Азаматом и Абаем.
+
+Абай (web, ветка feat/web-frontend): каркас Vite+React+Tailwind+TanStack, типы из OpenAPI v0, клиент openapi-fetch с CSRF и Idempotency-Key, WS-клиент с переподключением и картой инвалидации, моки MSW с живыми событиями и гостевым режимом (лендинг с описанием проекта и скриншотами на `/`, живое демо на `/demo`, дашборд после входа), дизайн по макетам (зелёная тема, суммы «1 245,90 ZEC», инлайн-голосование ✓/✗), экраны: дашборд, вход/регистрация, фонды, создание фонда, экран фонда, заявка с голосованием и подписью до confirmed, история, уведомления, профиль, приглашение. Тесты: 30 unit (деньги, статусы, WS) + 4 e2e (лендинг, вход, gating действий, путь голос→подпись→confirmed). Ревью OpenAPI со стороны фронта: web/docs/openapi-review.md (замечание про `GET /funds/{id}/audit/verify` учтено — эндпоинт реализован, фронт подхватит типы через `npm run gen:api`). Дальше: доля ключа в IndexedDB+WebCrypto, signer-wasm вместо web/src/lib/signer-stub.ts, три контекста браузера в Playwright.
