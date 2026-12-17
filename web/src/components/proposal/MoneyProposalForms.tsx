@@ -90,7 +90,7 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
             <SummaryRow label="Сумма">{zec(amountZat)}</SummaryRow>
             <SummaryRow label="Комиссия (максимум)">{zec(feeZat)}</SummaryRow>
             <SummaryRow label="Будет зарезервировано" strong>
-              {formatZec(reserved)} ZEC
+              {formatZec(reserved, { trimTrailingZeros: true })} ZEC
             </SummaryRow>
           </div>
           {reserved > available && (
@@ -278,7 +278,7 @@ export function LoanForm({ fundId }: { fundId: string }) {
             <SummaryRow label="Сумма займа">{zec(amountZat)}</SummaryRow>
             <SummaryRow label="Комиссия (максимум)">{zec(feeZat)}</SummaryRow>
             <SummaryRow label="Будет зарезервировано" strong>
-              {formatZec(amountZat + feeZat)} ZEC
+              {formatZec(amountZat + feeZat, { trimTrailingZeros: true })} ZEC
             </SummaryRow>
           </div>
           <ThresholdCard fundId={fundId}>
@@ -347,7 +347,7 @@ export function ReimbursementForm({ fundId }: { fundId: string }) {
             <SummaryRow label="К возмещению">{zec(amountZat)}</SummaryRow>
             <SummaryRow label="Комиссия (максимум)">{zec(feeZat)}</SummaryRow>
             <SummaryRow label="Будет зарезервировано" strong>
-              {formatZec(amountZat + feeZat)} ZEC
+              {formatZec(amountZat + feeZat, { trimTrailingZeros: true })} ZEC
             </SummaryRow>
           </div>
           <ThresholdCard fundId={fundId}>Участники голосуют за возмещение, затем подписывают перевод на ваш адрес. В комментарии опишите, что именно вы оплатили.</ThresholdCard>

@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useParams } from '@tanstack/react-router'
-import { BedDouble, Check, Clock3 } from 'lucide-react'
+import { Link, useParams } from '@tanstack/react-router'
+import { BedDouble, Check, Clock3, KeyRound } from 'lucide-react'
+import { BackLabel } from '../components/layout/PageHeader'
 import { loanOptions, meOptions, membersOptions, potOptions, proposalOptions, signingSessionOptions, signingPackageOptions } from '../api/queries'
 import { cancelProposal, castVote, submitCommitment, submitSignatureShare } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
@@ -9,7 +10,7 @@ import { getKeyShareOrDemo, putNonces, takeNonces } from '../lib/keys/vault'
 import { loadSigner } from '../lib/signer/signer'
 import { getPendingShare, setPendingShare, settlePendingShare } from '../lib/keys/pending-share'
 import { Avatar } from '../lib/avatars'
-import { explorerTxUrl, formatDateTime, timeLeft } from '../lib/dates'
+import { explorerTxUrl, formatDateTime, formatDayTime, timeLeft } from '../lib/dates'
 import { errorText } from '../api/errors'
 import { KeyShareGate } from '../components/keys/KeyShare'
 import { ProposalStatusBadge } from '../components/status/StatusBadge'
@@ -83,60 +84,61 @@ export function ProposalPage() {
   const authorMember = membersQuery.data?.items.find((m) => m.id === proposal.author_member_id)
 
   return (
-    <div className="space-y-[18px]">
-      {/* Степпер этапов */}
-      <div className="card !p-[26px_28px]">
-        <div className="flex flex-wrap gap-2.5">
-          {stages.map((label, index) => {
-            const filled = index < stage || proposal.status === 'confirmed'
-            const current = index === stage && proposal.status !== 'confirmed'
-            return (
-              <div key={label} className="min-w-[110px] flex-[1_1_130px]">
-                <div
-                  className="h-1.5 rounded-full"
-                  style={current ? { background: '#13804A', opacity: 0.45 } : { background: filled ? '#13804A' : '#D5DED7' }}
-                />
-                <div className={cn('mt-2 text-[13px] font-bold', filled || current ? 'text-[#14231C]' : 'text-[#5B6B62]')}>
-                  {label}
+    <div>
+      <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk -mt-2 mb-[18px]">
+        <BackLabel>К заявкам</BackLabel>
+      </Link>
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
+          <div className="card !p-[26px_28px]">
+            {/* Степпер этапов */}
+            <div className="flex flex-wrap gap-2.5">
+              {stages.map((label, index) => {
+                const filled = index < stage || proposal.status === 'confirmed'
+                const current = index === stage && proposal.status !== 'confirmed'
+                return (
+                  <div key={label} className="min-w-[110px] flex-[1_1_130px]">
+                    <div
+                      className="h-1.5 rounded-full"
+                      style={current ? { background: '#13804A', opacity: 0.45 } : { background: filled ? '#13804A' : '#D5DED7' }}
+                    />
+                    <div className={cn('mt-2 text-[13px] font-bold', filled || current ? 'text-[#14231C]' : 'text-[#5B6B62]')}>
+                      {label}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="row mt-6 flex-wrap justify-between gap-3">
+              <div className="row gap-[14px]">
+                <div className="ic size-[52px]" style={{ background: '#FDE6D2', color: '#B54708' }}>
+                  <BedDouble className="size-[26px]" strokeWidth={1.8} aria-hidden />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-[-0.01em]">{proposal.purpose}</h1>
+                  <p className="mut mt-1 flex flex-wrap items-center gap-x-2 text-[14px]">
+                    <span>{proposalKindLabel(proposal)}</span>
+                    <span>·</span>
+                    <span>
+                      Создал {authorMember?.name ?? 'участник'} · {formatDayTime(proposal.created_at)}
+                    </span>
+                    <ProposalStatusBadge status={proposal.status} />
+                  </p>
                 </div>
               </div>
-            )
-          })}
-        </div>
+              <div className="text-right">
+                <div className="text-[28px] font-extrabold">
+                  {signed && '\u2212'}
+                  {formatZec(proposal.amount_zat, { trimTrailingZeros: true })} ZEC
+                </div>
+                <div className="mut text-[14px]">{formatRubApprox(proposal.amount_zat)}</div>
+              </div>
+            </div>
 
-        <div className="row mt-6 flex-wrap justify-between gap-3">
-          <div className="row gap-[14px]">
-            <div className="ic size-[52px]" style={{ background: '#FDE6D2', color: '#B54708' }}>
-              <BedDouble className="size-[26px]" strokeWidth={1.8} />
-            </div>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-[-0.01em]">{proposal.purpose}</h1>
-              <p className="mut mt-1 flex flex-wrap items-center gap-x-2 text-[14px]">
-                <span>{proposalKindLabel(proposal)}</span>
-                <span>·</span>
-                <span>
-                  Создал {authorMember?.name ?? 'участник'} · {formatDateTime(proposal.created_at)}
-                </span>
-                <ProposalStatusBadge status={proposal.status} />
-              </p>
-            </div>
+            <ProposalDetails proposal={proposal} members={membersQuery.data?.items ?? []} />
           </div>
-          <div className="text-right">
-            <div className="text-[28px] font-extrabold">
-              {signed && '\u2212'}
-              {formatZec(proposal.amount_zat, { trimTrailingZeros: true })} ZEC
-            </div>
-            <div className="mut text-[14px]">{formatRubApprox(proposal.amount_zat)}</div>
-          </div>
-        </div>
-
-        <ProposalDetails proposal={proposal} members={membersQuery.data?.items ?? []} />
-      </div>
-
-      <div className="flex flex-wrap items-start gap-[18px]">
-        <div className="min-w-0 flex-[1_1_560px] space-y-[18px]">
           <VotesCard proposalId={proposalId} memberVotes={memberVotes} myMember={myMember} />
-          <MembersHistoryCard proposalId={proposalId} feed={feed} />
         </div>
         <aside className="flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[360px] lg:flex-none">
           {(proposal.status === 'voting' || (signed && proposal.signing_session_id !== undefined && (proposal.status === 'approved' || proposal.status === 'signing'))) && (
@@ -151,9 +153,21 @@ export function ProposalPage() {
             myDecision={proposal.votes.my_decision}
             isAuthor={isAuthor}
           />
+          {signed && proposal.status === 'voting' && (
+            <div className="card">
+              <div className="row gap-2.5 text-base font-extrabold">
+                <KeyRound className="size-[22px] text-[#3A4A41]" strokeWidth={1.8} aria-hidden />
+                Подписание
+              </div>
+              <p className="mut mt-2 text-[14px] leading-[1.55]">
+                Начнётся после одобрения. Подписывают выбранные участники, ключи остаются в их браузерах.
+              </p>
+            </div>
+          )}
           {signed && (proposal.status === 'approved' || proposal.status === 'signing') && proposal.signing_session_id && (
             <SigningCard fundId={fundId} proposal={proposal} sessionId={proposal.signing_session_id} />
           )}
+          <MembersHistoryCard proposalId={proposalId} feed={feed} />
         </aside>
       </div>
     </div>
@@ -262,7 +276,7 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
             <span>
               <b>{labels[event.type] ?? event.type}</b>
               <br />
-              <span className="mut">{formatDateTime(event.occurred_at)}</span>
+              <span className="mut">{formatDayTime(event.occurred_at)}</span>
             </span>
           </li>
         ))}
@@ -550,7 +564,7 @@ function ProposalDetails({ proposal, members }: { proposal: Proposal; members: M
       )}
       <DetailRow label="Голосование до">
         <b>
-          {formatDateTime(proposal.expires_at)}
+          {formatDayTime(proposal.expires_at)}
           {timeLeft(proposal.expires_at) && <span className="mut ml-2 font-normal">(осталось {timeLeft(proposal.expires_at)})</span>}
         </b>
       </DetailRow>

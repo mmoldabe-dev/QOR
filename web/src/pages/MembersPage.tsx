@@ -1,14 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Link, useParams } from '@tanstack/react-router'
+import { useParams } from '@tanstack/react-router'
 import { useState } from 'react'
-import { membersOptions, fundOptions, meOptions } from '../api/queries'
+import { membersOptions, meOptions } from '../api/queries'
 import { createInvite, updateMemberRole } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { errorText } from '../api/errors'
 import { queryClient } from '../app/query-client'
 import { Avatar } from '../lib/avatars'
 import { Alert, Skeleton } from '../components/ui/feedback'
-import { ChevronRight } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import type { components } from '../api/types.gen'
 
 type Member = components['schemas']['Member']
@@ -18,7 +18,7 @@ const ROLE_PILL: Record<Role, { label: string; cls: string }> = {
   owner: { label: 'Владелец', cls: 'bg-accent text-[#13683A]' },
   admin: { label: 'Администратор', cls: 'bg-[#E4EAF8] text-[#2F56A5]' },
   member: { label: 'Участник', cls: 'bg-[#ECEFEC] text-[#3A4A41]' },
-  restricted: { label: 'Ограниченный', cls: 'bg-[#ECEFEC] text-[#3A4A41]' },
+  restricted: { label: 'Ограниченный', cls: 'bg-[#FDEBD0] text-[#8A4B05]' },
 }
 
 function MemberRow({
@@ -61,12 +61,13 @@ function MemberRow({
             Подписант
           </div>
         )}
+        {!member.is_signer && <div className="mut mt-[3px] text-[14px]">Только просмотр и заявки</div>}
       </div>
       <span className={`pill ${ROLE_PILL[member.role].cls}`}>{ROLE_PILL[member.role].label}</span>
       {canEdit && !isMe && member.role !== 'owner' && !editing && (
-        <button type="button" onClick={() => setEditing(true)} className="btn btn-bo !min-h-[38px] !px-[14px] !text-[14px]">
+        <button type="button" onClick={() => setEditing(true)} className="btn btn-bo !min-h-10 !px-[14px] !text-[14px]">
           Изменить
-          <ChevronRight className="size-4" strokeWidth={1.8} />
+          <ChevronDown className="size-4" strokeWidth={1.8} aria-hidden />
         </button>
       )}
       {editing && (
@@ -93,7 +94,6 @@ function MemberRow({
 /** Экран «Участники» — роли, подписанты и приглашение по ссылке. Разметка по макету. */
 export function MembersPage() {
   const { fundId } = useParams({ from: '/funds/$fundId/members' })
-  const fundQuery = useQuery(fundOptions(fundId))
   const membersQuery = useQuery(membersOptions(fundId))
   const meQuery = useQuery(meOptions)
   const [role, setRole] = useState<'member' | 'restricted'>('member')
@@ -113,23 +113,6 @@ export function MembersPage() {
 
   return (
     <div>
-      <Link to="/funds/$fundId" params={{ fundId }} className="row mb-6 items-center gap-4">
-        <span aria-hidden className="relative size-[72px] flex-none overflow-hidden rounded-[20px] bg-gradient-to-b from-[#9CC8E6] via-[#DCEBF4] to-white">
-          <svg viewBox="0 0 72 72" width="100%" height="100%" className="absolute inset-0">
-            <polygon points="0,72 22,30 34,44 48,22 72,60 72,72" fill="#4F7F9A" />
-            <polygon points="22,30 15,42 22,38 28,44" fill="#fff" />
-            <polygon points="48,22 40,36 48,32 54,38" fill="#fff" />
-            <polygon points="0,72 0,58 14,50 30,72" fill="#2E6B4F" />
-            <polygon points="30,72 50,56 72,66 72,72" fill="#2E6B4F" />
-          </svg>
-        </span>
-        <div>
-          <h2 className="text-[30px] font-extrabold tracking-[-0.02em]">{fundQuery.data?.name ?? 'Фонд'}</h2>
-          <p className="mut mt-1 text-[15px]">Управление составом фонда</p>
-        </div>
-        <ChevronRight className="size-6 text-[#3A4A41]" strokeWidth={1.8} />
-      </Link>
-
       <h1 className="mb-[18px] text-2xl font-extrabold">Участники</h1>
       {membersQuery.isError && <Alert variant="destructive">{errorText(membersQuery.error)}</Alert>}
       <div className="flex flex-wrap items-start gap-6">

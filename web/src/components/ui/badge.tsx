@@ -4,17 +4,17 @@ import { cn } from '../../lib/utils'
 import type { Tone } from '../../lib/statuses'
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+  'inline-flex h-[26px] items-center gap-1 rounded-full border px-3 text-xs font-bold whitespace-nowrap',
   {
     variants: {
       tone: {
-        neutral: 'border-transparent bg-muted text-muted-foreground',
-        muted: 'border-transparent bg-muted text-muted-foreground',
-        info: 'border-transparent bg-info/15 text-info',
-        success: 'border-transparent bg-success/15 text-success',
-        warning: 'border-transparent bg-warning/15 text-warning',
-        destructive: 'border-transparent bg-destructive/12 text-destructive',
-        accent: 'border-transparent bg-accent/18 text-accent-foreground',
+        neutral: 'border-transparent bg-[#ECEFEC] text-[#3A4A41]',
+        muted: 'border-transparent bg-[#ECEFEC] text-[#3A4A41]',
+        info: 'border-transparent bg-[#E4EAF8] text-[#2F56A5]',
+        success: 'border-transparent bg-[#DDF3E4] text-[#13683A]',
+        warning: 'border-transparent bg-[#FDEBD0] text-[#8A4B05]',
+        destructive: 'border-transparent bg-[#FDE0DA] text-[#A5200F]',
+        accent: 'border-transparent bg-[#DDF3E4] text-[#13683A]',
         solid: 'border-transparent bg-primary text-primary-foreground',
       },
     },

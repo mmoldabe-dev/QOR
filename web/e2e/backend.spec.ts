@@ -100,7 +100,7 @@ test('фонд «2 из 3» от регистрации до подтвержд�
   await owner.page.goto(`/funds/${fundId}`)
   await expect(owner.page.getByText('Мой адрес пополнения')).toBeVisible()
   await dev(`/dev/funds/${fundId}/deposit`, { amount_zat: 500_000_000 })
-  await expect(owner.page.getByText('Пополнение 5 ZEC зачислено')).toBeVisible({ timeout: 20_000 })
+  await expect(owner.page.getByText('Пополнение 5,00 ZEC зачислено')).toBeVisible({ timeout: 20_000 })
 
   // Заявка на расход
   await owner.page.goto(`/funds/${fundId}/proposals/new`)

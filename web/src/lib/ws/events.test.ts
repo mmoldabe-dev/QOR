@@ -20,7 +20,7 @@ describe('toFundEvent', () => {
 
 describe('describeEvent', () => {
   it('описывает деньги и участников', () => {
-    expect(describeEvent(event('deposit.confirmed', { amount_zat: '150000000' })!)).toBe('Пополнение 1,5 ZEC зачислено')
+    expect(describeEvent(event('deposit.confirmed', { amount_zat: '150000000' })!)).toBe('Пополнение 1,50 ZEC зачислено')
     expect(describeEvent(event('member.joined', { name: 'Азамат' })!)).toBe('Азамат присоединился к фонду')
     expect(describeEvent(event('vote.cast', { decision: 'reject' })!)).toBe('Голос «против» отдан')
     expect(describeEvent(event('keygen.round_ready', { round: 2 })!)).toBe('Раунд 2 создания ключа готов')
@@ -59,10 +59,10 @@ describe('новые события этапов 4 и 5', () => {
   it('описывает копилки, займы, разделение расходов и закрытие', () => {
     expect(describeEvent(event('pot.created', { pot_id: 'p', name: 'Отпуск' })!)).toBe('Создана копилка «Отпуск»')
     expect(describeEvent(event('pot.updated', { pot_id: 'p', status: 'closed' })!)).toBe('Копилка закрыта')
-    expect(describeEvent(event('loan.created', { principal_zat: '50000000' })!)).toBe('Выдан заём на 0,5 ZEC')
+    expect(describeEvent(event('loan.created', { principal_zat: '50000000' })!)).toBe('Выдан заём на 0,50 ZEC')
     expect(describeEvent(event('loan.repayment_recorded', { amount_zat: '20000000', status: 'repaid' })!)).toBe('Заём полностью возвращён')
-    expect(describeEvent(event('loan.written_off', { written_off_zat: '30000000' })!)).toBe('Долг по займу списан: 0,3 ZEC')
-    expect(describeEvent(event('split.created', { title: 'Ужин', total_zat: '10000000' })!)).toBe('Расход разделён: «Ужин» 0,1 ZEC')
+    expect(describeEvent(event('loan.written_off', { written_off_zat: '30000000' })!)).toBe('Долг по займу списан: 0,30 ZEC')
+    expect(describeEvent(event('split.created', { title: 'Ужин', total_zat: '10000000' })!)).toBe('Расход разделён: «Ужин» 0,10 ZEC')
     expect(describeEvent(event('fund.closing', { initiated_by: 'schedule' })!)).toBe('Срок фонда истёк: фонд закрывается')
     expect(describeEvent(event('tx.failed', { reason: 'expired' })!)).toBe('Транзакция не удалась: истёк срок подписи')
   })

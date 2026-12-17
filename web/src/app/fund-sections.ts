@@ -20,6 +20,7 @@ export type FundSectionPath =
   | '/funds/$fundId/calendar'
   | '/funds/$fundId/chat'
   | '/funds/$fundId/analytics'
+  | '/funds/$fundId/history'
 
 type SectionBase = {
   key: string
@@ -28,7 +29,7 @@ type SectionBase = {
   show?: (ctx: FundSectionContext) => boolean
 }
 
-export type FundSection = SectionBase & ({ to: FundSectionPath } | { to: '/history'; global: true })
+export type FundSection = SectionBase & { to: FundSectionPath }
 
 /**
  * Упорядоченный реестр разделов фонда: по нему строится навигация на каждом экране фонда
@@ -47,7 +48,7 @@ export const FUND_SECTIONS: readonly FundSection[] = [
   { key: 'analytics', label: 'Аналитика', icon: BarChart3, to: '/funds/$fundId/analytics' },
   { key: 'members', label: 'Участники', icon: Users, to: '/funds/$fundId/members' },
   { key: 'deposit', label: 'Пополнить', icon: ArrowDownToLine, to: '/funds/$fundId/deposit' },
-  { key: 'history', label: 'История', icon: Clock3, to: '/history', global: true },
+  { key: 'history', label: 'История', icon: Clock3, to: '/funds/$fundId/history' },
 ]
 
 /** Разделы, доступные в этом контексте. До создания ключа денежные разделы недоступны. */

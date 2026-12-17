@@ -7,8 +7,8 @@ export function Alert({ className, variant = 'default', ...props }: ComponentPro
     <div
       role="alert"
       className={cn(
-        'w-full rounded-lg border px-3 py-2.5 text-sm [&>svg]:size-4 [&>svg]:shrink-0',
-        variant === 'destructive' ? 'border-destructive/30 bg-destructive/8 text-destructive' : 'bg-muted text-foreground',
+        'w-full rounded-[14px] border px-4 py-3 text-[14px] leading-[1.5] [&>svg]:size-4 [&>svg]:shrink-0',
+        variant === 'destructive' ? 'border-[#F2C9C2] bg-[#FFF3F1] text-[#A5200F]' : 'border-[#CDE6D5] bg-[#F0F9F3] text-[#35463C]',
         className,
       )}
       {...props}

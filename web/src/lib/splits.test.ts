@@ -83,7 +83,7 @@ describe('buildShares', () => {
     expect(under.remaining).toBe(10_000_000n)
     const over = buildShares('exact', 100_000_000n, { ...base, values: { a: '0,6', b: '0,5' } })
     expect(over.remaining).toBe(-10_000_000n)
-    expect(remainingText('exact', over.remaining)).toBe('Превышение на 0,1 ZEC')
+    expect(remainingText('exact', over.remaining)).toBe('Превышение на 0,10 ZEC')
     const ok = buildShares('exact', 100_000_000n, { ...base, values: { a: '0,6', b: '0,4' } })
     expect(ok.problem).toBeNull()
     expect(ok.shares).toHaveLength(2)

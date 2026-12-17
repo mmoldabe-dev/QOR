@@ -37,7 +37,7 @@ export const addressField = z.string().trim().min(8, 'Адрес Zcash testnet')
 
 /** zatoshi → строка для поля ввода: без группировки, без хвостовых нулей. */
 export function zatToZecInput(zat: bigint | string): string {
-  return formatZec(zat, { trimTrailingZeros: true }).replaceAll('\u202F', '').replace('\u2212', '-')
+  return formatZec(zat).replaceAll('\u00A0', '').replace('\u2212', '-').replace(/(,\d*?)0+$/, '$1').replace(/,$/, '')
 }
 
 /** Доля part от total в сотых процента (0…10000), целочисленно и без float. */

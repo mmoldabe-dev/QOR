@@ -50,7 +50,7 @@ export function NewProposalPage() {
                 role="tab"
                 aria-selected={kind === k}
                 onClick={() => selectKind(k)}
-                className={cn('btn !min-h-[42px] !px-4 !text-[14px]', kind === k ? 'btn-bg' : 'btn-bo')}
+                className={cn('chip', kind === k && 'chip-on')}
               >
                 {NEW_PROPOSAL_KIND_LABEL[k]}
               </button>

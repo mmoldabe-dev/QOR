@@ -46,7 +46,7 @@ function SourceChip({ source }: { source: CalendarSource }) {
 }
 
 function EntryLink({ target, children }: { target: EntryTarget; children: ReactNode }) {
-  const className = 'flex min-w-0 hover:underline'
+  const className = 'flex min-h-10 min-w-0 items-center hover:underline md:min-h-0'
   switch (target.to) {
     case '/funds/$fundId/proposals/$proposalId':
       return (
@@ -98,7 +98,7 @@ function AgendaRow({
         {entry.visibility === 'personal' ? 'Личное' : 'Для фонда'}
       </span>
       {canDelete && (
-        <button type="button" aria-label={`Удалить событие «${entry.title}»`} onClick={() => onDelete(entry)} className="grid size-9 flex-none place-items-center rounded-full text-[#5B6B62] hover:bg-[#FFE1DC] hover:text-[#A5200F]">
+        <button type="button" aria-label={`Удалить событие «${entry.title}»`} onClick={() => onDelete(entry)} className="grid size-10 flex-none place-items-center rounded-full text-[#5B6B62] hover:bg-[#FFE1DC] hover:text-[#A5200F]">
           <Trash2 className="size-[18px]" strokeWidth={1.8} />
         </button>
       )}
@@ -187,7 +187,7 @@ export function CalendarPage() {
                   setView(v)
                   setPickedDay(null)
                 }}
-                className={cn('min-h-[36px] rounded-[10px] px-4 text-[13px] font-bold', view === v ? 'bg-white text-[#13683A] shadow-sm' : 'text-[#3A4A41]')}
+                className={cn('min-h-10 rounded-[10px] px-4 md:min-h-[36px] text-[13px] font-bold', view === v ? 'bg-white text-[#13683A] shadow-sm' : 'text-[#3A4A41]')}
               >
                 {v === 'month' ? 'Месяц' : 'Период'}
               </button>

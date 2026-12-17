@@ -7,13 +7,13 @@
 export const ZAT_PER_ZEC = 100_000_000n
 export const ZEC_DECIMALS = 8
 
-/** Разбивает целую часть по 3 разряда тонким пробелом: 1234567 → «1 234 567». */
+/** Разбивает целую часть по 3 разряда неразрывным пробелом: 1234567 → «1 234 567». */
 function groupDigits(digits: string): string {
   let out = ''
   for (let i = 0; i < digits.length; i++) {
     const fromLeft = digits.length - i
     out += digits[i]
-    if (fromLeft > 1 && fromLeft % 3 === 1) out += '\u202F'
+    if (fromLeft > 1 && fromLeft % 3 === 1) out += '\u00A0'
   }
   return out
 }
@@ -43,7 +43,7 @@ export function parseZatString(zat: string): bigint {
 }
 
 export interface FormatZecOptions {
-  /** Убрать конечные нули: 150000000 → «1,5», а не «1,50000000». */
+  /** Убрать конечные нули, оставив минимум два знака как в макетах: 150000000 → «1,50», 10000 → «0,0001». */
   trimTrailingZeros?: boolean
 }
 
@@ -54,7 +54,7 @@ export function formatZec(zat: bigint | string, options: FormatZecOptions = {}):
   const abs = negative ? -value : value
   const whole = (abs / ZAT_PER_ZEC).toString()
   const frac = (abs % ZAT_PER_ZEC).toString().padStart(ZEC_DECIMALS, '0')
-  const fracTrimmed = options.trimTrailingZeros ? frac.replace(/0+$/, '') : frac
+  const fracTrimmed = options.trimTrailingZeros ? frac.replace(/0+$/, '').padEnd(2, '0') : frac
   const sign = negative ? '\u2212' : ''
   const dot = fracTrimmed ? ',' : ''
   return `${sign}${groupDigits(whole)}${dot}${fracTrimmed}`

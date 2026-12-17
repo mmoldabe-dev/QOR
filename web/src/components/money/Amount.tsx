@@ -14,8 +14,8 @@ export interface AmountProps {
 const sizeClass = {
   sm: 'text-xs',
   md: 'text-sm',
-  lg: 'text-3xl font-semibold tracking-tight',
-  xl: 'text-4xl font-bold tracking-tight md:text-5xl',
+  lg: 'text-[36px] font-extrabold tracking-[-0.02em]',
+  xl: 'text-4xl font-extrabold tracking-[-0.02em] md:text-[56px]',
 } as const
 
 /** Компонент суммы: форматирование строго из zatoshi, tabular-nums. */

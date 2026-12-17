@@ -11,7 +11,7 @@ import { FundPage } from '../pages/FundPage'
 import { NewProposalPage } from '../pages/NewProposalPage'
 import { ProposalPage } from '../pages/ProposalPage'
 import { AcceptInvitePage } from '../pages/AcceptInvitePage'
-import { HistoryPage } from '../pages/HistoryPage'
+import { HistoryPage, HistoryRedirect } from '../pages/HistoryPage'
 import { NotificationsPage } from '../pages/NotificationsPage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { MembersPage } from '../pages/MembersPage'
@@ -77,7 +77,11 @@ const newFundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/new',
   beforeLoad: requireSession,
-  component: NewFundPage,
+  component: () => (
+    <PageShell>
+      <NewFundPage />
+    </PageShell>
+  ),
 })
 
 const fundRoute = createRoute({
@@ -168,9 +172,20 @@ const keygenRoute = createRoute({
   ),
 })
 
+/** Общая «История»: ведёт в историю первого фонда пользователя. */
 const historyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/history',
+  component: () => (
+    <PageShell>
+      <HistoryRedirect />
+    </PageShell>
+  ),
+})
+
+const fundHistoryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/funds/$fundId/history',
   component: () => (
     <PageShell>
       <HistoryPage />
@@ -210,6 +225,7 @@ const routeTree = rootRoute.addChildren([
   proposalRoute,
   acceptInviteRoute,
   historyRoute,
+  fundHistoryRoute,
   notificationsRoute,
   profileRoute,
   membersRoute,

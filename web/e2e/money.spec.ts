@@ -166,7 +166,7 @@ test('временный фонд: копилки, займы, вклады, з�
   await expect(owner.page).toHaveURL(/\/proposals\/[0-9a-f-]{36}$/)
   await approve(guests, owner.page.url())
   await owner.page.goto(potUrl)
-  await expect(owner.page.getByText('0,6 ZEC').first()).toBeVisible({ timeout: 20_000 })
+  await expect(owner.page.getByText('0,60 ZEC').first()).toBeVisible({ timeout: 20_000 })
   await expect(owner.page.getByText('Заявки по копилке')).toBeVisible()
 
   // Закрыть непустую копилку нельзя: причина видна
@@ -259,7 +259,7 @@ test('временный фонд: копилки, займы, вклады, з�
   // ——— Вклады ———
   await owner.page.goto(`/funds/${fundId}/contributions`)
   const bekRow = owner.page.getByRole('row', { name: /Бек/ })
-  await expect(bekRow).toContainText('0,2 ZEC')
+  await expect(bekRow).toContainText('0,20 ZEC')
   await shot(owner.page, '08-contributions')
 
   // ——— Закрытие ———

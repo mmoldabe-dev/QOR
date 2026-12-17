@@ -7,8 +7,7 @@ import { startKeygen } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { queryClient } from '../app/query-client'
 import { Amount } from '../components/money/Amount'
-import { AuditCard } from '../components/audit/AuditCard'
-import { FundStatusBadge, FundTypeBadge, KeygenStatusBadge, ProposalStatusBadge } from '../components/status/StatusBadge'
+import { KeygenStatusBadge, ProposalStatusBadge } from '../components/status/StatusBadge'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
@@ -18,6 +17,7 @@ import { explorerTxUrl, formatDateTime, shortTxid, timeLeft } from '../lib/dates
 import { formatThreshold } from '../lib/money'
 import { proposalKindLabel } from '../lib/proposals'
 import { ROLE_META } from '../lib/statuses'
+import { Avatar } from '../lib/avatars'
 import { useCopyFeedback } from '../lib/use-copy'
 import { useFundFeed } from '../lib/ws/feed'
 import { describeEvent } from '../lib/ws/events'
@@ -32,23 +32,17 @@ export function FundPage() {
 
   const fund = fundQuery.data
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-semibold">{fund.name}</h1>
-        <FundStatusBadge status={fund.status} />
-        <FundTypeBadge type={fund.type} />
-        {fund.ends_at && <span className="text-sm text-muted-foreground">до {formatDateTime(fund.ends_at)}</span>}
-      </div>
+    <div className="space-y-5">
+      <h1 className="sr-only">{fund.name}: обзор</h1>
 
       {fund.status === 'keygen' ? (
         <KeygenPanel fundId={fund.id} keygenSessionId={fund.keygen_session_id ?? null} threshold={fund.threshold} isOwner={fund.my_role === 'owner'} />
       ) : (
         <>
           <BalanceCard fundId={fund.id} />
-          <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
             <DepositCard fundId={fund.id} />
             <MembersCard fundId={fund.id} threshold={fund.threshold} />
-            <AuditCard fundId={fund.id} />
             <ProposalsCard fundId={fund.id} />
             <TransactionsCard fundId={fund.id} />
             <FeedCard fundId={fund.id} />
@@ -64,13 +58,13 @@ type StatTarget = '/funds/$fundId/pots' | '/funds/$fundId/loans' | '/funds/$fund
 function Stat({ label, zat, fundId, to }: { label: string; zat: string; fundId: string; to?: StatTarget }) {
   const body = (
     <>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <Amount zat={zat} size="md" className="font-medium" />
+      <p className="mut text-[13px]">{label}</p>
+      <Amount zat={zat} size="md" className="mt-0.5 block text-base font-extrabold" />
     </>
   )
-  if (!to) return <div className="rounded-lg bg-muted px-3 py-2">{body}</div>
+  if (!to) return <div className="rounded-2xl bg-[#F4F7F4] px-4 py-3">{body}</div>
   return (
-    <Link to={to} params={{ fundId }} className="block rounded-lg bg-muted px-3 py-2 transition-colors hover:bg-accent">
+    <Link to={to} params={{ fundId }} className="block rounded-2xl bg-[#F4F7F4] px-4 py-3 transition-colors hover:bg-accent">
       {body}
     </Link>
   )
@@ -86,9 +80,9 @@ function BalanceCard({ fundId }: { fundId: string }) {
       <CardHeader>
         <CardTitle>Баланс</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-4">
         <Amount zat={b.available_zat} size="lg" />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label="В копилках" zat={b.pots_zat} fundId={fundId} to="/funds/$fundId/pots" />
           <Stat label="Резерв под выплаты" zat={b.outgoing_hold_zat} fundId={fundId} to="/funds/$fundId/proposals" />
           <Stat label="Гарантии" zat={b.guarantee_hold_zat} fundId={fundId} to="/funds/$fundId/loans" />
@@ -106,19 +100,21 @@ function DepositCard({ fundId }: { fundId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Мой адрес пополнения</CardTitle>
-        <p className="text-sm text-muted-foreground">Переводите тестовые ZEC на этот адрес — они появятся в балансе после подтверждений.</p>
-        <Link to="/funds/$fundId/deposit" params={{ fundId }} className="lnk text-sm">
+        <p className="mut text-sm">Переводите тестовые ZEC на этот адрес — они появятся в балансе после подтверждений.</p>
+        <Link to="/funds/$fundId/deposit" params={{ fundId }} className="lnk">
           Открыть страницу пополнения
         </Link>
       </CardHeader>
-      <CardContent className="flex items-start gap-4">
+      <CardContent className="flex flex-wrap items-start gap-4">
         {addressQuery.isPending && <Skeleton className="size-28" />}
         {addressQuery.isError && <Alert variant="destructive">{errorText(addressQuery.error)}</Alert>}
         {addressQuery.data && (
           <>
-            <QRCode value={addressQuery.data.address} size={112} bgColor="#ffffff" fgColor="#18181b" />
+            <span className="flex-none rounded-2xl border border-[#E3EAE4] bg-white p-2.5">
+              <QRCode value={addressQuery.data.address} size={112} bgColor="#ffffff" fgColor="#14231C" />
+            </span>
             <div className="min-w-0 space-y-2">
-              <p className="mono break-all text-xs">{addressQuery.data.address}</p>
+              <p className="mono break-all text-[13px] font-semibold">{addressQuery.data.address}</p>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => void copy(addressQuery.data.address)}>
                   {copied ? <Check /> : <Copy />}
@@ -142,18 +138,21 @@ function MembersCard({ fundId, threshold }: { fundId: string; threshold: number 
     <Card>
       <CardHeader>
         <CardTitle>Участники</CardTitle>
-        <p className="text-sm text-muted-foreground">Подпись: {formatThreshold(threshold, signers || threshold)}</p>
-        <Link to="/funds/$fundId/members" params={{ fundId }} className="lnk text-sm">
+        <p className="mut text-sm">Подпись: {formatThreshold(threshold, signers || threshold)}</p>
+        <Link to="/funds/$fundId/members" params={{ fundId }} className="lnk">
           Управлять составом
         </Link>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent>
         {membersQuery.data?.items.map((member) => (
-          <div key={member.id} className="flex items-center gap-2 text-sm">
-            <span>{member.name}</span>
-            <Badge tone="neutral">{ROLE_META[member.role].label}</Badge>
+          <div key={member.id} className="row sep flex-wrap gap-2.5 py-2.5 text-[15px]">
+            <Avatar name={member.name} size="sm" />
+            <span className="min-w-0 flex-1 font-bold">
+              {member.name}
+              {member.user_id === meQuery.data?.id && <span className="mut ml-1.5 text-[13px] font-normal">— это вы</span>}
+            </span>
             {member.is_signer && <Badge tone="accent">подписант</Badge>}
-            {member.user_id === meQuery.data?.id && <span className="text-xs text-muted-foreground">— это вы</span>}
+            <Badge tone={member.role === 'restricted' ? 'warning' : member.role === 'admin' ? 'info' : member.role === 'owner' ? 'success' : 'neutral'}>{ROLE_META[member.role].label}</Badge>
           </div>
         ))}
       </CardContent>
@@ -171,23 +170,23 @@ function TransactionsCard({ fundId }: { fundId: string }) {
       <CardHeader>
         <CardTitle>Транзакции</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
-        {txQuery.data?.items.length === 0 && <p className="text-sm text-muted-foreground">Пока ничего не переводили.</p>}
+      <CardContent>
+        {txQuery.data?.items.length === 0 && <p className="mut text-sm">Пока ничего не переводили.</p>}
         {txQuery.data?.items.map((tx) => (
-          <div key={tx.txid} className="flex items-center gap-3 text-sm">
+          <div key={tx.txid} className="row sep flex-wrap gap-2.5 py-3 text-[15px]">
             {tx.direction === 'incoming' ? (
-              <ArrowDownLeft className="size-4 text-success" />
+              <ArrowDownLeft className="size-5 text-success" aria-hidden />
             ) : (
-              <ArrowUpRight className="size-4 text-destructive" />
+              <ArrowUpRight className="size-5 text-destructive" aria-hidden />
             )}
-            <Amount zat={tx.amount_zat} className="font-medium" />
+            <Amount zat={tx.amount_zat} className="font-extrabold" />
             <Badge tone={TX_STATUS_TONE[tx.status]}>{TX_STATUS_LABEL[tx.status]}</Badge>
-            {tx.status === 'pending' && <span className="text-xs text-muted-foreground">{tx.confirmations} подтв.</span>}
+            {tx.status === 'pending' && <span className="mut text-[13px]">{tx.confirmations} подтв.</span>}
             <a
               href={explorerTxUrl(tx.txid)}
               target="_blank"
               rel="noreferrer"
-              className="mono ml-auto text-xs text-muted-foreground hover:text-accent"
+              className="mono mut ml-auto py-2.5 text-[13px] hover:underline"
             >
               {shortTxid(tx.txid)}
               <ExternalLink className="ml-1 inline size-3" />
@@ -205,27 +204,25 @@ function ProposalsCard({ fundId }: { fundId: string }) {
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>Заявки</CardTitle>
-        <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="ml-auto">
-          <Button variant="outline" size="sm">
-            <Plus />
-            Новая заявка
-          </Button>
+        <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bo ml-auto !min-h-10">
+          <Plus className="size-[18px]" aria-hidden />
+          Новая заявка
         </Link>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent>
         {proposalsQuery.data?.items.length === 0 && (
-          <p className="text-sm text-muted-foreground">Заявок нет. Расход появляется только после голосования.</p>
+          <p className="mut text-sm">Заявок нет. Расход появляется только после голосования.</p>
         )}
         {proposalsQuery.data?.items.map((proposal) => (
           <Link
             key={proposal.id}
             to="/funds/$fundId/proposals/$proposalId"
             params={{ fundId, proposalId: proposal.id }}
-            className="block rounded-lg px-2 py-1.5 hover:bg-muted"
+            className="sep block py-3 outline-offset-0 hover:bg-[#F7FBF8]"
           >
-            <div className="flex items-center gap-2 text-sm">
-              <Amount zat={proposal.amount_zat} className="font-medium" />
-              <span className="truncate text-muted-foreground">
+            <div className="flex items-center gap-2.5 text-[15px]">
+              <Amount zat={proposal.amount_zat} className="font-extrabold" />
+              <span className="mut truncate">
                 {proposalKindLabel(proposal)}: {proposal.purpose}
               </span>
               <span className="ml-auto flex shrink-0 items-center gap-2">
@@ -248,13 +245,13 @@ function FeedCard({ fundId }: { fundId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Лента событий</CardTitle>
-        <p className="text-sm text-muted-foreground">Приходит в реальном времени по WebSocket.</p>
+        <p className="mut text-sm">Приходит в реальном времени по WebSocket.</p>
       </CardHeader>
-      <CardContent className="space-y-1.5">
-        {feed.length === 0 && <p className="text-sm text-muted-foreground">События появятся здесь: голоса, пополнения, статусы транзакций.</p>}
+      <CardContent>
+        {feed.length === 0 && <p className="mut text-sm">События появятся здесь: голоса, пополнения, статусы транзакций.</p>}
         {feed.map((event) => (
-          <div key={event.id} className="flex gap-2 text-sm">
-            <span className="text-xs text-muted-foreground">{formatDateTime(event.occurred_at)}</span>
+          <div key={event.id} className="sep flex flex-wrap gap-x-3 gap-y-0.5 py-2.5 text-[14px]">
+            <span className="mut text-[13px]">{formatDateTime(event.occurred_at)}</span>
             <span>{describeEvent(event)}</span>
           </div>
         ))}
@@ -282,7 +279,7 @@ function KeygenPanel({ fundId, keygenSessionId, threshold, isOwner }: { fundId: 
     <Card>
       <CardHeader>
         <CardTitle>Создание ключа фонда</CardTitle>
-        <p className="text-sm text-muted-foreground">
+        <p className="mut text-sm">
           Доля ключа каждого участника живёт только в его браузере. Порог: {threshold} подписей.
         </p>
       </CardHeader>
@@ -296,11 +293,11 @@ function KeygenPanel({ fundId, keygenSessionId, threshold, isOwner }: { fundId: 
             </Alert>
             {isOwner && (
               <>
-                <Button onClick={() => startMutation.mutate()} disabled={startMutation.isPending || signers.length < 2}>
-                  {startMutation.isPending && <Spinner />}
+                <button type="button" className="btn btn-bg" onClick={() => startMutation.mutate()} disabled={startMutation.isPending || signers.length < 2}>
+                  {startMutation.isPending && <Spinner className="text-white" />}
                   Запустить церемонию
-                </Button>
-                {signers.length < 2 && <p className="text-xs text-muted-foreground">Нужно минимум два участника: пригласите по ссылке.</p>}
+                </button>
+                {signers.length < 2 && <p className="mut text-[13px]">Нужно минимум два участника: пригласите по ссылке.</p>}
               </>
             )}
             {startMutation.isError && <Alert variant="destructive">{errorText(startMutation.error)}</Alert>}
@@ -310,7 +307,7 @@ function KeygenPanel({ fundId, keygenSessionId, threshold, isOwner }: { fundId: 
             <div className="flex items-center gap-2">
               <KeygenStatusBadge status={sessionQuery.data.status} />
               {timeLeft(sessionQuery.data.expires_at) && (
-                <span className="text-sm text-muted-foreground">истекает через {timeLeft(sessionQuery.data.expires_at)}</span>
+                <span className="mut text-sm">истекает через {timeLeft(sessionQuery.data.expires_at)}</span>
               )}
             </div>
             <div className="space-y-1.5">

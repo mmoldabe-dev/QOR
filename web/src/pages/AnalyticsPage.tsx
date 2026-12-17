@@ -49,7 +49,7 @@ function ChartCard({ title, subtitle, rows, columns, children }: { title: string
           <h2 className="text-[18px] font-extrabold">{title}</h2>
           <p className="mut mt-0.5 text-[13px]">{subtitle}</p>
         </div>
-        <button type="button" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)} className="btn btn-bo !min-h-[36px] !px-3 !text-[13px]">
+        <button type="button" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)} className="btn btn-bo !min-h-10 !px-3 !text-[13px]">
           {asTable ? <BarChart3 className="size-4" strokeWidth={1.8} /> : <Table2 className="size-4" strokeWidth={1.8} />}
           {asTable ? 'График' : 'Таблица'}
         </button>
@@ -137,10 +137,7 @@ export function AnalyticsPage() {
                   setPreset(p.id)
                   setBucket(p.bucket)
                 }}
-                className={cn(
-                  'inline-flex h-[38px] items-center rounded-full border px-4 text-[14px] font-bold',
-                  preset === p.id ? 'border-[#14231C] bg-[#14231C] text-white' : 'border-[#CFD9D2] bg-white text-[#14231C] hover:bg-[#F7FBF8]',
-                )}
+                className={cn('chip', preset === p.id && 'chip-on')}
               >
                 {p.label}
               </button>

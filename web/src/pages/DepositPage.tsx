@@ -43,7 +43,7 @@ export function DepositPage() {
               </span>
               <p className="mut mt-[18px] text-[14px]">Адрес фонда (тестовая сеть)</p>
               <div className="row mt-2 justify-center gap-2">
-                <div className="f mono max-w-[380px] overflow-hidden whitespace-nowrap !text-[14px] !font-semibold">{address}</div>
+                <div title={address} className="f mono flex max-w-[380px] items-center overflow-hidden text-ellipsis whitespace-nowrap !text-[14px] !font-semibold">{address}</div>
                 <button
                   type="button"
                   aria-label="Скопировать адрес"

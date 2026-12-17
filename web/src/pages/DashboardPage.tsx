@@ -6,9 +6,9 @@ import { balanceOptions, fundsOptions, membersOptions, proposalsOptions, transac
 import { VoteButtonsInline } from '../components/proposal/VoteButtonsInline'
 import { Skeleton } from '../components/ui/feedback'
 import { Avatar } from '../lib/avatars'
-import { formatDateShort, formatDateTime } from '../lib/dates'
+import { formatDateShort, formatDayTime } from '../lib/dates'
 import { formatRubApprox, formatZec, sumZat } from '../lib/money'
-import { FUND_TYPE_META } from '../lib/statuses'
+import { FundHeader } from '../components/fund/FundHeader'
 import { cn } from '../lib/utils'
 
 /**
@@ -20,7 +20,7 @@ const APPROVAL_ICONS: ComponentType<{ className?: string; strokeWidth?: number }
 
 /** Подпись суммы в рублях (демо-курс из макета, в деньгах не участвует). */
 function Rub({ zat }: { zat: string }) {
-  return <span className="mut mt-0.5 block text-[13px]">{formatRubApprox(zat)}</span>
+  return <span className="mut mt-0.5 block text-[13px] max-md:text-[11px]">{formatRubApprox(zat)}</span>
 }
 
 export function DashboardPage() {
@@ -60,13 +60,14 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       {guest && <GuestBanner />}
-      <FundHeader fundId={fund.id} name={fund.name} type={fund.type} />
+      <FundHeader fundId={fund.id} heading="h1" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="min-w-0 flex-[1_1_560px] space-y-[22px]">
           <BalanceCard fundId={fund.id} guest={guest} />
           <ApprovalsCard fundId={fund.id} guest={guest} />
           <RecentCard fundId={fund.id} />
-        </div>        <aside className="flex w-full min-w-[260px] flex-col gap-[18px] lg:w-[320px] lg:flex-none">
+        </div>
+        <aside className="flex w-full min-w-[260px] flex-col gap-[18px] max-md:min-w-0 max-md:flex-row max-md:gap-3 lg:w-[320px] lg:flex-none">
           <MembersCardCompact fundId={fund.id} />
           <ZcashCard />
           <GoalCard fundId={fund.id} kind={fund.type} startsAt={fund.created_at} endsAt={fund.ends_at ?? null} />
@@ -81,7 +82,7 @@ function GuestBanner() {
     <div className="row flex-wrap rounded-[20px] border border-[#CFE6D6] bg-[#DDF3E4] px-4 py-3 text-sm">
       <Sparkles className="size-4 text-[#0F6B45]" />
       <span className="text-[#13683A]">Демо на тестовых данных Zcash testnet. Войдите, чтобы создавать фонды и голосовать.</span>
-      <Link to="/login" className="btn btn-bg ml-auto min-h-[36px] px-4 text-sm">
+      <Link to="/login" className="btn btn-bg ml-auto min-h-10 px-4 text-sm">
         Войти
       </Link>
     </div>
@@ -108,51 +109,16 @@ function GuestLanding() {
   )
 }
 
-/** Аватар фонда: 72px, небо с горами — как в макете. */
-function FundAvatar() {
-  return (
-    <div aria-hidden className="relative size-[72px] flex-none overflow-hidden rounded-[20px] bg-gradient-to-b from-[#9CC8E6] from-0% via-[#DCEBF4] via-55% to-white">
-      <svg viewBox="0 0 72 72" width="100%" height="100%" className="absolute inset-0">
-        <polygon points="0,72 22,30 34,44 48,22 72,60 72,72" fill="#4F7F9A" />
-        <polygon points="22,30 15,42 22,38 28,44" fill="#fff" />
-        <polygon points="48,22 40,36 48,32 54,38" fill="#fff" />
-        <polygon points="0,72 0,58 14,50 30,72" fill="#2E6B4F" />
-        <polygon points="30,72 50,56 72,66 72,72" fill="#2E6B4F" />
-      </svg>
-    </div>
-  )
-}
-
-function FundHeader({ fundId, name, type }: { fundId: string; name: string; type: 'permanent' | 'temporary' | 'family' }) {
-  const membersQuery = useQuery(membersOptions(fundId))
-  const typeLabel = FUND_TYPE_META[type].label.replace(/ый$/, 'ый').toLowerCase()
-  return (
-    <header className="mb-6 flex flex-wrap items-center gap-4">
-      <FundAvatar />
-      <div>
-        <Link to="/funds/$fundId" params={{ fundId }} className="flex items-center gap-2">
-          <h2 className="text-[30px] font-extrabold leading-tight tracking-[-0.02em]">{name}</h2>
-          <ChevronRight className="size-6 text-[#3A4A41]" strokeWidth={1.8} />
-        </Link>
-        <p className="mut mt-1 text-[15px]">
-          {typeLabel === 'семейный' ? 'Семейный фонд' : `${typeLabel[0]?.toUpperCase()}${typeLabel.slice(1)} фонд`} ·{' '}
-          {membersQuery.data?.items.length ?? '…'} участников
-        </p>
-      </div>
-    </header>
-  )
-}
-
 function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
   const balanceQuery = useQuery(balanceOptions(fundId))
   const b = balanceQuery.data
 
   return (
     <section
-      className="relative overflow-hidden rounded-[26px] p-[30px_32px] text-white"
+      className="relative overflow-hidden rounded-[24px] p-5 text-white md:rounded-[26px] md:p-[30px_32px]"
       style={{ background: 'linear-gradient(120deg,#0C4A37,#13634A 60%,#1B7458)' }}
     >
-      <svg viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax slice" aria-hidden className="absolute bottom-0 right-0 h-full w-2/3">
+      <svg viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax slice" aria-hidden className="absolute bottom-0 right-0 h-full w-[64%]">
         <polygon points="110,200 250,50 300,105 345,62 400,135 400,200" fill="#2F8A6C" opacity=".55" />
         <polygon points="190,200 320,95 400,165 400,200" fill="#48A184" opacity=".5" />
         <polygon points="250,50 233,84 250,76 264,92 278,78 300,105" fill="#fff" opacity=".4" />
@@ -160,7 +126,7 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
       <div className="relative">
         <div className="row gap-2 text-[16px] font-semibold opacity-90">
           Общий баланс фонда
-          <Info className="size-[18px] opacity-80" strokeWidth={1.8} />
+          <Info className="size-[18px] opacity-80" strokeWidth={1.8} aria-hidden />
         </div>
         {balanceQuery.isPending ? (
           <Skeleton className="mt-2 h-14 w-72 bg-white/20" />
@@ -168,45 +134,46 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
           <p className="mt-2 text-white/85">Кошелёк фонда ещё не создан — пройдите церемонию ключа.</p>
         ) : (
           <>
-            <div className="mt-1.5 text-[40px] font-extrabold leading-none tracking-[-0.025em] md:text-[56px]">
+            <div className="mt-1.5 text-[38px] font-extrabold tracking-[-0.02em] md:text-[56px] md:tracking-[-0.025em]">
               {formatZec(sumZat([b.available_zat, b.pots_zat, b.outgoing_hold_zat, b.guarantee_hold_zat]), { trimTrailingZeros: true })} ZEC
             </div>
-            <div className="mt-1 text-[17px] font-medium opacity-85">
+            <div className="mt-1 text-[15px] font-medium opacity-85 md:text-[17px]">
               {formatRubApprox(sumZat([b.available_zat, b.pots_zat, b.outgoing_hold_zat, b.guarantee_hold_zat]))}
               <span className="ml-3 opacity-75">Доступно {short(b.available_zat)}</span>
             </div>
           </>
         )}
 
-        <div className="mt-[26px] flex flex-wrap gap-[14px]">
-          <Link to="/funds/$fundId/deposit" params={{ fundId }} className="btn btn-bs min-h-[52px] min-w-[150px] flex-1">
+        <div className="mt-5 flex gap-2 md:mt-[26px] md:flex-wrap md:gap-[14px]">
+          <Link to="/funds/$fundId/deposit" params={{ fundId }} className="btn btn-bs min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 5v14M5 12h14" />
             </svg>
             Пополнить
           </Link>
           {guest ? (
-            <Link to="/login" search={{ redirect: '/' }} className="btn btn-bw min-h-[52px] min-w-[150px] flex-1">
+            <Link to="/login" search={{ redirect: '/' }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M7 17 17 7M8 7h9v9" />
               </svg>
               Отправить
             </Link>
           ) : (
-            <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[150px] flex-1">
+            <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M7 17 17 7M8 7h9v9" />
               </svg>
               Отправить
             </Link>
-          )}          <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[150px] flex-1">
+          )}
+          <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <circle cx="5" cy="12" r="1" />
               <circle cx="12" cy="12" r="1" />
               <circle cx="19" cy="12" r="1" />
             </svg>
             Ещё
-            <ChevronRight className="size-[18px]" strokeWidth={1.8} />
+            <ChevronRight className="size-[18px] max-md:hidden" strokeWidth={1.8} aria-hidden />
           </Link>
         </div>
 
@@ -228,21 +195,21 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
   const nameOf = (memberId: string) => membersQuery.data?.items.find((m) => m.id === memberId)?.name ?? 'Участник'
 
   return (
-    <section className="card" style={{ background: '#FFF6EF', borderColor: '#F6DFCF', padding: '22px 24px 8px' }}>
+    <section className="card !p-[14px_14px_4px] md:!p-[22px_24px_8px]" style={{ background: '#FFF6EF', borderColor: '#F6DFCF' }}>
       <div className="row flex-wrap justify-between">
-        <div className="row gap-3">
-          <span className="text-[#B54708]">
+        <div className="row gap-3 max-md:gap-2">
+          <span className="text-[#B54708] max-md:[&>svg]:size-5">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <circle cx="12" cy="12" r="9" />
               <path d="M12 7v5l3 2" />
             </svg>
           </span>
-          <h2 className="text-xl font-extrabold">Расходы на одобрении</h2>
+          <h2 className="text-xl font-extrabold max-md:text-[17px]">Расходы на одобрении</h2>
           {voting.length > 0 && (
             <span className="rounded-lg bg-[#FFD9D2] px-[9px] py-0.5 text-[14px] font-extrabold text-[#A5200F]">{voting.length}</span>
           )}
         </div>
-        <Link to="/funds/$fundId" params={{ fundId }} className="lnk">
+        <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk max-md:hidden">
           Смотреть все
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M5 12h14M13 6l6 6-6 6" />
@@ -256,25 +223,25 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
           const Icon = APPROVAL_ICONS[index % APPROVAL_ICONS.length] as ComponentType<{ className?: string; strokeWidth?: number }>
           return (
             <div key={p.id}>
-              <div className="sep my-0" />
-              <div className="row flex-wrap py-[14px]">
-                <div className="ic" style={{ background: '#FDE6D2', color: '#B54708' }}>
+              {index > 0 && <div className="sep" />}
+              <div className="row flex-wrap py-[14px] max-md:flex-nowrap max-md:gap-3 max-md:py-[11px]">
+                <div className="ic max-md:!size-[42px] max-md:!rounded-xl" style={{ background: '#FDE6D2', color: '#B54708' }}>
                   <Icon className="size-6" strokeWidth={1.8} />
                 </div>
                 <div className="min-w-0 flex-[1_1_180px]">
                   <Link
                     to="/funds/$fundId/proposals/$proposalId"
                     params={{ fundId, proposalId: p.id }}
-                    className="block truncate text-base font-bold hover:underline"
+                    className="block truncate text-base font-bold hover:underline max-md:overflow-visible max-md:whitespace-normal max-md:text-clip max-md:text-sm"
                   >
                     {p.purpose}
                   </Link>
-                  <div className="mut mt-[3px] text-[14px]">
-                    {nameOf(p.author_member_id)} · {formatDateTime(p.created_at)}
+                  <div className="mut mt-[3px] text-[14px] max-md:mt-0.5 max-md:text-xs">
+                    {nameOf(p.author_member_id)} · {formatDayTime(p.created_at)}
                   </div>
                 </div>
                 <div className="flex-none text-right">
-                  <div className="text-[17px] font-extrabold text-[#14231C]">{'\u2212'}{short(p.amount_zat)} ZEC</div>
+                  <div className="text-[17px] font-extrabold text-[#14231C] max-md:text-sm">{'\u2212'}{short(p.amount_zat)} ZEC</div>
                   <Rub zat={p.amount_zat} />
                 </div>
                 <VoteButtonsInline fundId={fundId} proposalId={p.id} version={p.version} guest={guest} />
@@ -292,11 +259,12 @@ function RecentCard({ fundId }: { fundId: string }) {
   const proposalsQuery = useQuery(proposalsOptions(fundId))
   const items = txQuery.data?.items.slice(0, 4) ?? []
   return (
-    <section className="card" style={{ padding: '22px 24px 8px' }}>
-      <div className="row flex-wrap justify-between">
-        <h2 className="text-xl font-extrabold">Недавние траты</h2>
-        <Link to="/history" className="lnk">
-          Смотреть всю историю
+    <section className="card !p-[14px_14px_4px] md:!p-[22px_24px_8px]">
+      <div className="row mb-1.5 flex-wrap justify-between">
+        <h2 className="text-xl font-extrabold max-md:text-[17px]">Недавние траты</h2>
+        <Link to="/funds/$fundId/history" params={{ fundId }} className="lnk">
+          <span className="max-md:hidden">Смотреть всю историю</span>
+          <span className="md:hidden">История</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
@@ -317,28 +285,35 @@ function RecentCard({ fundId }: { fundId: string }) {
                 : 'Ошибка'
         const chipClass = tx.status === 'pending' ? 'pill pill-soft' : tx.status === 'failed' ? 'pill pill-warn' : 'pill'
         return (
-          <div key={tx.txid} className="row sep flex-wrap py-[14px]">
-            <div className="ic" style={incoming ? { background: '#DDF3E4', color: '#13683A' } : { background: '#E9F0EE', color: '#3A5A50' }}>
+          <div key={tx.txid} className="row sep flex-wrap py-[14px] max-md:flex-nowrap max-md:gap-3 max-md:py-[11px]">
+            <div className="ic max-md:!size-[42px] max-md:!rounded-xl" style={incoming ? { background: '#DDF3E4', color: '#13683A' } : { background: '#E9F0EE', color: '#3A5A50' }}>
               <Icon className="size-6" strokeWidth={1.8} />
             </div>
             <div className="min-w-0 flex-[1_1_180px]">
-              <div className="truncate text-base font-bold">
+              <div className="truncate text-base font-bold max-md:overflow-visible max-md:whitespace-normal max-md:text-clip max-md:text-sm">
                 {proposal ? proposal.purpose : incoming ? 'Пополнение фонда' : 'Расход фонда'}
               </div>
-              <div className="mut mt-[3px] text-[14px]">
-                {proposal ? formatDateTime(proposal.created_at) : `${formatDateShort(tx.detected_at)} · ${tx.confirmations} подтв.`}
+              <div className="mut mt-[3px] text-[14px] max-md:mt-0.5 max-md:text-xs">
+                {proposal ? formatDayTime(proposal.created_at) : `${formatDayTime(tx.detected_at)}${tx.status === 'pending' ? ` · ${tx.confirmations} подтв.` : ''}`}
               </div>
             </div>
             <div className="flex-none text-right">
-              <div className={cn('text-[17px] font-extrabold text-[#14231C]', incoming && 'text-[#13804A]')}>
+              <div className={cn('text-[17px] font-extrabold text-[#14231C] max-md:text-sm', incoming && 'text-[#13804A]')}>
                 {incoming ? '+' : '\u2212'}
                 {short(tx.amount_zat)} ZEC
               </div>
               <Rub zat={tx.amount_zat} />
             </div>
-            <span className={cn(chipClass, 'min-w-[104px] justify-center')}>
-              <Check className="size-[14px]" strokeWidth={2.6} />
-              {chip}
+            <span className={cn(chipClass, 'min-w-[104px] justify-center max-md:h-[26px] max-md:min-w-0 max-md:px-2 max-md:text-[11px]')}>
+              <Check className="size-[14px]" strokeWidth={2.6} aria-hidden />
+              {chip === 'Пополнение' ? (
+                <>
+                  <span className="max-md:hidden">Пополнение</span>
+                  <span className="md:hidden">Пополн.</span>
+                </>
+              ) : (
+                chip
+              )}
             </span>
           </div>
         )
@@ -350,23 +325,30 @@ function RecentCard({ fundId }: { fundId: string }) {
 function MembersCardCompact({ fundId }: { fundId: string }) {
   const membersQuery = useQuery(membersOptions(fundId))
   const members = membersQuery.data?.items ?? []
+  const hidden = Math.max(0, members.length - 3)
   return (
-    <section className="card">
+    <section className="card max-md:min-w-0 max-md:flex-1 max-md:!p-[14px]">
       <div className="row justify-between">
-        <h2 className="text-xl font-extrabold">Участники ({members.length})</h2>
-        <Link to="/funds/$fundId" params={{ fundId }} className="lnk">
-          Управлять
+        <h2 className="text-xl font-extrabold max-md:text-base">Участники ({members.length})</h2>
+        <Link to="/funds/$fundId/members" params={{ fundId }} className="lnk max-md:min-w-10 max-md:justify-end" aria-label="Управлять участниками">
+          <span className="max-md:hidden">Управлять</span>
+          <ChevronRight className="size-5 md:hidden" strokeWidth={1.8} aria-hidden />
         </Link>
       </div>
-      <div className="mt-[18px] flex flex-wrap gap-[10px]">
-        {members.slice(0, 5).map((m) => (
-          <Avatar key={m.id} name={m.name} size="lg" />
+      <div className="mt-[18px] flex flex-wrap gap-[10px] max-md:mt-3 max-md:gap-0">
+        {members.slice(0, 5).map((m, index) => (
+          <Avatar key={m.id} name={m.name} size="lg" className={cn('max-md:-ml-2 max-md:!size-[34px] max-md:!text-[11px] max-md:first:ml-0', index >= 3 && 'max-md:hidden')} />
         ))}
+        {hidden > 0 && (
+          <span aria-hidden className="-ml-2 hidden size-[34px] place-items-center rounded-full bg-[#EEF2EF] text-[11px] font-bold text-[#3A4A41] max-md:grid">
+            +{hidden}
+          </span>
+        )}
         <Link
-          to="/funds/$fundId"
+          to="/funds/$fundId/members"
           params={{ fundId }}
           aria-label="Пригласить участника"
-          className="grid size-12 place-items-center rounded-full bg-[#EEF2EF] text-[#3A4A41]"
+          className="grid size-12 place-items-center rounded-full bg-[#EEF2EF] text-[#3A4A41] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring max-md:hidden"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M12 5v14M5 12h14" />
@@ -379,7 +361,7 @@ function MembersCardCompact({ fundId }: { fundId: string }) {
 
 function ZcashCard() {
   return (
-    <section className="card row">
+    <section className="card row max-md:hidden">
       <div
         aria-hidden
         className="grid size-12 shrink-0 place-items-center rounded-full border-[3px] border-[#F4B728] bg-[#14231C] text-[21px] font-extrabold text-[#F4B728]"
@@ -389,11 +371,13 @@ function ZcashCard() {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 text-base font-extrabold">
           Работает на Zcash
-          <Info className="size-4 text-[#5B6B62]" strokeWidth={1.8} />
+          <Info className="size-4 flex-none text-[#5B6B62]" strokeWidth={1.8} aria-hidden />
         </div>
         <p className="mut mt-0.5 text-[14px]">Приватные и безопасные платежи</p>
       </div>
-      <Check className="size-5 shrink-0 text-[#13804A]" strokeWidth={2.4} />
+      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-[#D7F0DE] text-[#13683A]">
+        <Check className="size-5" strokeWidth={2.6} />
+      </span>
     </section>
   )
 }
@@ -415,13 +399,13 @@ function GoalCard({
 
   if (kind !== 'temporary' || !endsAt) {
     return (
-      <section className="card">
-        <div className="row">
-          <span className="ic" style={{ background: '#DDF3E4', color: '#13683A' }}>
-            <Target className="size-6" strokeWidth={1.8} />
+      <section className="card max-md:min-w-0 max-md:flex-1 max-md:!p-[14px]">
+        <div className="row items-start gap-3">
+          <span className="text-[#5B6B62]">
+            <Target className="size-[30px]" strokeWidth={1.8} aria-hidden />
           </span>
           <div>
-            <h2 className="text-xl font-extrabold">Правила фонда</h2>
+            <h2 className="text-xl font-extrabold max-md:text-base">Правила фонда</h2>
             <p className="mut mt-1 text-[14px]">Каждая трата — по подписи группы</p>
           </div>
         </div>
@@ -442,13 +426,13 @@ function GoalCard({
   const daysPassed = Math.min(totalDays, totalDays - daysLeft)
 
   return (
-    <section className="card">
-      <div className="row">
-        <span className="ic" style={{ background: '#DDF3E4', color: '#13683A' }}>
-          <Target className="size-6" strokeWidth={1.8} />
+    <section className="card max-md:min-w-0 max-md:flex-1 max-md:!p-[14px]">
+      <div className="row items-start gap-3">
+        <span className="text-[#5B6B62]">
+          <Target className="size-[30px]" strokeWidth={1.8} aria-hidden />
         </span>
         <div>
-          <h2 className="text-xl font-extrabold">Цель фонда</h2>
+          <h2 className="text-xl font-extrabold max-md:text-base">Цель фонда</h2>
           <p className="mut mt-1 text-[14px]">
             {fund?.name} · {formatDateShort(startsAt)} – {formatDateShort(endsAt)}
           </p>

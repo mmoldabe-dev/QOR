@@ -61,16 +61,16 @@ export function VoteButtonsInline({
 
   return (
     <>
-      <span className={cn('row shrink-0', className)} style={{ gap: 10 }}>
+      <span className={cn('row shrink-0 !gap-2.5 max-md:!gap-1.5', className)}>
         <button
           type="button"
           aria-label="Одобрить"
           title="Разрешить: голос «за» и подпись на устройстве"
           onClick={() => act('approve')}
           disabled={vote.isPending}
-          style={{ width: 56, height: 44, borderRadius: 14, background: '#D7F0DE', color: '#13683A', display: 'grid', placeItems: 'center' }}
+          className="grid h-11 w-14 place-items-center rounded-[14px] bg-[#D7F0DE] text-[#13683A] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 max-md:size-10 max-md:rounded-xl"
         >
-          <Check className="size-6" strokeWidth={2.4} />
+          <Check className="size-6 max-md:size-5" strokeWidth={2.4} aria-hidden />
         </button>
         <button
           type="button"
@@ -78,9 +78,9 @@ export function VoteButtonsInline({
           title="Против"
           onClick={() => act('reject')}
           disabled={vote.isPending}
-          style={{ width: 56, height: 44, borderRadius: 14, background: '#ECEFEC', color: '#3A4A41', display: 'grid', placeItems: 'center' }}
+          className="grid h-11 w-14 place-items-center rounded-[14px] bg-[#ECEFEC] text-[#3A4A41] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 max-md:size-10 max-md:rounded-xl"
         >
-          <X className="size-[22px]" strokeWidth={2.2} />
+          <X className="size-[22px] max-md:size-5" strokeWidth={2.2} aria-hidden />
         </button>
       </span>
       {vote.isError && (

@@ -28,7 +28,7 @@ function HeroPreviewCard() {
         className="relative overflow-hidden rounded-[20px] p-[22px_24px] text-white"
         style={{ background: 'linear-gradient(120deg,#0C4A37,#13634A 60%,#1B7458)' }}
       >
-        <svg viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax slice" aria-hidden className="absolute bottom-0 right-0 h-full w-2/3">
+        <svg viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax slice" aria-hidden className="absolute bottom-0 right-0 h-full w-[64%]">
           <polygon points="110,200 250,50 300,105 345,62 400,135 400,200" fill="#2F8A6C" opacity=".55" />
           <polygon points="190,200 320,95 400,165 400,200" fill="#48A184" opacity=".5" />
           <polygon points="250,50 233,84 250,76 264,92 278,78 300,105" fill="#fff" opacity=".4" />
@@ -151,16 +151,16 @@ export function WelcomePage() {
           </span>
           <span className="text-[20px] font-extrabold tracking-[-0.01em]">Zcash Fund</span>
         </div>
-        <nav aria-label="Разделы" className="flex gap-7 text-[15px] font-semibold">
-          <a href="#features">Возможности</a>
-          <a href="#how">Как это работает</a>
-          <a href="#security">Безопасность</a>
+        <nav aria-label="Разделы" className="flex gap-7 text-[15px] font-semibold max-md:hidden">
+          <a href="#features" className="flex min-h-10 items-center">Возможности</a>
+          <a href="#how" className="flex min-h-10 items-center">Как это работает</a>
+          <a href="#security" className="flex min-h-10 items-center">Безопасность</a>
         </nav>
         <div className="flex gap-2.5">
           <Link to="/login" className="btn btn-bo">
             Войти
           </Link>
-          <Link to="/register" className="btn btn-bg">
+          <Link to="/register" className="btn btn-bg max-sm:hidden">
             Создать аккаунт
           </Link>
         </div>
@@ -242,7 +242,7 @@ export function WelcomePage() {
           className="relative overflow-hidden rounded-[32px] p-[48px_56px] text-white max-md:p-8"
           style={{ background: 'linear-gradient(120deg,#0C4A37,#13634A 70%,#1B7458)' }}
         >
-          <svg viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax slice" aria-hidden className="absolute bottom-0 right-0 h-full w-2/3 opacity-70">
+          <svg viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax slice" aria-hidden className="absolute bottom-0 right-0 h-full w-[64%] opacity-70">
             <polygon points="110,200 250,50 300,105 345,62 400,135 400,200" fill="#2F8A6C" opacity=".55" />
             <polygon points="190,200 320,95 400,165 400,200" fill="#48A184" opacity=".5" />
             <polygon points="250,50 233,84 250,76 264,92 278,78 300,105" fill="#fff" opacity=".4" />

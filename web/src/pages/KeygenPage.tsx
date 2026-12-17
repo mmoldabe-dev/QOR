@@ -131,23 +131,6 @@ export function KeygenPage() {
 
   return (
     <div>
-      <Link to="/funds/$fundId" params={{ fundId }} className="row mb-6 items-center gap-4">
-        <span aria-hidden className="relative size-[72px] flex-none overflow-hidden rounded-[20px] bg-gradient-to-b from-[#9CC8E6] via-[#DCEBF4] to-white">
-          <svg viewBox="0 0 72 72" width="100%" height="100%" className="absolute inset-0">
-            <polygon points="0,72 22,30 34,44 48,22 72,60 72,72" fill="#4F7F9A" />
-            <polygon points="22,30 15,42 22,38 28,44" fill="#fff" />
-            <polygon points="48,22 40,36 48,32 54,38" fill="#fff" />
-            <polygon points="0,72 0,58 14,50 30,72" fill="#2E6B4F" />
-            <polygon points="30,72 50,56 72,66 72,72" fill="#2E6B4F" />
-          </svg>
-        </span>
-        <div>
-          <h2 className="text-[30px] font-extrabold tracking-[-0.02em]">{fund?.name ?? 'Фонд'}</h2>
-          <p className="mut mt-1 text-[15px]">Ожидает создания ключа</p>
-        </div>
-        <ChevronRightLazy />
-      </Link>
-
       <div className="flex flex-wrap items-start gap-6">
         <div className="card min-w-0 flex-[1_1_480px] p-7">
           <div className="flex flex-wrap gap-2.5">
@@ -274,13 +257,5 @@ export function KeygenPage() {
         </div>
       </div>
     </div>
-  )
-}
-
-function ChevronRightLazy() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="text-[#3A4A41]">
-      <path d="m6 9 6 6 6-6" />
-    </svg>
   )
 }

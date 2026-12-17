@@ -50,3 +50,21 @@ export function explorerTxUrl(txid: string): string {
 export function displayZat(zat: bigint | string): string {
   return formatZec(zat, { trimTrailingZeros: true })
 }
+
+/** «Сегодня, 12:14», «Вчера, 19:27», «14 янв, 16:05» (с годом, если он не текущий). */
+export function formatDayTime(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(date)
+  if (date.toDateString() === now.toDateString()) return `Сегодня, ${time}`
+  if (date.toDateString() === new Date(now.getTime() - 86_400_000).toDateString()) return `Вчера, ${time}`
+  const day = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  })
+    .format(date)
+    .replace(/\.(?=,|$)/, '')
+    .replace(' г', '')
+  return `${day}, ${time}`
+}

@@ -53,7 +53,7 @@ export function LoansPage() {
       )}
       <div role="group" aria-label="Фильтр займов" className="mb-4 flex gap-2">
         {FILTERS.map((f) => (
-          <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} className={cn('btn !min-h-[38px] !px-4 !text-[14px]', filter === f.key ? 'btn-bg' : 'btn-bo')}>
+          <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} className={cn('chip', filter === f.key && 'chip-on')}>
             {f.label}
           </button>
         ))}

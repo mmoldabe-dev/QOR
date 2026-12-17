@@ -89,14 +89,14 @@ export function NewFundPage() {
                     type="button"
                     onClick={() => form.setValue('type', option.value)}
                     className={cn(
-                      'min-w-0 flex-[1_1_150px] rounded-2xl p-[14px_16px] text-left transition-colors',
+                      'flex min-w-0 flex-[1_1_150px] flex-col justify-start rounded-2xl p-[14px_16px] text-left transition-colors',
                       selected ? 'border-2 border-[#13804A] bg-[#F0F9F3]' : 'border border-[#CFD9D2] bg-white',
                     )}
                   >
                     <div className="row gap-2.5 text-[15px] font-extrabold">
                       <span
                         className={cn(
-                          'grid size-5 place-items-center rounded-full border-2',
+                          'grid size-6 place-items-center rounded-full border-2',
                           selected ? 'border-[#13804A]' : 'border-[#A9B8AE]',
                         )}
                       >
@@ -118,18 +118,18 @@ export function NewFundPage() {
                 type="button"
                 aria-label="Меньше"
                 onClick={() => setThreshold(-1)}
-                className="grid size-12 place-items-center rounded-[14px] border border-[#CFD9D2] bg-white"
+                className="grid size-[50px] place-items-center rounded-[14px] border border-[#CFD9D2] bg-white"
               >
                 <b className="mt-[-2px] text-[22px]">−</b>
               </button>
-              <span className="grid h-12 min-w-[64px] place-items-center rounded-[14px] border border-[#BFE0CB] bg-[#F0F9F3] px-3 text-[22px] font-extrabold">
+              <span className="grid h-[50px] min-w-[66px] place-items-center rounded-[14px] border border-[#BFE0CB] bg-[#F0F9F3] px-3 text-[22px] font-extrabold">
                 {Number(form.watch('threshold'))}
               </span>
               <button
                 type="button"
                 aria-label="Больше"
                 onClick={() => setThreshold(1)}
-                className="grid size-12 place-items-center rounded-[14px] border border-[#CFD9D2] bg-white"
+                className="grid size-[50px] place-items-center rounded-[14px] border border-[#CFD9D2] bg-white"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M12 5v14M5 12h14" />
@@ -146,7 +146,7 @@ export function NewFundPage() {
             </label>
             <input
               id="endsAt"
-              type="datetime-local"
+              type={type === 'temporary' ? 'datetime-local' : 'text'}
               className="f"
               disabled={type !== 'temporary'}
               placeholder="Только для временного фонда"

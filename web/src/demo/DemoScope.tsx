@@ -1,7 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { balanceOptions, fundsOptions, meOptions, membersOptions, proposalsOptions, transactionsOptions } from '../api/queries'
+import { balanceOptions, fundOptions, fundsOptions, meOptions, membersOptions, proposalsOptions, transactionsOptions } from '../api/queries'
 import { IDS, demoBalance, demoFund, demoMembers, demoProposals, demoTransactions } from './dataset'
 
 /** Страницы, которые гость может открыть из демо; остальное требует входа. */
@@ -22,6 +22,7 @@ function createDemoClient(): QueryClient {
   client.setQueryDefaults(meOptions.queryKey, { enabled: false })
   const fundId = IDS.fund
   client.setQueryData(fundsOptions.queryKey, { items: [demoFund()] })
+  client.setQueryData(fundOptions(fundId).queryKey, demoFund())
   client.setQueryData(membersOptions(fundId).queryKey, { items: demoMembers() })
   client.setQueryData(balanceOptions(fundId).queryKey, demoBalance())
   client.setQueryData(proposalsOptions(fundId).queryKey, { items: demoProposals() })
