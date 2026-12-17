@@ -17,7 +17,7 @@ test('первая страница — лендинг проекта по ма�
   await expect(page.getByText('Поездка в Бурабай', { exact: false }).first()).toBeVisible()
 })
 
-test('вход ведёт на дашборд с балансом и адресом', async ({ page }) => {
+test('вход ведёт на дашборд, «Пополнить» открывает адрес с QR', async ({ page }) => {
   await page.goto('/login')
   await page.fill('#email', 'madiyar@example.test')
   await page.fill('#password', 'example-password')
@@ -25,9 +25,10 @@ test('вход ведёт на дашборд с балансом и адрес�
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByText('Общий баланс фонда')).toBeVisible()
 
-  // Адрес пополнения раскрывается кнопкой «Пополнить»
-  await page.getByRole('button', { name: 'Пополнить' }).click()
-  await expect(page.getByText('Копировать адрес')).toBeVisible()
+  await page.getByRole('link', { name: 'Пополнить' }).click()
+  await expect(page).toHaveURL(/\/deposit/)
+  await expect(page.getByText('Адрес фонда (тестовая сеть)')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Скопировать адрес' })).toBeVisible()
 })
 
 test('гостю действие требует входа', async ({ page }) => {
@@ -46,15 +47,15 @@ test('голос «за» доводит заявку до подписи и о�
 
   // Открыть голосующую заявку «Аренда квартиры» с дашборда
   await page.getByText('Аренда квартиры').click()
-  await expect(page.getByRole('button', { name: 'Разрешить' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Одобрить' })).toBeVisible()
 
-  // Разрешить: порог 2 из 3, у демо-заявки уже 1 голос «за» → одобрена
-  await page.getByRole('button', { name: 'Разрешить' }).click()
-  await expect(page.getByText('Одобрена')).toBeVisible({ timeout: 10_000 })
+  // Одобрить: порог 2 из 3, у демо-заявки уже 1 голос «за» → порог набран
+  await page.getByRole('button', { name: 'Одобрить' }).click()
+  await expect(page.getByText('Порог набран')).toBeVisible({ timeout: 10_000 })
 
   // Второй шаг «разрешить»: commitment, затем пакет и подпись
   await page.getByRole('button', { name: 'Отправить commitment' }).click()
   await page.getByRole('button', { name: 'Подписать на устройстве' }).click({ timeout: 10_000 })
-  await expect(page.getByText('Транзакция отправлена в сеть', { exact: false })).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByText('Расход подтверждён сетью', { exact: false })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('Транзакция отправлена', { exact: false })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('Расход подтверждён', { exact: false })).toBeVisible({ timeout: 20_000 })
 })

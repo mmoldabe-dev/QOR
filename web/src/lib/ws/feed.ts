@@ -16,6 +16,11 @@ class EventFeed {
     for (const listener of this.listeners) listener()
   }
 
+  clear(): void {
+    this.events = []
+    for (const listener of this.listeners) listener()
+  }
+
   forFund(fundId: string): FundEvent[] {
     return this.events.filter((e) => e.fund_id === fundId)
   }

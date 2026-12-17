@@ -37,6 +37,5 @@ export const proposalFormSchema = z.object({
   maxFee: z.string().refine((v) => parseZecToZat(v) !== null, 'Комиссия в ZEC, до 8 знаков'),
   recipient: z.string().min(8, 'Адрес Zcash testnet').max(512, 'Слишком длинный адрес'),
   purpose: z.string().min(1, 'Укажите цель расхода').max(500, 'Не больше 500 символов'),
-  expiresAt: z.string().min(1, 'Укажите срок голосования'),
 })
 export type ProposalFormValues = z.infer<typeof proposalFormSchema>

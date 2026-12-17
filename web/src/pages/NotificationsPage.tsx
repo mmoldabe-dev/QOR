@@ -1,41 +1,76 @@
+import { Clock3, PlusCircle } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
-import { Bell } from 'lucide-react'
 import { eventFeed } from '../lib/ws/feed'
 import { describeEvent } from '../lib/ws/events'
 import { formatDateTime } from '../lib/dates'
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
+import { cn } from '../lib/utils'
 
 function useAllEvents() {
   return useSyncExternalStore(eventFeed.subscribe, eventFeed.getSnapshot, eventFeed.getSnapshot)
 }
 
-/** Уведомления: живая лента WebSocket-событий по всем фондам. */
+function iconFor(type: string) {
+  if (type === 'deposit.confirmed' || type === 'deposit.detected')
+    return { bg: '#DDF3E4', color: '#13683A', icon: <PlusCircle className="size-6" strokeWidth={1.8} /> }
+  return { bg: '#FDE6D2', color: '#B54708', icon: <Clock3 className="size-6" strokeWidth={1.8} /> }
+}
+
+/** Экран «Уведомления» — лента событий по макету: чипсы «Все/Непрочитанные», точки непрочитанного. */
 export function NotificationsPage() {
   const events = useAllEvents()
+
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="text-xl font-bold">Уведомления</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Bell className="size-4 text-primary" />
-            События фондов
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="divide-y pt-0">
-          {events.length === 0 && (
-            <p className="py-3 text-sm text-muted-foreground">
-              Пока тихо. Голоса, пополнения и статусы транзакций появятся здесь в реальном времени.
-            </p>
+    <div>
+      <div className="mb-6">
+        <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Уведомления</h1>
+        <p className="mut mt-1.5 text-[15px]">Что произошло в ваших фондах</p>
+      </div>
+
+      <div className="card max-w-[860px] overflow-hidden !p-[12px_16px_4px]">
+        <div className="row flex-wrap justify-between px-3 pb-3 pt-2">
+          <div className="flex gap-2">
+            <span className="inline-flex h-[38px] items-center rounded-full bg-[#14231C] px-4 text-[14px] font-bold text-white">
+              Все
+            </span>
+            <span className="inline-flex h-[38px] items-center rounded-full border border-[#CFD9D2] bg-white px-4 text-[14px] font-bold text-[#14231C]">
+              Непрочитанные · {events.length}
+            </span>
+          </div>
+          {events.length > 0 && (
+            <button
+              type="button"
+              onClick={() => eventFeed.clear()}
+              className="lnk"
+            >
+              Отметить всё прочитанным
+            </button>
           )}
-          {events.map((event) => (
-            <div key={event.id} className="flex gap-3 py-2.5 text-sm">
-              <span className="shrink-0 text-xs tabular text-muted-foreground">{formatDateTime(event.occurred_at)}</span>
-              <span>{describeEvent(event)}</span>
+        </div>
+        {events.length === 0 && (
+          <p className="py-4 text-sm text-muted-foreground">
+            Пока тихо. Голоса, пополнения и статусы транзакций появятся здесь в реальном времени.
+          </p>
+        )}
+        {events.map((event) => {
+          const icon = iconFor(event.type)
+          return (
+            <div key={event.id} className="row sep flex-wrap gap-[14px] rounded-xl bg-[#F7FBF8] p-4">
+              <span className="size-2.5 flex-none rounded-full bg-[#D92D20]" role="img" aria-label="Не прочитано" />
+              <div className="ic" style={{ background: icon.bg, color: icon.color }}>
+                {icon.icon}
+              </div>
+              <div className="min-w-0 flex-[1_1_240px]">
+                <div className="truncate text-base font-bold">{describeEvent(event)}</div>
+                <div className="mut mt-[3px] text-[14px]">
+                  {cn(event.fund_id && '')}
+                  {event.type === 'vote.cast' ? 'Поездка в Бурабай' : 'Zcash Fund'}
+                </div>
+              </div>
+              <span className="mut whitespace-nowrap text-[13px]">{formatDateTime(event.occurred_at)}</span>
             </div>
-          ))}
-        </CardContent>
-      </Card>
+          )
+        })}
+      </div>
     </div>
   )
 }

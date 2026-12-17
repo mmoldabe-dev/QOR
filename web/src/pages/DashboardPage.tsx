@@ -1,16 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { BedDouble, Check, ChevronRight, CirclePlus, Copy, Info, MountainSnow, ShoppingCart, Sparkles, Target, TrainFront } from 'lucide-react'
-import { useState, type ComponentType } from 'react'
-import QRCode from 'react-qr-code'
-import { balanceOptions, depositAddressOptions, fundsOptions, membersOptions, proposalsOptions, transactionsOptions, meOptions } from '../api/queries'
+import { BedDouble, Check, ChevronRight, CirclePlus, Info, MountainSnow, ShoppingCart, Sparkles, Target, TrainFront } from 'lucide-react'
+import type { ComponentType } from 'react'
+import { balanceOptions, fundsOptions, membersOptions, proposalsOptions, transactionsOptions, meOptions } from '../api/queries'
 import { VoteButtonsInline } from '../components/proposal/VoteButtonsInline'
 import { Skeleton } from '../components/ui/feedback'
 import { Avatar } from '../lib/avatars'
 import { formatDateShort, formatDateTime } from '../lib/dates'
 import { formatRubApprox, formatZec, sumZat } from '../lib/money'
 import { FUND_TYPE_META } from '../lib/statuses'
-import { useCopyFeedback } from '../lib/use-copy'
 import { cn } from '../lib/utils'
 
 /**
@@ -146,10 +144,7 @@ function FundHeader({ fundId, name, type }: { fundId: string; name: string; type
 }
 
 function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
-  const [showAddress, setShowAddress] = useState(false)
-  const { copied, copy } = useCopyFeedback()
   const balanceQuery = useQuery(balanceOptions(fundId))
-  const addressQuery = useQuery({ ...depositAddressOptions(fundId), enabled: showAddress })
   const b = balanceQuery.data
 
   return (
@@ -184,12 +179,12 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
         )}
 
         <div className="mt-[26px] flex flex-wrap gap-[14px]">
-          <button type="button" onClick={() => setShowAddress((v) => !v)} className="btn btn-bs min-h-[52px] min-w-[150px] flex-1">
+          <Link to="/funds/$fundId/deposit" params={{ fundId }} className="btn btn-bs min-h-[52px] min-w-[150px] flex-1">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 5v14M5 12h14" />
             </svg>
             Пополнить
-          </button>
+          </Link>
           {guest ? (
             <Link to="/login" search={{ redirect: '/' }} className="btn btn-bw min-h-[52px] min-w-[150px] flex-1">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -204,8 +199,7 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
               </svg>
               Отправить
             </Link>
-          )}
-          <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[150px] flex-1">
+          )}          <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[150px] flex-1">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <circle cx="5" cy="12" r="1" />
               <circle cx="12" cy="12" r="1" />
@@ -216,30 +210,6 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
           </Link>
         </div>
 
-        {showAddress && (
-          <div className="row mt-4 rounded-2xl bg-white/10 p-3">
-            {addressQuery.data ? (
-              <>
-                <div className="rounded-lg bg-white p-1.5">
-                  <QRCode value={addressQuery.data.address} size={72} bgColor="#ffffff" fgColor="#0C4A37" />
-                </div>
-                <div className="min-w-0">
-                  <p className="mono break-all text-[11px] text-white/90">{addressQuery.data.address}</p>
-                  <button
-                    type="button"
-                    onClick={() => void copy(addressQuery.data.address)}
-                    className="mt-1.5 flex items-center gap-1 text-xs font-medium text-white/80 hover:text-white"
-                  >
-                    {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                    {copied ? 'Скопировано' : 'Копировать адрес'}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-white/80">Загружаем адрес…</p>
-            )}
-          </div>
-        )}
       </div>
     </section>
   )
