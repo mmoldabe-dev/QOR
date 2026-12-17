@@ -105,6 +105,32 @@ type Outbox struct {
 	PublishedAt *time.Time
 }
 
+type Proposal struct {
+	ID             uuid.UUID
+	FundID         uuid.UUID
+	AuthorMemberID uuid.UUID
+	Kind           string
+	Version        int32
+	Status         string
+	AmountZat      int64
+	MaxFeeZat      int64
+	Recipient      string
+	Purpose        string
+	ExpiresAt      time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type ProposalVote struct {
+	ID              int64
+	ProposalID      uuid.UUID
+	ProposalVersion int32
+	MemberID        uuid.UUID
+	Decision        string
+	Commitment      []byte
+	CreatedAt       time.Time
+}
+
 type RateLimit struct {
 	Key         string
 	Hits        int32

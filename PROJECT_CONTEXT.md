@@ -98,6 +98,13 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 ## Текущее состояние
 
-Дальше: этап 2 (keygen, proposals, signing) вместе с Азаматом и Абаем.
+Backend (Мадияр). Этап 1 в main: platform, identity, funds, membership, ledger, audit, ws-хаб, outbox. Этап 2 в работе:
+- Готово: модуль `proposals` (создание, изменение с `version`, отмена, голосование, резерв `amount+max_fee` в ledger при пороге, `insufficient_funds` с повтором, `rejected` при недостижимом пороге, истечение срока), миграция 00008, 6 ручек OpenAPI, фоновое задание `maintain_proposals` (раз в 30 с), метрика `proposal_transitions_total`, событие `proposal.cancelled`.
+- Голосуют участники с `frost_identifier` (подписанты). Пока нет keygen, подписантов и `funds.status='active'` в тестах выставляем прямым SQL.
+- Заглушки 501: keygen (5 ручек), `balance`, `deposit-address`, `transactions`, signing (4 ручки). Модулей `signing`, `deposits`, реального адаптера `PaymentProvider` (gRPC к zcash-svc) нет. `signing_session_id` в заявке пока не отдаётся, commitments лежат в `proposal_votes`.
+- `NewServices` принимает `PaymentProvider`. В `run.go` это `FakePaymentProvider` только при `APP_ENV=local`, иначе API не стартует.
+- Проверка адреса получателя идёт через порт провайдера (fake принимает префикс `utest1`).
+- `eligible` в сводке голосов считается по текущему числу подписантов, а не по снимку на момент заявки.
+- Дальше: keygen, signing, deposits и watcher, gRPC-клиент zcash-svc вместе с Азаматом и Абаем.
 
 Абай (web, ветка feat/web-frontend): каркас Vite+React+Tailwind+TanStack, типы из OpenAPI v0, клиент openapi-fetch с CSRF и Idempotency-Key, WS-клиент с переподключением и картой инвалидации, моки MSW с живыми событиями и гостевым режимом (лендинг с описанием проекта и скриншотами на `/`, живое демо на `/demo`, дашборд после входа), дизайн по макетам (зелёная тема, суммы «1 245,90 ZEC», инлайн-голосование ✓/✗), экраны: дашборд, вход/регистрация, фонды, создание фонда, экран фонда, заявка с голосованием и подписью до confirmed, история, уведомления, профиль, приглашение. Тесты: 30 unit (деньги, статусы, WS) + 4 e2e (лендинг, вход, gating действий, путь голос→подпись→confirmed). Ревью OpenAPI со стороны фронта: web/docs/openapi-review.md (замечание про `GET /funds/{id}/audit/verify` учтено — эндпоинт реализован, фронт подхватит типы через `npm run gen:api`). Дальше: доля ключа в IndexedDB+WebCrypto, signer-wasm вместо web/src/lib/signer-stub.ts, три контекста браузера в Playwright.

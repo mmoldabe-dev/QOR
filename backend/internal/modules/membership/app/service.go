@@ -47,6 +47,8 @@ type Repository interface {
 	List(ctx context.Context, fundID uuid.UUID, after *Cursor, limit int32) ([]domain.Member, error)
 	SetRole(ctx context.Context, memberID uuid.UUID, role domain.Role) error
 	Memberships(ctx context.Context, userID uuid.UUID) ([]Membership, error)
+	// CountSigners возвращает число действующих участников с долей ключа.
+	CountSigners(ctx context.Context, fundID uuid.UUID) (int32, error)
 
 	CreateInvite(ctx context.Context, fundID uuid.UUID, role domain.Role, tokenHash []byte, createdBy uuid.UUID, expiresAt time.Time) (domain.Invite, error)
 	// InviteByTokenHash блокирует строку приглашения; apperr.ErrNotFound, если токена нет.
@@ -105,6 +107,11 @@ func (s *Service) AddOwner(ctx context.Context, fundID, userID uuid.UUID) (domai
 
 func (s *Service) Memberships(ctx context.Context, userID uuid.UUID) ([]Membership, error) {
 	return s.repo.Memberships(ctx, userID)
+}
+
+// SignerCount возвращает число голосующих участников фонда: тех, у кого есть доля ключа.
+func (s *Service) SignerCount(ctx context.Context, fundID uuid.UUID) (int32, error) {
+	return s.repo.CountSigners(ctx, fundID)
 }
 
 // CreateInvite создаёт приглашение. Токен выводится из ключа идемпотентности и секрета сервера:

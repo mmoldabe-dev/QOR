@@ -41,3 +41,6 @@ UPDATE invites SET used_by = @used_by, used_at = now() WHERE id = @id;
 
 -- name: LockInviteKey :exec
 SELECT pg_advisory_xact_lock(hashtextextended(@resource::text, 0));
+
+-- name: CountSigners :one
+SELECT count(*)::int FROM fund_members WHERE fund_id = @fund_id AND left_at IS NULL AND frost_identifier IS NOT NULL;

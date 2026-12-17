@@ -21,6 +21,8 @@ var statusByKind = map[apperr.Kind]int{
 	apperr.Gone:            http.StatusGone,
 	apperr.RateLimited:     http.StatusTooManyRequests,
 	apperr.NotImplemented:  http.StatusNotImplemented,
+	apperr.Unprocessable:   http.StatusUnprocessableEntity,
+	apperr.Unavailable:     http.StatusServiceUnavailable,
 }
 
 // writeProblem отвечает в формате RFC 9457. Внутренние ошибки наружу не показываются.

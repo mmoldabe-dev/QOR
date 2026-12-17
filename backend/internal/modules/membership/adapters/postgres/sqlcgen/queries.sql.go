@@ -46,6 +46,17 @@ func (q *Queries) AddMember(ctx context.Context, arg AddMemberParams) (AddMember
 	return i, err
 }
 
+const countSigners = `-- name: CountSigners :one
+SELECT count(*)::int FROM fund_members WHERE fund_id = $1 AND left_at IS NULL AND frost_identifier IS NOT NULL
+`
+
+func (q *Queries) CountSigners(ctx context.Context, fundID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countSigners, fundID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createInvite = `-- name: CreateInvite :one
 INSERT INTO invites (fund_id, role, token_hash, created_by, expires_at)
 VALUES ($1, $2, $3, $4, $5)

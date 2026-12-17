@@ -40,3 +40,7 @@ sql:
     queries: internal/platform/idempotency/queries.sql
     gen:
       go: {<<: *go, out: internal/platform/idempotency/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/proposals/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/proposals/adapters/postgres/sqlcgen}
