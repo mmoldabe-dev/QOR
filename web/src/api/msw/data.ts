@@ -99,7 +99,8 @@ function proposalConfirmed(): Proposal {
     expires_at: '2026-12-17T09:00:00Z',
     created_at: '2026-12-15T10:00:00Z',
     votes: { approvals: 2, rejections: 0, eligible: 3, threshold: 2 },
-    txid: DEMO_TXID,
+    // txid совпадает с исходящей транзакцией в списке, не с пополнением
+    txid: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
   }
 }
 

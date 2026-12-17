@@ -34,6 +34,13 @@ export function shortTxid(txid: string): string {
   return `${txid.slice(0, 8)}…${txid.slice(-6)}`
 }
 
+/** Короткая дата для периодов: «20 фев». */
+export function formatDateShort(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(date)
+}
+
 /** Обозреватель блоков testnet. */
 export function explorerTxUrl(txid: string): string {
   return `https://explorer.testnet.zec.rocks/tx/${txid}`

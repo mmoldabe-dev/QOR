@@ -55,12 +55,21 @@ const csrfGuard = http.post('*', ({ request }) => {
   return undefined
 })
 
-const auth = http.get('/api/v1/*', ({ request }) => {
-  const url = new URL(request.url)
-  const isPublic = url.pathname.startsWith('/api/v1/auth/')
-  if (isPublic || mockState.loggedIn) return undefined
-  return problem(401, 'authentication_required', 'Unauthorized')
-})
+/**
+ * Гостевой демо-режим: GET открыт и отдаёт тестовые данные, мутации требуют сессии.
+ * Это упрощённый стенд фронта; настоящий api решает по-своему (401 на всё без сессии).
+ */
+function guestGuardFor(methods: 'post' | 'patch') {
+  return http[methods]('*', ({ request }) => {
+    const url = new URL(request.url)
+    if (url.pathname.startsWith('/api/v1/auth/')) return undefined
+    if (!mockState.loggedIn) return problem(401, 'authentication_required', 'Unauthorized')
+    return undefined
+  })
+}
+
+const authPost = guestGuardFor('post')
+const authPatch = guestGuardFor('patch')
 
 function meMember() {
   return mockState.members.find((m) => m.user_id === mockState.me.id)
@@ -71,7 +80,8 @@ const handlers = [
     // Просто принимаем соединение; события уходят через emit().
   }),
   csrfGuard,
-  auth,
+  authPost,
+  authPatch,
 
   http.post('/api/v1/auth/register', async ({ request }) => {
     await delay(150)
@@ -102,7 +112,9 @@ const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  http.get('/api/v1/me', () => HttpResponse.json(mockState.me)),
+  http.get('/api/v1/me', () =>
+    mockState.loggedIn ? HttpResponse.json(mockState.me) : problem(401, 'authentication_required', 'Unauthorized'),
+  ),
 
   http.get('/api/v1/funds', () => HttpResponse.json({ items: mockState.funds, next_cursor: undefined })),
 

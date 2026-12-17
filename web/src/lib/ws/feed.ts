@@ -36,3 +36,12 @@ export function useFundFeed(fundId: string): FundEvent[] {
     (e) => e.fund_id === fundId,
   )
 }
+
+/** Количество событий во всех фондах — для бейджа уведомлений. */
+export function useFeedCount(): number {
+  return useSyncExternalStore(
+    eventFeed.subscribe,
+    () => eventFeed.getSnapshot().length,
+    () => 0,
+  )
+}

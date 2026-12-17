@@ -1,19 +1,23 @@
-import { createRootRoute, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router'
-import { AppShell } from '../components/layout/shells'
+import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
+import { AuthShell, PageShell } from '../components/layout/shells'
 import { meOptions } from '../api/queries'
 import { queryClient } from './query-client'
 import { LoginPage } from '../pages/LoginPage'
 import { RegisterPage } from '../pages/RegisterPage'
+import { DashboardPage } from '../pages/DashboardPage'
 import { FundsPage } from '../pages/FundsPage'
 import { NewFundPage } from '../pages/NewFundPage'
 import { FundPage } from '../pages/FundPage'
 import { NewProposalPage } from '../pages/NewProposalPage'
 import { ProposalPage } from '../pages/ProposalPage'
 import { AcceptInvitePage } from '../pages/AcceptInvitePage'
+import { HistoryPage } from '../pages/HistoryPage'
+import { NotificationsPage } from '../pages/NotificationsPage'
+import { ProfilePage } from '../pages/ProfilePage'
 
-const rootRoute = createRootRoute({ component: () => <Outlet /> })
+const rootRoute = createRootRoute({ component: () => <PageShell /> })
 
-/** Все экраны приложения требуют сессии; 401 уводит на /login с возвратом. */
+/** Мутационные страницы требуют сессии; 401 уводит на /login с возвратом. */
 async function requireSession({ location }: { location: { href: string } }): Promise<void> {
   try {
     await queryClient.ensureQueryData(meOptions)
@@ -23,13 +27,14 @@ async function requireSession({ location }: { location: { href: string } }): Pro
   }
 }
 
+/**
+ * Главная — дашборд фонда. Открыта гостям: демо на тестовых данных,
+ * мутации внутри всё равно требуют входа.
+ */
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  beforeLoad: () => {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- так работает redirect TanStack Router
-    throw redirect({ to: '/funds' })
-  },
+  component: DashboardPage,
 })
 
 const loginRoute = createRoute({
@@ -38,68 +43,53 @@ const loginRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
     redirect: typeof search['redirect'] === 'string' ? search['redirect'] : undefined,
   }),
-  component: LoginPage,
+  component: () => (
+    <AuthShell title="Вход" subtitle="Общий кошелёк группы на Zcash testnet">
+      <LoginPage />
+    </AuthShell>
+  ),
 })
 
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/register',
-  component: RegisterPage,
+  component: () => (
+    <AuthShell title="Регистрация" subtitle="Пароли хранятся только в виде argon2id-хеша">
+      <RegisterPage />
+    </AuthShell>
+  ),
 })
 
 const fundsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds',
-  beforeLoad: requireSession,
-  component: () => (
-    <AppShell>
-      <FundsPage />
-    </AppShell>
-  ),
+  component: FundsPage,
 })
 
 const newFundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/new',
   beforeLoad: requireSession,
-  component: () => (
-    <AppShell>
-      <NewFundPage />
-    </AppShell>
-  ),
+  component: NewFundPage,
 })
 
 const fundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/$fundId',
-  beforeLoad: requireSession,
-  component: () => (
-    <AppShell>
-      <FundPage />
-    </AppShell>
-  ),
+  component: FundPage,
 })
 
 const newProposalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/$fundId/proposals/new',
   beforeLoad: requireSession,
-  component: () => (
-    <AppShell>
-      <NewProposalPage />
-    </AppShell>
-  ),
+  component: NewProposalPage,
 })
 
 const proposalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/$fundId/proposals/$proposalId',
-  beforeLoad: requireSession,
-  component: () => (
-    <AppShell>
-      <ProposalPage />
-    </AppShell>
-  ),
+  component: ProposalPage,
 })
 
 const acceptInviteRoute = createRoute({
@@ -109,11 +99,25 @@ const acceptInviteRoute = createRoute({
     token: typeof search['token'] === 'string' ? search['token'] : undefined,
   }),
   beforeLoad: requireSession,
-  component: () => (
-    <AppShell>
-      <AcceptInvitePage />
-    </AppShell>
-  ),
+  component: AcceptInvitePage,
+})
+
+const historyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/history',
+  component: HistoryPage,
+})
+
+const notificationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/notifications',
+  component: NotificationsPage,
+})
+
+const profileRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile',
+  component: ProfilePage,
 })
 
 const routeTree = rootRoute.addChildren([
@@ -126,6 +130,9 @@ const routeTree = rootRoute.addChildren([
   newProposalRoute,
   proposalRoute,
   acceptInviteRoute,
+  historyRoute,
+  notificationsRoute,
+  profileRoute,
 ])
 
 export const router = createRouter({ routeTree })
