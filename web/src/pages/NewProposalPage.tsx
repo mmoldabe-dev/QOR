@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Spinner } from '../components/ui/feedback'
-import { balanceOptions } from '../api/queries'
+import { balanceOptions, fundOptions, membersOptions } from '../api/queries'
 import { createProposal } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { errorText } from '../api/errors'
@@ -25,10 +25,13 @@ const FEE_DEFAULT_ZAT = 10_000n // 0,0001 ZEC — как в макете «Ко�
 
 /** Экран «Отправить» — новая заявка на расход, разметка по макету. */
 export function NewProposalPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId' })
+  const { fundId } = useParams({ from: '/funds/$fundId/proposals/new' })
   const navigate = useNavigate()
   const balanceQuery = useQuery(balanceOptions(fundId))
   const available = balanceQuery.data?.available_zat ?? '0'
+  const fundQuery = useQuery(fundOptions(fundId))
+  const membersQuery = useQuery(membersOptions(fundId))
+  const signerCount = (membersQuery.data?.items ?? []).filter((m) => m.role !== 'restricted').length
 
   const form = useForm({
     resolver: zodResolver(proposalFormSchema),
@@ -71,7 +74,7 @@ export function NewProposalPage() {
   return (
     <div>
       <div className="mb-6">
-        <Link to="/demo" className="lnk mb-[14px]">
+        <Link to="/funds/$fundId" params={{ fundId }} className="lnk mb-[14px]">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m15 6-6 6 6 6" />
           </svg>
@@ -182,7 +185,7 @@ export function NewProposalPage() {
                 <circle cx="9" cy="8" r="3.5" />
                 <path d="M2 20c0-3.6 3-6 7-6s7 2.4 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.4.6 4 2.4 4 5" />
               </svg>
-              Нужно 2 из 3 подписей
+              {fundQuery.data ? `Нужно ${fundQuery.data.threshold} из ${signerCount} подписей` : 'Подписи участников'}
             </div>
             <p className="mt-2 text-[14px] leading-[1.55] text-[#35463C]">
               Сумма заморозится в фонде до решения. Если заявку отклонят или срок истечёт,

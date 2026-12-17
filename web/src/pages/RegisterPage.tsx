@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Spinner } from '../components/ui/feedback'
@@ -12,6 +12,9 @@ import { AuthSidePanel } from '../components/layout/AuthLayout'
 /** Экран «Регистрация» — разметка по макету: градиентная панель слева, форма в карточке справа. */
 export function RegisterPage() {
   const navigate = useNavigate()
+  const search = useSearch({ from: '/register' })
+  // Ссылка-приглашение ведёт через регистрацию: возвращаемся на неё
+  const redirect = search.redirect?.startsWith('/') ? search.redirect : '/'
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
     defaultValues: { name: '', email: '', password: '' },
@@ -20,7 +23,7 @@ export function RegisterPage() {
     mutationFn: (values: RegisterFormValues) => register(values),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['me'] })
-      void navigate({ to: '/', replace: true })
+      void navigate({ to: redirect, replace: true })
     },
   })
 
@@ -67,7 +70,7 @@ export function RegisterPage() {
         </form>
         <p className="mut mt-5 text-center text-[14px]">
           Уже есть аккаунт?{' '}
-          <Link to="/login" className="lnk">
+          <Link to="/login" search={{ redirect: search.redirect }} className="lnk">
             Войти
           </Link>
         </p>

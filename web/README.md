@@ -7,18 +7,35 @@ Tailwind CSS 4, компоненты в стиле shadcn/ui, TanStack Router и
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173, работа на моках MSW (без бэкенда)
+cp .env.example .env # при необходимости: адрес бэкенда, Origin
+npm run dev          # http://localhost:5173, настоящий бэкенд через прокси
 ```
 
-Моки включены в dev по умолчанию (`VITE_ENABLE_MSW=1`). Для работы с настоящим API:
+По умолчанию фронт работает с настоящим API. Vite проксирует `/api/v1` (и WebSocket `/api/v1/ws`) на
+`VITE_BACKEND_URL` (по умолчанию `http://127.0.0.1:8080`) и подставляет заголовок
+`Origin: VITE_APP_ORIGIN` (по умолчанию `http://localhost:5173`): бэкенд принимает на изменяющих запросах
+и WebSocket только свой Origin, поэтому dev-сервер работает на любом порту. То же прокси действует в
+`npm run preview`.
+
+Локальный стенд (бэкенд с FakePaymentProvider) слушает `127.0.0.1:18080`:
 
 ```bash
-cp .env.example .env # VITE_ENABLE_MSW=0
-npm run dev          # /api/v1 проксируется на VITE_BACKEND_URL (по умолчанию 127.0.0.1:8080)
+VITE_BACKEND_URL=http://127.0.0.1:18080 npm run dev -- --port 5180
 ```
 
-В моках вход принимает любой email и пароль: фронт можно смотреть без бэкенда.
-Мок-сервер рассылает живые WebSocket-события: голоса, одобрения, статусы транзакций.
+Моки MSW включаются только явно, без бэкенда: `VITE_ENABLE_MSW=1 npm run dev`. Вход в моках принимает
+любой email и пароль, мок-сервер рассылает живые WebSocket-события. В production-сборку MSW не попадает.
+
+Гостевое демо `/demo` не зависит от режима: дашборд «Поездка в Бурабай» берёт готовый набор данных из
+`src/demo/dataset.ts` и не обращается к API; любое действие уводит на вход.
+
+Симуляция пополнения и исхода транзакции на локальном стенде (только `APP_ENV=local`):
+
+```bash
+curl -X POST http://127.0.0.1:18080/dev/funds/$FUND_ID/deposit -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:5173' -d '{"amount_zat": 500000000}'
+curl -X POST http://127.0.0.1:18080/dev/tx/$TXID/confirm -H 'Origin: http://localhost:5173'   # или /fail
+```
 
 ## Команды
 
@@ -28,16 +45,37 @@ npm run dev          # /api/v1 проксируется на VITE_BACKEND_URL (�
 | `npm run build` | typecheck + production-сборка |
 | `npm run test` | unit-тесты Vitest |
 | `npm run test:watch` | то же, с наблюдением |
-| `npm run test:e2e` | Playwright (нужны браузеры: `npx playwright install chromium`) |
+| `npm run test:e2e` | Playwright на моках MSW (нужны браузеры: `npx playwright install chromium`) |
+| `E2E_BACKEND=1 npm run test:e2e` | Playwright на настоящем бэкенде, см. «E2E» |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | только tsc |
 | `npm run gen:api` | регенерация типов из `api/openapi/openapi.yaml` |
+
+## E2E
+
+`e2e/smoke.spec.ts` идёт на моках: Playwright сам поднимает dev-сервер с `VITE_ENABLE_MSW=1` на порту 5174.
+
+`e2e/backend.spec.ts` проходит весь демо-сценарий «2 из 3» на настоящем бэкенде тремя браузерными
+контекстами: регистрация, фонд, приглашения, DKG, пополнение (приходит по WebSocket), заявка, два голоса
+«Разрешить», подпись, отправка, подтверждение, история, выход. Нужен локальный стенд (`APP_ENV=local`):
+
+```bash
+E2E_BACKEND=1 E2E_BACKEND_URL=http://127.0.0.1:18080 npm run test:e2e -- backend
+```
+
+Переменные: `E2E_BACKEND_URL` (адрес бэкенда и dev-эндпоинтов, по умолчанию `127.0.0.1:8080`), `E2E_PORT`
+(порт dev-сервера, по умолчанию 5174; занятый порт с уже запущенным сервером переиспользуется),
+`E2E_CHROMIUM_PATH` (свой бинарник Chromium, если нужной версии нет в кэше Playwright).
+Без `E2E_BACKEND=1` `backend.spec.ts` пропускается; с ним из `smoke.spec.ts` идут только гостевые проверки
+(лендинг и демо), тесты на мок-данных пропускаются.
 
 ## Структура
 
 ```
 src/
-  api/            клиент openapi-fetch, типы из контракта, мутации, моки MSW
+  api/            клиент openapi-fetch, типы из контракта, запросы (карта ключей в шапке queries.ts),
+                  мутации, карта ошибок, моки MSW
+  demo/           статический набор данных гостевого демо и обёртка DemoScope
   app/            query-client, роутер, WebSocket-шина (событие → инвалидация запросов)
   components/     ui-примитивы, <Amount> (деньги), бейджи статусов, оболочки экранов
   lib/            деньги (zatoshi/bigint), статусы, даты, WS-клиент, заглушка signer-wasm
@@ -53,6 +91,7 @@ docs/
 - Суммы: строка zatoshi из контракта или `bigint`. `number` для денег запрещён.
   Ввод пользователя парсит `parseZecToZat`, форматирование — `formatZec`/`<Amount>`.
 - Сгенерированный код (`src/api/types.gen.ts`) руками не правим — только `npm run gen:api`.
-- Доля ключа живёт в браузере (IndexedDB + WebCrypto, этап 2). Заглушка криптографии —
-  `src/lib/signer-stub.ts`, у неё тот же интерфейс, что будет у signer-wasm.
+- Доля ключа живёт в браузере (IndexedDB + WebCrypto): после перезагрузки её нужно разблокировать
+  паролем (форма на экранах заявки и профиля). Криптографию пока заменяет заглушка
+  `src/lib/signer/stub.ts` с тем же интерфейсом, что будет у signer-wasm.
 - Логи: ключи, пароли, токены не логируются.

@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 
 /**
- * Сквозной smoke по демо-сценарию на моках MSW (VITE_ENABLE_MSW=1 в dev).
- * Полный сценарий «три контекста = три участника» — этап 3 ТЗ.
+ * Smoke на моках MSW: playwright.config поднимает dev-сервер с VITE_ENABLE_MSW=1.
+ * Сценарий на настоящем бэкенде — backend.spec.ts (E2E_BACKEND=1).
  */
+
+const realBackend = process.env['E2E_BACKEND'] === '1'
 
 test('первая страница — лендинг проекта по макету, без регистрации', async ({ page }) => {
   await page.goto('/')
@@ -18,6 +20,7 @@ test('первая страница — лендинг проекта по ма�
 })
 
 test('вход ведёт на дашборд, «Пополнить» открывает адрес с QR', async ({ page }) => {
+  test.skip(realBackend, 'мок принимает любой email, это проверяет backend.spec.ts')
   await page.goto('/login')
   await page.fill('#email', 'madiyar@example.test')
   await page.fill('#password', 'example-password')
@@ -38,6 +41,7 @@ test('гостю действие требует входа', async ({ page }) =
 })
 
 test('голос «за» доводит заявку до подписи и отправки', async ({ page }) => {
+  test.skip(realBackend, 'мок-сценарий с готовой заявкой; на бэкенде его заменяет backend.spec.ts')
   test.setTimeout(60_000)
   await page.goto('/login')
   await page.fill('#email', 'madiyar@example.test')

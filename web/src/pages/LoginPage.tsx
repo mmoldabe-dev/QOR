@@ -59,7 +59,7 @@ export function LoginPage() {
         </form>
         <p className="mut mt-5 text-center text-[14px]">
           Нет аккаунта?{' '}
-          <Link to="/register" className="lnk">
+          <Link to="/register" search={{ redirect: search.redirect }} className="lnk">
             Создать
           </Link>
         </p>

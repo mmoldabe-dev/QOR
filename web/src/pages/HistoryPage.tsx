@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ShoppingCart, TrainFront, Users } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { fundsOptions, transactionsOptions } from '../api/queries'
+import { errorText } from '../api/errors'
+import { flattenPages, fundsOptions, proposalsOptions, transactionsInfiniteOptions } from '../api/queries'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { formatDateShort } from '../lib/dates'
 import { formatRubApprox, formatZec } from '../lib/money'
@@ -72,11 +73,14 @@ function PlusCircleIcon(props: { className?: string; strokeWidth?: number }) {
 /** Экран «История» — фильтры-чипсы и группировка по дням, разметка по макету. */
 export function HistoryPage() {
   const [filter, setFilter] = useState<Filter>('Все')
+  const [selectedFundId, setSelectedFundId] = useState<string | null>(null)
   const fundsQuery = useQuery(fundsOptions)
-  const fund = fundsQuery.data?.items[0]
-  const txQuery = useQuery({ ...transactionsOptions(fund?.id ?? ''), enabled: fund !== undefined })
+  const funds = fundsQuery.data?.items ?? []
+  const fund = funds.find((f) => f.id === selectedFundId) ?? funds[0]
+  const txQuery = useInfiniteQuery({ ...transactionsInfiniteOptions(fund?.id ?? ''), enabled: fund !== undefined })
+  const proposalsQuery = useQuery({ ...proposalsOptions(fund?.id ?? ''), enabled: fund !== undefined })
 
-  const items = (txQuery.data?.items ?? []).filter((tx) => {
+  const items = flattenPages(txQuery.data).filter((tx) => {
     if (filter === 'Пополнения') return tx.direction === 'incoming'
     if (filter === 'Расходы') return tx.direction === 'outgoing' && tx.status !== 'pending'
     if (filter === 'Ожидают') return tx.status === 'pending'
@@ -97,6 +101,20 @@ export function HistoryPage() {
       <div className="mb-6">
         <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">История</h1>
         <p className="mut mt-1.5 text-[15px]">Все пополнения и расходы фонда</p>
+        {funds.length > 1 && (
+          <select
+            aria-label="Фонд"
+            className="f mt-3 max-w-[320px] appearance-none"
+            value={fund?.id ?? ''}
+            onChange={(e) => setSelectedFundId(e.target.value)}
+          >
+            {funds.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       <div className="flex flex-wrap items-start gap-6">
@@ -117,7 +135,7 @@ export function HistoryPage() {
             ))}
           </div>
           {txQuery.isPending && <Skeleton className="mt-5 h-40" />}
-          {txQuery.isError && <Alert variant="destructive" className="mt-5">{txQuery.error.message}</Alert>}
+          {txQuery.isError && <Alert variant="destructive" className="mt-5">{errorText(txQuery.error)}</Alert>}
           {items.length === 0 && !txQuery.isPending && (
             <p className="py-4 text-sm text-muted-foreground">Операций в этом фильтре нет.</p>
           )}
@@ -125,10 +143,15 @@ export function HistoryPage() {
             <div key={group.label}>
               <div className="mut mb-0.5 mt-[22px] text-[13px] font-bold uppercase tracking-[0.04em]">{group.label}</div>
               {group.rows.map((tx) => (
-                <HistoryRow key={tx.txid} tx={tx} />
+                <HistoryRow key={tx.txid} tx={tx} title={proposalsQuery.data?.items.find((p) => p.txid === tx.txid)?.purpose} />
               ))}
             </div>
           ))}
+          {txQuery.hasNextPage && (
+            <button type="button" className="btn btn-bo my-4" onClick={() => void txQuery.fetchNextPage()} disabled={txQuery.isFetchingNextPage}>
+              Показать ещё
+            </button>
+          )}
         </div>
       </div>
     </div>

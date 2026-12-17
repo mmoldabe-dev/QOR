@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch'
 import type { Middleware } from 'openapi-fetch'
 import type { paths } from './types.gen'
-import { ApiError, type Problem } from './errors'
+import { ApiError, toApiError } from './errors'
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
@@ -24,11 +24,19 @@ export function unwrap<T>(
   where: string,
 ): T {
   const { data, error, response } = result
-  if (error !== undefined && error !== null) {
-    throw new ApiError(error as Problem, response.status)
-  }
-  if (data === undefined || data === null) {
-    throw new ApiError({ type: 'about:blank', title: where, status: response.status, code: 'invalid_request' }, response.status)
+  if (error !== undefined && error !== null) throw toApiError(error, response.status)
+  if (!response.ok || data === undefined || data === null) {
+    throw new ApiError(
+      { type: 'about:blank', title: where, status: response.status, code: 'invalid_request' },
+      response.status,
+    )
   }
   return data
+}
+
+/** Для ответов без тела (204): бросает ApiError только на ошибке. */
+export function unwrapEmpty(result: { error?: unknown; response: Response }): void {
+  const { error, response } = result
+  if (error !== undefined && error !== null) throw toApiError(error, response.status)
+  if (!response.ok) throw toApiError(null, response.status)
 }

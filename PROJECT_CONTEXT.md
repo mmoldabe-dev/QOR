@@ -92,7 +92,7 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 Локальный API: в `backend/` скопировать `.env.example` в `.env`, указать `DATABASE_URL` и выполнить `go run ./cmd/api`. API читает `.env` из рабочего каталога, переменные окружения имеют приоритет. Служебные ручки: `/healthz`, `/readyz` (проверка PostgreSQL), `/metrics`.
 
-Фронтенд: в `web/` — `npm install`, `npm run dev` (порт 5173, по умолчанию на моках MSW; `VITE_ENABLE_MSW=0` — через прокси на `127.0.0.1:8080`). Команды: `npm run gen:api` (типы из OpenAPI), `npm test`, `npm run test:e2e` (нужен `npx playwright install chromium`), `npm run lint`, `npm run build`. TypeScript зафиксирован на 5.9 (typescript-eslint и openapi-typescript ещё не поддерживают 7).
+Фронтенд: в `web/` — `npm install`, `npm run dev` (порт 5173, по умолчанию настоящий бэкенд через прокси на `VITE_BACKEND_URL`, по умолчанию `127.0.0.1:8080`, с подстановкой Origin `VITE_APP_ORIGIN`; `VITE_ENABLE_MSW=1` — моки MSW без бэкенда). Команды: `npm run gen:api` (типы из OpenAPI), `npm test`, `npm run test:e2e` (нужен `npx playwright install chromium`), `npm run lint`, `npm run build`. TypeScript зафиксирован на 5.9 (typescript-eslint и openapi-typescript ещё не поддерживают 7).
 
 Планируются в корневом Makefile (Едиге): `make up`, `down`, `gen`, `check`, `deploy`. Пока не созданы.
 

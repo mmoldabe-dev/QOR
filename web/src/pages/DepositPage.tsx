@@ -3,6 +3,7 @@ import { Link, useParams } from '@tanstack/react-router'
 import QRCode from 'react-qr-code'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { depositAddressOptions, fundOptions, transactionsOptions } from '../api/queries'
+import { errorText } from '../api/errors'
 import { useCopyFeedback } from '../lib/use-copy'
 import { formatZec } from '../lib/money'
 import { formatDateShort } from '../lib/dates'
@@ -21,7 +22,7 @@ export function DepositPage() {
   return (
     <div>
       <div className="mb-6">
-        <Link to="/demo" className="lnk mb-[14px]">
+        <Link to="/funds/$fundId" params={{ fundId }} className="lnk mb-[14px]">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m15 6-6 6 6 6" />
           </svg>
@@ -34,7 +35,7 @@ export function DepositPage() {
       <div className="flex flex-wrap items-start gap-6">
         <div className="card min-w-0 flex-[1_1_440px] p-[30px] text-center">
           {addressQuery.isPending && <Skeleton className="mx-auto h-[252px] w-[252px]" />}
-          {addressQuery.isError && <Alert variant="destructive">{addressQuery.error.message}</Alert>}
+          {addressQuery.isError && <Alert variant="destructive">{errorText(addressQuery.error)}</Alert>}
           {address && (
             <>
               <span className="inline-block rounded-[20px] border border-[#E3EAE4] bg-white p-4">

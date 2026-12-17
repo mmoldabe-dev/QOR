@@ -6,9 +6,9 @@ import { queryClient } from './app/query-client'
 import { router } from './app/router'
 import './styles/app.css'
 
-/** Моки MSW только в dev и пока бэкенд не готов: VITE_ENABLE_MSW=0 выключает. */
+/** По умолчанию работаем с настоящим API; моки MSW только в dev при VITE_ENABLE_MSW=1. */
 async function enableMocking(): Promise<void> {
-  if (!import.meta.env.DEV || import.meta.env.VITE_ENABLE_MSW === '0') return
+  if (!import.meta.env.DEV || import.meta.env.VITE_ENABLE_MSW !== '1') return
   const { worker } = await import('./api/msw/browser')
   await worker.start()
 }

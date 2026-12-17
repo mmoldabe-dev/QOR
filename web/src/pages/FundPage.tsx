@@ -8,7 +8,7 @@ import { freshIdempotencyKey } from '../api/idempotency'
 import { queryClient } from '../app/query-client'
 import { Amount } from '../components/money/Amount'
 import { AuditCard } from '../components/audit/AuditCard'
-import { FundStatusBadge, FundTypeBadge, KeygenStatusBadge } from '../components/status/StatusBadge'
+import { FundStatusBadge, FundTypeBadge, KeygenStatusBadge, ProposalStatusBadge } from '../components/status/StatusBadge'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
@@ -16,6 +16,7 @@ import { Alert, Skeleton, Spinner } from '../components/ui/feedback'
 import { errorText } from '../api/errors'
 import { explorerTxUrl, formatDateTime, shortTxid, timeLeft } from '../lib/dates'
 import { formatThreshold } from '../lib/money'
+import { proposalKindLabel } from '../lib/proposals'
 import { ROLE_META } from '../lib/statuses'
 import { useCopyFeedback } from '../lib/use-copy'
 import { useFundFeed } from '../lib/ws/feed'
@@ -40,7 +41,7 @@ export function FundPage() {
       </div>
 
       {fund.status === 'keygen' ? (
-        <KeygenPanel fundId={fund.id} keygenSessionId={fund.keygen_session_id ?? null} threshold={fund.threshold} />
+        <KeygenPanel fundId={fund.id} keygenSessionId={fund.keygen_session_id ?? null} threshold={fund.threshold} isOwner={fund.my_role === 'owner'} />
       ) : (
         <>
           <BalanceCard fundId={fund.id} />
@@ -98,6 +99,9 @@ function DepositCard({ fundId }: { fundId: string }) {
       <CardHeader>
         <CardTitle>Мой адрес пополнения</CardTitle>
         <p className="text-sm text-muted-foreground">Переводите тестовые ZEC на этот адрес — они появятся в балансе после подтверждений.</p>
+        <Link to="/funds/$fundId/deposit" params={{ fundId }} className="lnk text-sm">
+          Открыть страницу пополнения
+        </Link>
       </CardHeader>
       <CardContent className="flex items-start gap-4">
         {addressQuery.isPending && <Skeleton className="size-28" />}
@@ -131,6 +135,9 @@ function MembersCard({ fundId, threshold }: { fundId: string; threshold: number 
       <CardHeader>
         <CardTitle>Участники</CardTitle>
         <p className="text-sm text-muted-foreground">Подпись: {formatThreshold(threshold, signers || threshold)}</p>
+        <Link to="/funds/$fundId/members" params={{ fundId }} className="lnk text-sm">
+          Управлять составом
+        </Link>
       </CardHeader>
       <CardContent className="space-y-2">
         {membersQuery.data?.items.map((member) => (
@@ -210,10 +217,15 @@ function ProposalsCard({ fundId }: { fundId: string }) {
           >
             <div className="flex items-center gap-2 text-sm">
               <Amount zat={proposal.amount_zat} className="font-medium" />
-              <span className="truncate text-muted-foreground">{proposal.purpose}</span>
-              <Badge tone={proposal.status === 'voting' ? 'info' : 'neutral'} className="ml-auto">
-                {proposal.votes.approvals}/{proposal.votes.threshold}
-              </Badge>
+              <span className="truncate text-muted-foreground">
+                {proposalKindLabel(proposal)}: {proposal.purpose}
+              </span>
+              <span className="ml-auto flex shrink-0 items-center gap-2">
+                <ProposalStatusBadge status={proposal.status} />
+                <Badge tone="neutral">
+                  {proposal.votes.approvals}/{proposal.votes.threshold}
+                </Badge>
+              </span>
             </div>
           </Link>
         ))}
@@ -243,19 +255,17 @@ function FeedCard({ fundId }: { fundId: string }) {
   )
 }
 
-/** Панель церемонии DKG: статус раундов и участников. */
-function KeygenPanel({ fundId, keygenSessionId, threshold }: { fundId: string; keygenSessionId: string | null; threshold: number }) {
+/** Панель церемонии DKG: запуск владельцем и переход к раундам. */
+function KeygenPanel({ fundId, keygenSessionId, threshold, isOwner }: { fundId: string; keygenSessionId: string | null; threshold: number; isOwner: boolean }) {
   const membersQuery = useQuery(membersOptions(fundId))
   const sessionQuery = useQuery({ ...keygenSessionOptions(keygenSessionId ?? ''), enabled: keygenSessionId !== null })
+  // Право подписи у всех, кроме ограниченных участников
+  const signers = (membersQuery.data?.items ?? []).filter((m) => m.role !== 'restricted')
+  const nameOf = (memberId: string) => membersQuery.data?.items.find((m) => m.id === memberId)?.name ?? 'Участник'
   const startMutation = useMutation({
-    mutationFn: () =>
-      startKeygen(
-        fundId,
-        { member_ids: (membersQuery.data?.items ?? []).map((m) => m.id) },
-        freshIdempotencyKey(),
-      ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['fund', fundId] })
+    mutationFn: () => startKeygen(fundId, { member_ids: signers.map((m) => m.id) }, freshIdempotencyKey()),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['fund', fundId] })
       void queryClient.invalidateQueries({ queryKey: ['funds'] })
     },
   })
@@ -271,16 +281,19 @@ function KeygenPanel({ fundId, keygenSessionId, threshold }: { fundId: string; k
       <CardContent className="space-y-3">
         {keygenSessionId === null ? (
           <div className="space-y-3">
-            <Alert>Церемония ещё не начата. Пригласите участников, затем запустите создание ключа.</Alert>
-            <Button
-              onClick={() => startMutation.mutate()}
-              disabled={startMutation.isPending || (membersQuery.data?.items.length ?? 0) < 2}
-            >
-              {startMutation.isPending && <Spinner />}
-              Запустить церемонию
-            </Button>
-            {(membersQuery.data?.items.length ?? 0) < 2 && (
-              <p className="text-xs text-muted-foreground">Нужно минимум два участника: пригласите по ссылке.</p>
+            <Alert>
+              {isOwner
+                ? 'Церемония ещё не начата. Пригласите участников, затем запустите создание ключа.'
+                : 'Владелец ещё не запустил создание ключа. Когда он начнёт, здесь появится переход к церемонии.'}
+            </Alert>
+            {isOwner && (
+              <>
+                <Button onClick={() => startMutation.mutate()} disabled={startMutation.isPending || signers.length < 2}>
+                  {startMutation.isPending && <Spinner />}
+                  Запустить церемонию
+                </Button>
+                {signers.length < 2 && <p className="text-xs text-muted-foreground">Нужно минимум два участника: пригласите по ссылке.</p>}
+              </>
             )}
             {startMutation.isError && <Alert variant="destructive">{errorText(startMutation.error)}</Alert>}
           </div>
@@ -295,13 +308,17 @@ function KeygenPanel({ fundId, keygenSessionId, threshold }: { fundId: string; k
             <div className="space-y-1.5">
               {sessionQuery.data.participants.map((p) => (
                 <div key={p.member_id} className="flex items-center gap-2 text-sm">
-                  <span className="mono text-xs text-muted-foreground">{p.member_id.slice(0, 8)}</span>
+                  <span>{nameOf(p.member_id)}</span>
                   {p.round1_package ? <Badge tone="success">раунд 1 ✓</Badge> : <Badge tone="neutral">ждём раунд 1</Badge>}
                 </div>
               ))}
             </div>
-            <Alert>Подключение signer-wasm (DKG в браузере) выполняется на этапе 2.</Alert>
+            <Link to="/funds/$fundId/keygen" params={{ fundId }} className="btn btn-bg">
+              Перейти к церемонии
+            </Link>
           </div>
+        ) : sessionQuery.isError ? (
+          <Alert variant="destructive">{errorText(sessionQuery.error)}</Alert>
         ) : (
           <Skeleton className="h-40" />
         )}

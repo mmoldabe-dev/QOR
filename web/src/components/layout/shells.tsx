@@ -6,7 +6,7 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import { fundsOptions, meOptions } from '../../api/queries'
 import { logout } from '../../api/mutations'
 import { queryClient } from '../../app/query-client'
-import { startFundSocket } from '../../app/fund-socket'
+import { startFundSocket, stopFundSocket } from '../../app/fund-socket'
 import { useFeedCount } from '../../lib/ws/feed'
 import { cn } from '../../lib/utils'
 
@@ -111,9 +111,11 @@ export function PageShell({ children }: { children?: ReactNode }) {
   const { data: me } = useQuery(meOptions)
   const feedCount = useFeedCount()
   const fundsQuery = useQuery(fundsOptions)
+  // Сокет нужен только вошедшему: гостю сервер его не откроет
+  const signedIn = me !== undefined
   useEffect(() => {
-    startFundSocket()
-  }, [])
+    if (signedIn) startFundSocket()
+  }, [signedIn])
 
   const firstFund = fundsQuery.data?.items[0]
   const fabTarget = firstFund
@@ -215,6 +217,7 @@ export function useLogout(): () => void {
   const mutation = useMutation({
     mutationFn: logout,
     onSuccess: () => {
+      stopFundSocket()
       queryClient.clear()
       void navigate({ to: '/login' })
     },

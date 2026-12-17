@@ -1,0 +1,116 @@
+import { useEffect, useState } from 'react'
+import { errorText } from '../../api/errors'
+import { importBackup, lockKeyShare, refreshKeyShareStatus, unlockKeyShare, useKeyShareStatus, type KeyShareStatus } from '../../lib/keys/vault'
+import { Alert, Spinner } from '../ui/feedback'
+
+/** Статус доли фонда с актуальным чтением из IndexedDB при показе. */
+export function useFreshKeyShareStatus(fundId: string): KeyShareStatus {
+  useEffect(() => {
+    void refreshKeyShareStatus(fundId)
+  }, [fundId])
+  return useKeyShareStatus(fundId)
+}
+
+/** Форма разблокировки доли паролем; нужна после перезагрузки страницы перед голосом и подписью. */
+export function UnlockKeyShare({ fundId }: { fundId: string }) {
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+
+  const submit = async () => {
+    setPending(true)
+    setError(null)
+    try {
+      await unlockKeyShare(fundId, password)
+      setPassword('')
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void submit()
+      }}
+    >
+      <label className="l" htmlFor={`unlock-${fundId}`}>
+        Пароль доли ключа
+      </label>
+      <input
+        id={`unlock-${fundId}`}
+        type="password"
+        autoComplete="current-password"
+        className="f"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      <button type="submit" className="btn btn-bo w-full" disabled={pending || password.length === 0}>
+        {pending && <Spinner />}
+        Разблокировать долю
+      </button>
+      {error && <Alert variant="destructive">{error}</Alert>}
+    </form>
+  )
+}
+
+/** Карточка, которая просит разблокировать долю, когда она сохранена, но закрыта. */
+export function KeyShareGate({ fundId }: { fundId: string }) {
+  const status = useFreshKeyShareStatus(fundId)
+  if (status !== 'locked') return null
+  return (
+    <div className="card">
+      <h2 className="text-[18px] font-extrabold">Разблокируйте долю ключа</h2>
+      <p className="mut mt-1.5 mb-3 text-[14px] leading-[1.5]">
+        Доля хранится в этом браузере зашифрованной. Введите пароль, который задали при создании ключа, чтобы голосовать и подписывать.
+      </p>
+      <UnlockKeyShare fundId={fundId} />
+    </div>
+  )
+}
+
+/** Действия над долей на экране профиля: разблокировать, заблокировать, импортировать бэкап. */
+export function KeyShareActions({ fundId }: { fundId: string }) {
+  const status = useFreshKeyShareStatus(fundId)
+  const [error, setError] = useState<string | null>(null)
+
+  const importFile = async (file: File) => {
+    setError(null)
+    try {
+      await importBackup(fundId, await file.text())
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <div className="w-full space-y-2 pb-3">
+      {status === 'locked' && <UnlockKeyShare fundId={fundId} />}
+      {status === 'unlocked' && (
+        <button type="button" className="btn btn-bo !min-h-[38px] !px-[14px] !text-[14px]" onClick={() => lockKeyShare(fundId)}>
+          Заблокировать
+        </button>
+      )}
+      {status === 'none' && (
+        <label className="btn btn-bo !min-h-[38px] cursor-pointer !px-[14px] !text-[14px]">
+          Импортировать бэкап
+          <input
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) void importFile(file)
+              event.target.value = ''
+            }}
+          />
+        </label>
+      )}
+      {error && <Alert variant="destructive">{error}</Alert>}
+    </div>
+  )
+}

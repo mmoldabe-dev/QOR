@@ -5,6 +5,7 @@ import { membersOptions, fundOptions, meOptions } from '../api/queries'
 import { createInvite, updateMemberRole } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { errorText } from '../api/errors'
+import { queryClient } from '../app/query-client'
 import { Avatar } from '../lib/avatars'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { ChevronRight } from 'lucide-react'
@@ -36,7 +37,10 @@ function MemberRow({
   const mutation = useMutation({
     mutationFn: (role: Role) =>
       updateMemberRole(fundId, member.id, { role: role as 'admin' | 'member' | 'restricted' }),
-    onSuccess: () => setError(null),
+    onSuccess: async () => {
+      setError(null)
+      await queryClient.invalidateQueries({ queryKey: ['members', fundId] })
+    },
     onError: (e) => setError(errorText(e)),
   })
 
@@ -69,6 +73,8 @@ function MemberRow({
         <select
           className="f !h-10 !w-auto"
           defaultValue={member.role === 'owner' ? 'admin' : member.role}
+          onBlur={() => setEditing(false)}
+          autoFocus
           onChange={(e) => {
             setEditing(false)
             mutation.mutate(e.target.value as Role)

@@ -5,7 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string
   /** Куда проксировать /api/v1 в dev без моков */
   readonly VITE_BACKEND_URL?: string
-  /** 1 — включить моки MSW в dev */
+  /** 1 — включить моки MSW в dev (по умолчанию настоящий бэкенд через прокси) */
   readonly VITE_ENABLE_MSW?: string
 }
 

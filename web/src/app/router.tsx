@@ -6,6 +6,7 @@ import { LoginPage } from '../pages/LoginPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { HomePage } from '../pages/WelcomePage'
 import { DashboardPage } from '../pages/DashboardPage'
+import { DemoScope } from '../demo/DemoScope'
 import { FundsPage } from '../pages/FundsPage'
 import { NewFundPage } from '../pages/NewFundPage'
 import { FundPage } from '../pages/FundPage'
@@ -45,7 +46,9 @@ const demoRoute = createRoute({
   path: '/demo',
   component: () => (
     <PageShell>
-      <DashboardPage />
+      <DemoScope>
+        <DashboardPage />
+      </DemoScope>
     </PageShell>
   ),
 })
@@ -62,6 +65,9 @@ const loginRoute = createRoute({
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/register',
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: typeof search['redirect'] === 'string' ? search['redirect'] : undefined,
+  }),
   component: RegisterPage,
 })
 

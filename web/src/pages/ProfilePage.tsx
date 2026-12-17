@@ -2,22 +2,15 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Check, Clock3 } from 'lucide-react'
 import { fundsOptions, meOptions } from '../api/queries'
-import { keyShareStatus, refreshKeyShareStatus, type KeyShareStatus } from '../lib/keys/vault'
+import { KeyShareActions, useFreshKeyShareStatus } from '../components/keys/KeyShare'
 import { Avatar } from '../lib/avatars'
 import { useLogout } from '../components/layout/shells'
-import { useEffect } from 'react'
 
 /** Экран «Профиль» — аккаунт, ключи подписи по фондам, сессия. Разметка по макету. */
 export function ProfilePage() {
   const meQuery = useQuery(meOptions)
   const logout = useLogout()
   const fundsQuery = useQuery(fundsOptions)
-
-  useEffect(() => {
-    for (const fund of fundsQuery.data?.items ?? []) {
-      void refreshKeyShareStatus(fund.id)
-    }
-  }, [fundsQuery.data])
 
   if (meQuery.isPending || fundsQuery.isPending) {
     return (
@@ -92,7 +85,7 @@ export function ProfilePage() {
           </p>
           <div className="mt-2">
             {(fundsQuery.data?.items ?? []).map((fund) => (
-              <KeyFundRow key={fund.id} fundId={fund.id} name={fund.name} status={keyShareStatus(fund.id)} />
+              <KeyFundRow key={fund.id} fundId={fund.id} name={fund.name} />
             ))}
             {(fundsQuery.data?.items.length ?? 0) === 0 && <p className="py-3 text-sm text-muted-foreground">Фондов пока нет.</p>}
           </div>
@@ -118,26 +111,23 @@ export function ProfilePage() {
   )
 }
 
-function KeyFundRow({ fundId, name, status }: { fundId: string; name: string; status: KeyShareStatus }) {
-  void fundId
-  if (status === 'none') {
-    return (
-      <div className="row sep flex-wrap justify-between py-[14px]">
-        <b className="text-base">{name}</b>
-        <span className="pill" style={{ background: '#FDEBD0', color: '#8A4B05' }}>
-          <Clock3 className="size-[14px]" strokeWidth={2.2} />
-          Ключа нет, нужна церемония
-        </span>
-      </div>
-    )
-  }
+function KeyFundRow({ fundId, name }: { fundId: string; name: string }) {
+  const status = useFreshKeyShareStatus(fundId)
   return (
     <div className="row sep flex-wrap justify-between py-[14px]">
       <b className="text-base">{name}</b>
-      <span className="pill">
-        <Check className="size-[14px]" strokeWidth={2.6} />
-        {status === 'unlocked' ? 'Ключ разблокирован' : 'Ключ на этом устройстве'}
-      </span>
+      {status === 'none' ? (
+        <span className="pill" style={{ background: '#FDEBD0', color: '#8A4B05' }}>
+          <Clock3 className="size-[14px]" strokeWidth={2.2} />
+          Ключа нет в этом браузере
+        </span>
+      ) : (
+        <span className="pill">
+          <Check className="size-[14px]" strokeWidth={2.6} />
+          {status === 'unlocked' ? 'Ключ разблокирован' : 'Ключ на этом устройстве'}
+        </span>
+      )}
+      <KeyShareActions fundId={fundId} />
     </div>
   )
 }

@@ -72,3 +72,20 @@ export const VOTE_DECISION_META: Record<VoteDecision, { label: string; tone: Ton
   approve: { label: 'За', tone: 'success' },
   reject: { label: 'Против', tone: 'destructive' },
 }
+
+export type ProposalKind = components['schemas']['ProposalKind']
+export type PotDirection = components['schemas']['PotDirection']
+
+export const PROPOSAL_KIND_META: Record<ProposalKind, { label: string }> = {
+  spend: { label: 'Расход' },
+  pot_transfer: { label: 'Перевод в копилку' },
+  loan: { label: 'Заём' },
+  reimbursement: { label: 'Возмещение' },
+  loan_writeoff: { label: 'Списание долга' },
+  closing: { label: 'Выплата при закрытии' },
+}
+
+export const POT_DIRECTION_META: Record<PotDirection, { label: string }> = {
+  to_pot: { label: 'В копилку' },
+  from_pot: { label: 'Из копилки' },
+}

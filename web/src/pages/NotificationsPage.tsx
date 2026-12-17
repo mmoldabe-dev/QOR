@@ -1,9 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
 import { Clock3, PlusCircle } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { eventFeed } from '../lib/ws/feed'
 import { describeEvent } from '../lib/ws/events'
 import { formatDateTime } from '../lib/dates'
-import { cn } from '../lib/utils'
+import { fundsOptions } from '../api/queries'
 
 function useAllEvents() {
   return useSyncExternalStore(eventFeed.subscribe, eventFeed.getSnapshot, eventFeed.getSnapshot)
@@ -18,6 +19,7 @@ function iconFor(type: string) {
 /** Экран «Уведомления» — лента событий по макету: чипсы «Все/Непрочитанные», точки непрочитанного. */
 export function NotificationsPage() {
   const events = useAllEvents()
+  const funds = useQuery(fundsOptions).data?.items ?? []
 
   return (
     <div>
@@ -62,8 +64,7 @@ export function NotificationsPage() {
               <div className="min-w-0 flex-[1_1_240px]">
                 <div className="truncate text-base font-bold">{describeEvent(event)}</div>
                 <div className="mut mt-[3px] text-[14px]">
-                  {cn(event.fund_id && '')}
-                  {event.type === 'vote.cast' ? 'Поездка в Бурабай' : 'Zcash Fund'}
+                  {funds.find((f) => f.id === event.fund_id)?.name ?? 'Zcash Fund'}
                 </div>
               </div>
               <span className="mut whitespace-nowrap text-[13px]">{formatDateTime(event.occurred_at)}</span>

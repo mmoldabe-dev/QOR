@@ -417,7 +417,7 @@ const handlers = [
           network: 'testnet' as const,
           recipient: proposal.recipient,
           amount_zat: proposal.amount_zat,
-          max_fee_zat: proposal.max_fee_zat,
+          max_fee_zat: proposal.max_fee_zat ?? '15000',
         },
         my_commitment_submitted: false,
         my_share_submitted: false,

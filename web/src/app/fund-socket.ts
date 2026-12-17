@@ -20,6 +20,14 @@ fundSocket.onEvent((envelope) => {
   }
 })
 
+// События при обрыве теряются (api/events/README): после переподключения перечитываем всё
+let hasBeenOpen = false
+fundSocket.onStatus((status) => {
+  if (status !== 'open') return
+  if (hasBeenOpen) void queryClient.invalidateQueries()
+  hasBeenOpen = true
+})
+
 let started = false
 
 /** Подключить сокет один раз на живой сессии приложения. */
@@ -27,6 +35,15 @@ export function startFundSocket(): void {
   if (started) return
   started = true
   fundSocket.connect()
+}
+
+/** Закрыть сокет при выходе: следующий вход откроет его заново уже с новой сессией. */
+export function stopFundSocket(): void {
+  if (!started) return
+  started = false
+  hasBeenOpen = false
+  fundSocket.disconnect()
+  eventFeed.clear()
 }
 
 const subscribeStatus = (onChange: () => void) => fundSocket.onStatus(() => onChange())
