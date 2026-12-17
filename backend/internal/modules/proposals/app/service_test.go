@@ -125,8 +125,13 @@ func (f *fixture) create(author uuid.UUID, amount, fee int64) proposals.Proposal
 	return p
 }
 
+// commitmentFor даёт свежий commitment под голос: один и тот же нельзя использовать дважды.
+func commitmentFor(voter uuid.UUID, p proposals.Proposal) []byte {
+	return []byte("commitment-" + voter.String() + "-" + p.ID.String() + "-" + string(rune('0'+p.Version)))
+}
+
 func (f *fixture) approve(voter uuid.UUID, p proposals.Proposal) (proposals.Proposal, error) {
-	return f.svc.Proposals.Vote(ctx, voter, p.ID, proposalsapp.VoteInput{Version: p.Version, Decision: proposals.Approve, Commitment: []byte{1, 2, 3, 4}})
+	return f.svc.Proposals.Vote(ctx, voter, p.ID, proposalsapp.VoteInput{Version: p.Version, Decision: proposals.Approve, Commitment: commitmentFor(voter, p)})
 }
 
 func (f *fixture) reject(voter uuid.UUID, p proposals.Proposal) (proposals.Proposal, error) {
@@ -483,5 +488,215 @@ func TestCancelRacesWithApproval(t *testing.T) {
 		if hold := f.balance("hold:outgoing"); hold != 10_000*approvedCount {
 			t.Errorf("round %d: hold = %d, want %d", i, hold, 10_000*approvedCount)
 		}
+	}
+}
+
+type sessionRow struct {
+	Status    string
+	Attempt   int
+	Version   int32
+	Recipient string
+	Amount    int64
+	MaxFee    int64
+	Deadline  time.Time
+}
+
+func (f *fixture) sessions(p proposals.Proposal) []sessionRow {
+	f.t.Helper()
+	rows, err := f.svc.DB.Pool().Query(ctx, `SELECT status, attempt, proposal_version, recipient, amount_zat, max_fee_zat, deadline
+		FROM signing_sessions WHERE proposal_id = $1 ORDER BY attempt`, p.ID)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []sessionRow
+	for rows.Next() {
+		var r sessionRow
+		if err := rows.Scan(&r.Status, &r.Attempt, &r.Version, &r.Recipient, &r.Amount, &r.MaxFee, &r.Deadline); err != nil {
+			f.t.Fatal(err)
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// memberOf возвращает идентификатор участника фонда для пользователя.
+func (f *fixture) memberOf(user uuid.UUID) uuid.UUID {
+	f.t.Helper()
+	var id uuid.UUID
+	if err := f.svc.DB.Pool().QueryRow(ctx, "SELECT id FROM fund_members WHERE fund_id = $1 AND user_id = $2", f.fundID, user).Scan(&id); err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
+// Одобрение создаёт сессию подписи: подписанты это проголосовавшие за, commitments берутся из их голосов.
+func TestApprovalStartsSigningSessionForApprovers(t *testing.T) {
+	f := newFixture(t, 1_000_000)
+	p := f.create(f.signers[0], 100_000, 15_000)
+	if rows := f.sessions(p); len(rows) != 0 {
+		t.Fatalf("session exists while voting: %+v", rows)
+	}
+	if got := f.get(p); got.Signing.SessionID != nil || got.Signing.ExpiresAt != nil || got.Signing.Txid != nil {
+		t.Errorf("signing info while voting: %+v", got.Signing)
+	}
+	f.mustReject(f.signers[2], p)
+	for i, commitment := range [][]byte{{9, 9, 9, 1}, {9, 9, 9, 2}} {
+		if _, err := f.svc.Proposals.Vote(ctx, f.signers[i], p.ID, proposalsapp.VoteInput{Version: 1, Decision: proposals.Approve, Commitment: commitment}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := f.get(p); got.Status != proposals.Approved {
+		t.Fatalf("status = %s", got.Status)
+	}
+
+	rows := f.sessions(p)
+	if len(rows) != 1 {
+		t.Fatalf("sessions = %+v, want exactly one", rows)
+	}
+	if s := rows[0]; s.Status != "preparing_package" || s.Attempt != 1 || s.Version != 1 || s.Recipient != recipient || s.Amount != 100_000 || s.MaxFee != 15_000 {
+		t.Errorf("session = %+v", s)
+	}
+	if d := time.Until(rows[0].Deadline); d < 14*time.Minute || d > 16*time.Minute {
+		t.Errorf("deadline in %v, want about 15 minutes", d)
+	}
+	signers, err := f.svc.DB.Pool().Query(ctx, "SELECT member_id, commitment FROM signing_signers ORDER BY commitment")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer signers.Close()
+	want := []struct {
+		member     uuid.UUID
+		commitment []byte
+	}{{f.memberOf(f.signers[0]), []byte{9, 9, 9, 1}}, {f.memberOf(f.signers[1]), []byte{9, 9, 9, 2}}}
+	for i := 0; signers.Next(); i++ {
+		var member uuid.UUID
+		var commitment []byte
+		if err := signers.Scan(&member, &commitment); err != nil {
+			t.Fatal(err)
+		}
+		if i >= len(want) || member != want[i].member || string(commitment) != string(want[i].commitment) {
+			t.Errorf("signer %d = %s %v, want %+v", i, member, commitment, want)
+		}
+	}
+
+	// Идентификатор сессии получают только подписанты; срок виден всем участникам.
+	for i, wantSession := range []bool{true, true, false} {
+		got, err := f.svc.Proposals.Get(ctx, f.signers[i], p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (got.Signing.SessionID != nil) != wantSession || got.Signing.ExpiresAt == nil || got.Signing.Txid != nil {
+			t.Errorf("member %d sees %+v", i, got.Signing)
+		}
+	}
+	page, err := f.svc.Proposals.List(ctx, f.signers[0], f.fundID, nil, 10)
+	if err != nil || len(page.Items) != 1 || page.Items[0].Signing.SessionID == nil {
+		t.Errorf("list = %+v, %v", page, err)
+	}
+}
+
+func TestApprovalAfterTopUpStartsExactlyOneSession(t *testing.T) {
+	f := newFixture(t, 50_000)
+	p := f.create(f.signers[0], 100_000, 10_000)
+	f.mustApprove(f.signers[0], p)
+	f.mustApprove(f.signers[1], p)
+	if got := f.get(p); got.Status != proposals.InsufficientFunds || len(f.sessions(p)) != 0 {
+		t.Fatalf("status = %s, sessions = %d: a session must not start before the reserve", got.Status, len(f.sessions(p)))
+	}
+	if got := f.get(p); got.Signing.SessionID != nil || got.Signing.ExpiresAt != nil {
+		t.Errorf("signing info before approval: %+v", got.Signing)
+	}
+	f.deposit("top-up", 100_000)
+	for range 2 {
+		if err := f.svc.Proposals.RetryInsufficient(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := f.get(p); got.Status != proposals.Approved || len(f.sessions(p)) != 1 {
+		t.Errorf("status = %s, sessions = %d, want approved and one session", got.Status, len(f.sessions(p)))
+	}
+}
+
+// Статусы ветки подписи достижимы только через Advance, и только по допустимым переходам.
+func TestAdvanceFollowsSigningBranch(t *testing.T) {
+	f := newFixture(t, 1_000_000)
+	p := f.create(f.signers[0], 100_000, 15_000)
+	err := f.svc.Proposals.Advance(ctx, p.ID, []proposals.Status{proposals.Voting}, proposals.Signing)
+	wantCode(t, err, "proposal_state_conflict") // голосование в подпись не переходит
+	f.mustApprove(f.signers[0], p)
+	f.mustApprove(f.signers[1], p)
+
+	for _, step := range []struct {
+		from []proposals.Status
+		to   proposals.Status
+		ok   bool
+	}{
+		{[]proposals.Status{proposals.Approved}, proposals.Confirmed, false},
+		{[]proposals.Status{proposals.Signing}, proposals.Broadcast, false}, // статус другой
+		{[]proposals.Status{proposals.Approved}, proposals.Signing, true},
+		{[]proposals.Status{proposals.Approved}, proposals.Signing, false},
+		{[]proposals.Status{proposals.Signing, proposals.Approved}, proposals.Approved, true},
+		{[]proposals.Status{proposals.Approved}, proposals.Signing, true},
+		{[]proposals.Status{proposals.Signing}, proposals.Broadcast, true},
+		{[]proposals.Status{proposals.Broadcast}, proposals.Confirmed, true},
+		{[]proposals.Status{proposals.Confirmed}, proposals.Failed, false}, // исход окончателен
+		{[]proposals.Status{proposals.Confirmed}, proposals.Approved, false},
+	} {
+		err := f.svc.Proposals.Advance(ctx, p.ID, step.from, step.to)
+		if step.ok && err != nil {
+			t.Fatalf("advance %v -> %s: %v", step.from, step.to, err)
+		}
+		if !step.ok {
+			wantCode(t, err, "proposal_state_conflict")
+		}
+	}
+	if got := f.get(p); got.Status != proposals.Confirmed {
+		t.Errorf("status = %s", got.Status)
+	}
+}
+
+// Те же nonces под другим сообщением раскрывают долю ключа: commitment участника годится для
+// одного голоса за всё время, в какой бы заявке и версии он ни повторился.
+func TestCommitmentReuseIsRejectedAtVoteTime(t *testing.T) {
+	f := newFixture(t, 1_000_000)
+	a := f.create(f.signers[0], 100_000, 1_000)
+	b := f.create(f.signers[0], 100_000, 1_000)
+	shared := []byte("shared-nonce-commitment")
+	vote := func(voter uuid.UUID, p proposals.Proposal, commitment []byte) error {
+		_, err := f.svc.Proposals.Vote(ctx, voter, p.ID, proposalsapp.VoteInput{Version: p.Version, Decision: proposals.Approve, Commitment: commitment})
+		return err
+	}
+	if err := vote(f.signers[0], a, shared); err != nil {
+		t.Fatal(err)
+	}
+	// Другая заявка того же участника: отклоняется только этот голос, голоса не остаётся.
+	wantCode(t, vote(f.signers[0], b, shared), "invalid_commitment")
+	if got := f.get(b); got.Votes.Approvals != 0 {
+		t.Errorf("rejected vote was recorded: %+v", got.Votes)
+	}
+	// Другие голосующие и сам участник со свежим commitment не затронуты.
+	if err := vote(f.signers[1], b, shared); err != nil {
+		t.Errorf("another member may use the same bytes: %v", err)
+	}
+	if err := vote(f.signers[0], b, []byte("fresh-commitment")); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(b); got.Status != proposals.Approved || got.Votes.Approvals != 2 {
+		t.Errorf("proposal b = %+v", got)
+	}
+	// Новая версия той же заявки это другое сообщение: тот же commitment снова нельзя.
+	c := f.create(f.signers[2], 100_000, 1_000)
+	if err := vote(f.signers[2], c, []byte("c-v1")); err != nil {
+		t.Fatal(err)
+	}
+	amount := int64(200_000)
+	updated, err := f.svc.Proposals.Update(ctx, f.signers[2], c.ID, proposalsapp.UpdateInput{Version: 1, AmountZat: &amount})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, vote(f.signers[2], updated, []byte("c-v1")), "invalid_commitment")
+	if err := vote(f.signers[2], updated, []byte("c-v2")); err != nil {
+		t.Errorf("fresh commitment for the new version: %v", err)
 	}
 }

@@ -33,6 +33,13 @@ func (r *Repository) OpenAccounts(ctx context.Context, fundID uuid.UUID) error {
 	return nil
 }
 
+func (r *Repository) OpenAccount(ctx context.Context, fundID uuid.UUID, code string) error {
+	if err := r.q(ctx).CreateAccount(ctx, sqlcgen.CreateAccountParams{FundID: fundID, Code: code}); err != nil {
+		return fmt.Errorf("create account %s: %w", code, err)
+	}
+	return nil
+}
+
 func (r *Repository) Balance(ctx context.Context, fundID uuid.UUID, account string) (domain.Zatoshi, error) {
 	balance, err := r.q(ctx).GetAccountBalance(ctx, sqlcgen.GetAccountBalanceParams{FundID: fundID, Code: account})
 	if err != nil {
@@ -80,6 +87,9 @@ func (r *Repository) Post(ctx context.Context, fundID uuid.UUID, key, kind strin
 	}
 	for _, p := range postings {
 		accountID, err := q.GetAccountID(ctx, sqlcgen.GetAccountIDParams{FundID: fundID, Code: p.Account})
+		if db.IsNoRows(err) {
+			return fmt.Errorf("post to %s: %w", p.Account, domain.ErrAccountNotFound)
+		}
 		if err != nil {
 			return fmt.Errorf("find account %s: %w", p.Account, err)
 		}

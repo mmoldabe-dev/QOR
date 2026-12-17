@@ -19,6 +19,8 @@ import (
 	"github.com/mmoldabe-dev/QOR/backend/internal/apiserver/httpapi"
 	identityapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/identity/app"
 	walletfake "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/adapters/fake"
+	walletapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/app"
+	walletdomain "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/domain"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/pgtest"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/wshub"
@@ -36,11 +38,14 @@ type env struct {
 	hub    *wshub.Hub
 }
 
-func setup(t *testing.T) *env {
+func setup(t *testing.T) *env { return setupWith(t, walletfake.New()) }
+
+// setupWith поднимает сервер с заданным провайдером: тестам подписи нужен доступ к нему.
+func setupWith(t *testing.T, provider walletdomain.PaymentProvider) *env {
 	t.Helper()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	pool := pgtest.New(t)
-	svc, err := services.NewServices(pool, identityapp.Argon2Params{MemoryKiB: 8, Time: 1, Threads: 1}, []byte("test-secret-test-secret-test-secret"), walletfake.New())
+	svc, err := services.NewServices(pool, identityapp.Argon2Params{MemoryKiB: 8, Time: 1, Threads: 1}, []byte("test-secret-test-secret-test-secret"), provider)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,13 +418,55 @@ func TestVerifyAuditEndpoint(t *testing.T) {
 	}
 }
 
-func TestUnimplementedOperationsAnswer501(t *testing.T) {
+func TestWalletEndpoints(t *testing.T) {
 	e := setup(t)
-	owner := e.register("owner")
+	owner, stranger := e.register("owner"), e.register("stranger")
 	fund := e.createFund(owner)
-	res := e.call("GET", "/api/v1/funds/"+fund.ID.String()+"/balance", nil, owner, nil)
-	if res.status != 501 || problemCode(t, res) != "not_implemented" {
+	base := "/api/v1/funds/" + fund.ID.String()
+
+	for _, path := range []string{"/balance", "/deposit-address", "/transactions"} {
+		if res := e.call("GET", base+path, nil, owner, nil); res.status != 409 || problemCode(t, res) != "wallet_not_ready" {
+			t.Errorf("%s without a wallet: %d %s", path, res.status, res.body)
+		}
+		if res := e.call("GET", base+path, nil, stranger, nil); res.status != 404 {
+			t.Errorf("%s by a stranger: %d, want 404", path, res.status)
+		}
+		if res := e.call("GET", base+path, nil, "", nil); res.status != 401 {
+			t.Errorf("%s without a session: %d, want 401", path, res.status)
+		}
+	}
+
+	var memberID uuid.UUID
+	if err := e.svc.DB.Pool().QueryRow(context.Background(), "SELECT id FROM fund_members WHERE fund_id = $1", fund.ID).Scan(&memberID); err != nil {
+		t.Fatal(err)
+	}
+	err := e.svc.Wallet.RegisterFundWallet(context.Background(), walletapp.RegisterWalletInput{
+		FundID: fund.ID, GroupPublicPackage: []byte("group"), Threshold: 2, Signers: []walletapp.Signer{{MemberID: memberID, FrostIdentifier: 1}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var address struct{ Network, Address string }
+	res := e.call("GET", base+"/deposit-address", nil, owner, nil)
+	res.json(t, &address)
+	if res.status != 200 || address.Network != "testnet" || !strings.HasPrefix(address.Address, "utest1") {
+		t.Errorf("deposit address: %d %s", res.status, res.body)
+	}
+	if again := e.call("GET", base+"/deposit-address", nil, owner, nil); string(again.body) != string(res.body) {
+		t.Errorf("deposit address changed: %s vs %s", again.body, res.body)
+	}
+	res = e.call("GET", base+"/balance", nil, owner, nil)
+	want := `{"available_zat":"0","guarantee_hold_zat":"0","outgoing_hold_zat":"0","pending_incoming_zat":"0","pots_zat":"0"}`
+	if res.status != 200 || strings.TrimSpace(string(res.body)) != want {
 		t.Errorf("balance: %d %s", res.status, res.body)
+	}
+	res = e.call("GET", base+"/transactions", nil, owner, nil)
+	if res.status != 200 || strings.TrimSpace(string(res.body)) != `{"items":[]}` {
+		t.Errorf("transactions: %d %s", res.status, res.body)
+	}
+	if res := e.call("GET", base+"/transactions?cursor=garbage", nil, owner, nil); res.status != 400 {
+		t.Errorf("transactions with a bad cursor: %d, want 400", res.status)
 	}
 }
 
@@ -609,5 +656,19 @@ func TestProposalVotingOverHTTP(t *testing.T) {
 	}
 	if res = e.call("GET", "/api/v1/proposals/"+p.ID.String(), nil, e.register("stranger"), nil); res.status != 404 {
 		t.Errorf("stranger reads proposal: %d", res.status)
+	}
+}
+
+func TestBodyLimitIsLargerOnlyForCryptoRoutes(t *testing.T) {
+	e := setup(t)
+	cookie := e.register("owner")
+	big := strings.Repeat("A", 200<<10)
+	if res := e.call("POST", "/api/v1/funds", map[string]any{"name": big, "threshold": 2}, cookie, key()); res.status != 413 {
+		t.Errorf("200 KiB fund body: %d, want 413", res.status)
+	}
+	// Дошло до разбора: не 413, ответ даёт сама операция.
+	res := e.call("POST", "/api/v1/proposals/"+uuid.NewString()+"/votes", map[string]any{"proposal_version": 1, "decision": "approve", "commitment": big}, cookie, key())
+	if res.status == 413 {
+		t.Errorf("200 KiB vote body rejected by the size limit")
 	}
 }

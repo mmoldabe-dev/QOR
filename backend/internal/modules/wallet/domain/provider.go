@@ -18,6 +18,8 @@ var (
 	ErrConflict     = errors.New("request conflicts with an earlier one")
 	ErrInvalidShare = errors.New("invalid signature shares")
 	ErrInvalidInput = errors.New("invalid input")
+	// ErrFeeLimitExceeded: комиссия транзакции больше max_fee заявки.
+	ErrFeeLimitExceeded = errors.New("fee limit exceeded")
 )
 
 // PaymentProvider это единственная точка связи бизнес-логики с блокчейном.
@@ -27,28 +29,48 @@ type PaymentProvider interface {
 	RegisterFundWallet(ctx context.Context, req RegisterFundWalletRequest) (FundWallet, error)
 	MemberAddress(ctx context.Context, fundID, memberID string) (string, error)
 	Balance(ctx context.Context, fundID string) (Balance, error)
-	// WatchTransactions отдаёт события по всем фондам. Канал закрывается при отмене ctx.
-	WatchTransactions(ctx context.Context) (<-chan TransactionEvent, error)
+	// WatchTransactions отдаёт события по всем фондам, начиная после afterCursor (пусто: с начала
+	// того, что провайдер ещё хранит). Канал закрывается при отмене ctx или обрыве потока.
+	WatchTransactions(ctx context.Context, afterCursor string) (<-chan TransactionEvent, error)
 	ValidateAddress(ctx context.Context, address string) error
 
 	BuildSigningPackage(ctx context.Context, req BuildSigningPackageRequest) (SigningPackage, error)
+	// CancelSigningPackage освобождает ноты пакета. Идемпотентна. Новый пакет для той же траты
+	// можно собирать только после успешной отмены. ErrConflict, если пакет уже отправлен.
+	CancelSigningPackage(ctx context.Context, fundID, packageID string) error
 	AggregateAndBroadcast(ctx context.Context, req AggregateRequest) (AggregateResult, error)
 	TransactionStatus(ctx context.Context, txid string) (TransactionStatus, error)
 }
 
+// FundSigner связывает участника фонда с его FROST-идентификатором.
+type FundSigner struct {
+	MemberID        string
+	FrostIdentifier uint32
+}
+
 type RegisterFundWalletRequest struct {
-	RequestID      string
-	FundID         string
-	GroupPublicKey []byte
+	RequestID string
+	FundID    string
+	// GroupPublicPackage содержит ключ просмотра: не логировать.
+	GroupPublicPackage []byte
+	Threshold          uint32
+	Signers            []FundSigner
+	// BirthdayHeight пуст при первой регистрации, при повторе передаётся сохранённый.
+	BirthdayHeight *uint32
 }
 
 type FundWallet struct {
-	Address string
+	Address        string
+	UFVK           string
+	BirthdayHeight uint32
 }
 
 type Balance struct {
-	Confirmed Zatoshi
-	Pending   Zatoshi
+	Confirmed       Zatoshi
+	PendingIncoming Zatoshi
+	// PendingChange это сдача исходящей транзакции, которая ещё не подтверждена.
+	PendingChange Zatoshi
+	SyncedHeight  uint32
 }
 
 type EventKind string
@@ -60,13 +82,27 @@ const (
 	EventTxFailed         EventKind = "tx_failed"
 )
 
+type FailureReason string
+
+const (
+	FailureRejected FailureReason = "rejected_by_network"
+	FailureExpired  FailureReason = "expired"
+)
+
 type TransactionEvent struct {
-	Kind          EventKind
-	FundID        string
-	TxID          string
-	Address       string // адрес, на который пришло пополнение; пусто для исходящих
+	// Cursor упорядочивает события; по нему поток продолжается после перезапуска.
+	Cursor string
+	Kind   EventKind
+	FundID string
+	TxID   string
+	// OutputIndex различает несколько пополнений фонда в одной транзакции.
+	OutputIndex uint32
+	Address     string // адрес, на который пришло пополнение; пусто для исходящих
+	// Amount исходящей транзакции не включает комиссию, она в Fee.
 	Amount        Zatoshi
+	Fee           Zatoshi
 	Confirmations int
+	FailureReason FailureReason
 }
 
 type Output struct {
@@ -90,13 +126,17 @@ type BuildSigningPackageRequest struct {
 	FundID      string
 	Outputs     []Output
 	Commitments []SignerCommitment
+	// MaxFee это предел комиссии, под который резервируются деньги.
+	MaxFee Zatoshi
 }
 
 type SigningPackage struct {
-	PackageID  string
-	Data       []byte
-	Randomizer []byte
-	Fee        Zatoshi
+	PackageID string
+	Data      []byte
+	// VerificationPayload это транзакция в формате PCZT для проверки в браузере.
+	VerificationPayload []byte
+	Fee                 Zatoshi
+	ExpiryHeight        uint32
 }
 
 type AggregateRequest struct {
@@ -121,4 +161,5 @@ const (
 type TransactionStatus struct {
 	State         TxState
 	Confirmations int
+	FailureReason FailureReason
 }

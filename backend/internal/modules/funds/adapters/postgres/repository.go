@@ -94,3 +94,47 @@ func (r *Repository) LockFund(ctx context.Context, fundID uuid.UUID) error {
 	_, err := r.Lock(ctx, fundID)
 	return err
 }
+
+// Activate переводит фонд из keygen в active по итогам создания ключа.
+func (r *Repository) Activate(ctx context.Context, fundID uuid.UUID) error {
+	n, err := r.q(ctx).ActivateFund(ctx, fundID)
+	if err != nil {
+		return fmt.Errorf("activate fund: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrFundConflict
+	}
+	return nil
+}
+
+// BeginClosing переводит временный активный фонд в closing; иначе domain.ErrFundConflict.
+func (r *Repository) BeginClosing(ctx context.Context, fundID uuid.UUID) error {
+	n, err := r.q(ctx).BeginClosingFund(ctx, fundID)
+	if err != nil {
+		return fmt.Errorf("begin fund closing: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrFundConflict
+	}
+	return nil
+}
+
+// MarkClosed переводит фонд из closing в closed; иначе domain.ErrFundConflict.
+func (r *Repository) MarkClosed(ctx context.Context, fundID uuid.UUID) error {
+	n, err := r.q(ctx).MarkFundClosed(ctx, fundID)
+	if err != nil {
+		return fmt.Errorf("mark fund closed: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrFundConflict
+	}
+	return nil
+}
+
+func (r *Repository) ListEnded(ctx context.Context, now time.Time, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
+	ids, err := r.q(ctx).ListEndedFunds(ctx, sqlcgen.ListEndedFundsParams{Now: now, AfterID: after, PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("list ended funds: %w", err)
+	}
+	return ids, nil
+}

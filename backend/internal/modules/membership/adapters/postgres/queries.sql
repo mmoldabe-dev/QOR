@@ -44,3 +44,13 @@ SELECT pg_advisory_xact_lock(hashtextextended(@resource::text, 0));
 
 -- name: CountSigners :one
 SELECT count(*)::int FROM fund_members WHERE fund_id = @fund_id AND left_at IS NULL AND frost_identifier IS NOT NULL;
+
+-- name: ListActiveMembersByIDs :many
+SELECT m.id, m.fund_id, m.user_id, m.role, m.frost_identifier, m.joined_at, u.name
+FROM fund_members m JOIN users u ON u.id = m.user_id
+WHERE m.fund_id = @fund_id AND m.id = ANY(@ids::uuid[]) AND m.left_at IS NULL;
+
+-- Идентификатор выдаётся один раз: повторная выдача не затирает ключ участника.
+-- name: SetMemberFrostIdentifier :execrows
+UPDATE fund_members SET frost_identifier = @frost_identifier
+WHERE id = @id AND fund_id = @fund_id AND left_at IS NULL AND frost_identifier IS NULL;

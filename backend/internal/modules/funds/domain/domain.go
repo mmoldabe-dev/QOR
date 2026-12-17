@@ -40,9 +40,16 @@ type Fund struct {
 	MyRole    string
 }
 
-var ErrFundConflict = apperr.New(apperr.Conflict, "fund_conflict", "the fund state does not allow this operation")
+var (
+	ErrFundConflict = apperr.New(apperr.Conflict, "fund_conflict", "the fund state does not allow this operation")
+	// ErrClosingNotAllowed: закрывать можно только временный фонд.
+	ErrClosingNotAllowed = apperr.New(apperr.Conflict, "closing_not_allowed", "only a temporary fund can be closed")
+)
 
 func (t Type) Valid() bool { return t == Permanent || t == Temporary || t == Family }
+
+// CanClose сообщает, можно ли закрыть фонд такого типа.
+func (t Type) CanClose() bool { return t == Temporary }
 
 func NormalizeName(raw string) (string, error) {
 	name := strings.TrimSpace(raw)

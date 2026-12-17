@@ -23,11 +23,69 @@ func toProposal(p proposals.Proposal) api.Proposal {
 		decision := api.VoteDecision(*p.Votes.MyDecision)
 		votes.MyDecision = &decision
 	}
-	return api.Proposal{
-		Id: p.ID, FundId: p.FundID, AuthorMemberId: p.AuthorMemberID, Kind: "spend", Version: p.Version,
-		Status: api.ProposalStatus(p.Status), AmountZat: strconv.FormatInt(p.AmountZat, 10), MaxFeeZat: strconv.FormatInt(p.MaxFeeZat, 10),
-		Recipient: p.Recipient, Purpose: p.Purpose, ExpiresAt: p.ExpiresAt, CreatedAt: p.CreatedAt, Votes: votes,
+	out := api.Proposal{
+		Id: p.ID, FundId: p.FundID, AuthorMemberId: p.AuthorMemberID, Kind: api.ProposalKind(p.Kind), Version: p.Version,
+		Status: api.ProposalStatus(p.Status), AmountZat: strconv.FormatInt(p.AmountZat, 10),
+		Purpose: p.Purpose, ExpiresAt: p.ExpiresAt, CreatedAt: p.CreatedAt, Votes: votes,
+		SigningSessionId: p.Signing.SessionID, SigningExpiresAt: p.Signing.ExpiresAt, Txid: p.Signing.Txid,
+		PotId: p.PotID, SourcePotId: p.SourcePotID, BorrowerMemberId: p.BorrowerMemberID, PayeeMemberId: p.PayeeMemberID, LoanId: p.LoanID, DueAt: p.DueAt,
 	}
+	// У заявок без платежа (перенос в копилку, списание долга) нет ни получателя, ни комиссии. У выплаты
+	// при закрытии получатели лежат в выходах.
+	if p.Kind.Signed() {
+		out.MaxFeeZat = new(strconv.FormatInt(p.MaxFeeZat, 10))
+	}
+	if p.Kind.Signed() && p.Kind != proposals.KindClosing {
+		out.Recipient = new(p.Recipient)
+	}
+	if p.Kind == proposals.KindClosing {
+		outputs := make([]api.ProposalOutput, 0, len(p.Outputs))
+		for _, o := range p.Outputs {
+			outputs = append(outputs, api.ProposalOutput{MemberId: o.MemberID, Address: o.Address, AmountZat: strconv.FormatInt(o.AmountZat, 10)})
+		}
+		out.Outputs = &outputs
+	}
+	if p.Direction != "" {
+		out.Direction = new(api.PotDirection(p.Direction))
+	}
+	return out
+}
+
+// createInput собирает условия заявки по её виду. Наличие max_fee_zat и recipient проверяется
+// здесь: домен видит только значения и не отличит пропущенное поле от нуля. Остальные поля вида
+// проверяет домен.
+func createInput(body *api.CreateProposalRequest) (proposalsapp.CreateInput, error) {
+	kind := proposals.KindSpend
+	if body.Kind != nil {
+		kind = proposals.Kind(*body.Kind)
+	}
+	if !kind.Valid() {
+		return proposalsapp.CreateInput{}, apperr.Invalid("unsupported proposal kind")
+	}
+	amount, err := parseZatoshi(body.AmountZat, proposals.ErrInvalidAmount)
+	if err != nil {
+		return proposalsapp.CreateInput{}, err
+	}
+	terms := proposals.Terms{
+		Kind: kind, AmountZat: amount, Purpose: body.Purpose,
+		PotID: body.PotId, SourcePotID: body.SourcePotId, BorrowerMemberID: body.BorrowerMemberId, PayeeMemberID: body.PayeeMemberId,
+		LoanID: body.LoanId, DueAt: body.DueAt,
+	}
+	if body.Direction != nil {
+		terms.Direction = proposals.Direction(*body.Direction)
+	}
+	if kind.Signed() {
+		if body.MaxFeeZat == nil || body.Recipient == nil {
+			return proposalsapp.CreateInput{}, apperr.Invalid("max_fee_zat and recipient are required for " + string(kind))
+		}
+		if terms.MaxFeeZat, err = parseZatoshi(*body.MaxFeeZat, proposals.ErrInvalidFeeLimit); err != nil {
+			return proposalsapp.CreateInput{}, err
+		}
+		terms.Recipient = *body.Recipient
+	} else if body.MaxFeeZat != nil || body.Recipient != nil {
+		return proposalsapp.CreateInput{}, apperr.Invalid("max_fee_zat and recipient are not allowed for " + string(kind))
+	}
+	return proposalsapp.CreateInput{Terms: terms, ExpiresAt: body.ExpiresAt}, nil
 }
 
 // parseZatoshi разбирает десятичную строку без знака, пробелов и ведущих нулей.
@@ -84,20 +142,9 @@ func (s *Server) CreateProposal(ctx context.Context, request api.CreateProposalR
 	if body == nil {
 		return nil, apperr.Invalid("request body is required")
 	}
-	if body.Kind != nil && *body.Kind != "spend" {
-		return nil, apperr.Invalid("unsupported proposal kind")
-	}
-	amount, err := parseZatoshi(body.AmountZat, proposals.ErrInvalidAmount)
+	in, err := createInput(body)
 	if err != nil {
 		return nil, err
-	}
-	fee, err := parseZatoshi(body.MaxFeeZat, proposals.ErrInvalidFeeLimit)
-	if err != nil {
-		return nil, err
-	}
-	in := proposalsapp.CreateInput{
-		Terms:     proposals.Terms{AmountZat: amount, MaxFeeZat: fee, Recipient: body.Recipient, Purpose: body.Purpose},
-		ExpiresAt: body.ExpiresAt,
 	}
 	authorize := func(ctx context.Context) error {
 		_, err := s.svc.Members.Require(ctx, request.FundId, id)
@@ -238,3 +285,5 @@ func (s *Server) CastVote(ctx context.Context, request api.CastVoteRequestObject
 	}
 	return api.CastVote200JSONResponse(voted), nil
 }
+
+func ptr[T any](v T) *T { return &v }

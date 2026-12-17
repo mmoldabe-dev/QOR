@@ -24,6 +24,53 @@ type AuditLog struct {
 	Hash        []byte
 }
 
+type CalendarEvent struct {
+	ID                uuid.UUID
+	FundID            uuid.UUID
+	Title             string
+	StartsAt          time.Time
+	RemindAt          *time.Time
+	Visibility        string
+	CreatedByMemberID uuid.UUID
+	CreatedAt         time.Time
+	RemindedAt        *time.Time
+	DeletedAt         *time.Time
+}
+
+type ChainTransaction struct {
+	ID            int64
+	FundID        uuid.UUID
+	Txid          string
+	OutputIndex   int32
+	Direction     string
+	AmountZat     int64
+	FeeZat        int64
+	Address       *string
+	MemberID      uuid.NullUUID
+	Status        string
+	Confirmations int32
+	DetectedAt    time.Time
+	UpdatedAt     time.Time
+	ConfirmedAt   *time.Time
+}
+
+type ChatMessage struct {
+	ID             uuid.UUID
+	FundID         uuid.UUID
+	AuthorMemberID uuid.UUID
+	Body           string
+	CreatedAt      time.Time
+}
+
+type DebtSettlement struct {
+	ID           uuid.UUID
+	FundID       uuid.UUID
+	FromMemberID uuid.UUID
+	ToMemberID   uuid.UUID
+	AmountZat    int64
+	CreatedAt    time.Time
+}
+
 type Fund struct {
 	ID        uuid.UUID
 	Name      string
@@ -37,6 +84,13 @@ type Fund struct {
 	UpdatedAt time.Time
 }
 
+type FundClosingBlock struct {
+	FundID   uuid.UUID
+	EndsAt   time.Time
+	Blockers []string
+	NotedAt  time.Time
+}
+
 type FundMember struct {
 	ID              uuid.UUID
 	FundID          uuid.UUID
@@ -45,6 +99,15 @@ type FundMember struct {
 	FrostIdentifier *int32
 	JoinedAt        time.Time
 	LeftAt          *time.Time
+}
+
+type FundWallet struct {
+	FundID           uuid.UUID
+	Address          string
+	Ufvk             string
+	BirthdayHeight   int64
+	GroupPackageHash []byte
+	CreatedAt        time.Time
 }
 
 type IdempotencyKey struct {
@@ -67,6 +130,38 @@ type Invite struct {
 	ExpiresAt time.Time
 	UsedBy    uuid.NullUUID
 	UsedAt    *time.Time
+}
+
+type KeygenParticipant struct {
+	SessionID          uuid.UUID
+	MemberID           uuid.UUID
+	FrostIdentifier    int32
+	Round1Package      []byte
+	TransportPublicKey []byte
+	Round1At           *time.Time
+	Round2At           *time.Time
+	GroupPublicPackage []byte
+	FinalizedAt        *time.Time
+}
+
+type KeygenRound2Package struct {
+	SessionID         uuid.UUID
+	SenderMemberID    uuid.UUID
+	RecipientMemberID uuid.UUID
+	EncryptedPackage  []byte
+	CreatedAt         time.Time
+}
+
+type KeygenSession struct {
+	ID                 uuid.UUID
+	FundID             uuid.UUID
+	Status             string
+	Threshold          int32
+	CreatedBy          uuid.UUID
+	ExpiresAt          time.Time
+	GroupPublicPackage []byte
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type LedgerAccount struct {
@@ -94,6 +189,57 @@ type LedgerTransaction struct {
 	CreatedAt      time.Time
 }
 
+type Loan struct {
+	ID                 uuid.UUID
+	FundID             uuid.UUID
+	ProposalID         uuid.UUID
+	BorrowerMemberID   uuid.UUID
+	PrincipalZat       int64
+	RepaidZat          int64
+	Status             string
+	CreatedAt          time.Time
+	DueAt              *time.Time
+	WrittenOffZat      int64
+	WriteoffProposalID uuid.NullUUID
+}
+
+type LoanGuarantee struct {
+	ID                uuid.UUID
+	LoanID            uuid.UUID
+	FundID            uuid.UUID
+	GuarantorMemberID uuid.UUID
+	AmountZat         int64
+	Status            string
+	CoveredZat        int64
+	CreatedAt         time.Time
+	ClosedAt          *time.Time
+}
+
+type LoanRepayment struct {
+	ID                 uuid.UUID
+	LoanID             uuid.UUID
+	FundID             uuid.UUID
+	Txid               string
+	OutputIndex        int32
+	AmountZat          int64
+	RecordedByMemberID uuid.UUID
+	CreatedAt          time.Time
+}
+
+type MemberAddress struct {
+	FundID    uuid.UUID
+	MemberID  uuid.UUID
+	Address   string
+	CreatedAt time.Time
+}
+
+type MemberPayoutAddress struct {
+	MemberID  uuid.UUID
+	FundID    uuid.UUID
+	Address   string
+	UpdatedAt time.Time
+}
+
 type Outbox struct {
 	ID          int64
 	EventID     uuid.UUID
@@ -105,36 +251,80 @@ type Outbox struct {
 	PublishedAt *time.Time
 }
 
+type ParkedEvent struct {
+	ID        int64
+	Cursor    string
+	FundID    string
+	Txid      string
+	Kind      string
+	ErrorCode string
+	Payload   []byte
+	CreatedAt time.Time
+}
+
+type Pot struct {
+	ID                uuid.UUID
+	FundID            uuid.UUID
+	Name              string
+	TargetZat         pgtype.Int8
+	Status            string
+	CreatedByMemberID uuid.UUID
+	CreatedAt         time.Time
+	ClosedAt          *time.Time
+}
+
 type Proposal struct {
-	ID             uuid.UUID
-	FundID         uuid.UUID
-	AuthorMemberID uuid.UUID
-	Kind           string
-	Version        int32
-	Status         string
-	AmountZat      int64
-	MaxFeeZat      int64
-	Recipient      string
-	Purpose        string
-	ExpiresAt      time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID               uuid.UUID
+	FundID           uuid.UUID
+	AuthorMemberID   uuid.UUID
+	Kind             string
+	Version          int32
+	Status           string
+	AmountZat        int64
+	MaxFeeZat        int64
+	Recipient        string
+	Purpose          string
+	ExpiresAt        time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	PotID            uuid.NullUUID
+	Direction        *string
+	SourcePotID      uuid.NullUUID
+	BorrowerMemberID uuid.NullUUID
+	PayeeMemberID    uuid.NullUUID
+	DueAt            *time.Time
+	LoanID           uuid.NullUUID
+}
+
+type ProposalOutput struct {
+	ProposalID uuid.UUID
+	FundID     uuid.UUID
+	Idx        int32
+	MemberID   uuid.UUID
+	Address    string
+	AmountZat  int64
 }
 
 type ProposalVote struct {
-	ID              int64
-	ProposalID      uuid.UUID
-	ProposalVersion int32
-	MemberID        uuid.UUID
-	Decision        string
-	Commitment      []byte
-	CreatedAt       time.Time
+	ID               int64
+	ProposalID       uuid.UUID
+	ProposalVersion  int32
+	MemberID         uuid.UUID
+	Decision         string
+	Commitment       []byte
+	CreatedAt        time.Time
+	CommitmentDigest []byte
 }
 
 type RateLimit struct {
 	Key         string
 	Hits        int32
 	WindowStart time.Time
+}
+
+type ScheduledClosing struct {
+	FundID    uuid.UUID
+	StartedAt time.Time
 }
 
 type Session struct {
@@ -145,10 +335,82 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
+type SigningSession struct {
+	ID                  uuid.UUID
+	FundID              uuid.UUID
+	ProposalID          uuid.UUID
+	ProposalVersion     int32
+	Attempt             int32
+	Status              string
+	Recipient           string
+	AmountZat           int64
+	MaxFeeZat           int64
+	Deadline            time.Time
+	PackageID           *string
+	Package             []byte
+	VerificationPayload []byte
+	FeeZat              int64
+	ExpiryHeight        int64
+	Txid                *string
+	BroadcastAt         *time.Time
+	Outcome             *string
+	OutcomeAt           *time.Time
+	CheckedAt           *time.Time
+	FailureReason       *string
+	RetireFrom          *string
+	FailCount           int32
+	NextAttemptAt       time.Time
+	AttentionAt         *time.Time
+	AttentionReason     *string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type SigningSessionOutput struct {
+	SessionID uuid.UUID
+	Idx       int32
+	MemberID  uuid.UUID
+	Address   string
+	AmountZat int64
+}
+
+type SigningSigner struct {
+	SessionID        uuid.UUID
+	MemberID         uuid.UUID
+	Commitment       []byte
+	CommitmentAt     *time.Time
+	Share            []byte
+	ShareAt          *time.Time
+	CommitmentDigest []byte
+}
+
+type Split struct {
+	ID                uuid.UUID
+	FundID            uuid.UUID
+	Title             string
+	TotalZat          int64
+	PaidByMemberID    uuid.UUID
+	CreatedByMemberID uuid.UUID
+	CreatedAt         time.Time
+}
+
+type SplitShare struct {
+	SplitID  uuid.UUID
+	MemberID uuid.UUID
+	ShareZat int64
+	Ord      int16
+}
+
 type User struct {
 	ID           uuid.UUID
 	Email        string
 	Name         string
 	PasswordHash string
 	CreatedAt    time.Time
+}
+
+type WatcherCursor struct {
+	Name      string
+	Cursor    string
+	UpdatedAt time.Time
 }

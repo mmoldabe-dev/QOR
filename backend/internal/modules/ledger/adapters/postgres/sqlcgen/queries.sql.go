@@ -7,9 +7,96 @@ package sqlcgen
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const analyticsFundTotalBefore = `-- name: AnalyticsFundTotalBefore :one
+SELECT COALESCE(SUM(e.amount_zat), 0)::bigint AS total
+FROM ledger_entries e
+JOIN ledger_transactions t ON t.id = e.transaction_id
+JOIN ledger_accounts a ON a.id = e.account_id
+WHERE e.fund_id = $1 AND t.fund_id = $1 AND t.created_at < $2
+  AND (a.code IN ('fund:available', 'hold:outgoing') OR starts_with(a.code, 'pot:') OR starts_with(a.code, 'hold:guarantee:'))
+`
+
+type AnalyticsFundTotalBeforeParams struct {
+	FundID   uuid.UUID
+	BeforeAt time.Time
+}
+
+// Деньги фонда: свободные, резерв исходящих, копилки и блокировки под гарантии.
+func (q *Queries) AnalyticsFundTotalBefore(ctx context.Context, arg AnalyticsFundTotalBeforeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, analyticsFundTotalBefore, arg.FundID, arg.BeforeAt)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
+const analyticsSeries = `-- name: AnalyticsSeries :many
+SELECT date_trunc($1::text, t.created_at, 'UTC')::timestamptz AS period_start,
+       COALESCE(SUM(e.amount_zat) FILTER (WHERE t.kind = 'deposit' AND a.code = 'fund:available'), 0)::bigint AS inflow_zat,
+       COALESCE(SUM(e.amount_zat) FILTER (WHERE (t.kind = 'settle' AND a.code = 'external')
+                                             OR (t.kind = 'disburse' AND starts_with(a.code, 'receivable:loan:'))), 0)::bigint AS outflow_zat,
+       COALESCE(SUM(e.amount_zat) FILTER (WHERE a.code = 'fees'), 0)::bigint AS fees_zat,
+       COALESCE(SUM(e.amount_zat) FILTER (WHERE a.code IN ('fund:available', 'hold:outgoing')
+                                             OR starts_with(a.code, 'pot:') OR starts_with(a.code, 'hold:guarantee:')), 0)::bigint AS delta_zat
+FROM ledger_entries e
+JOIN ledger_transactions t ON t.id = e.transaction_id
+JOIN ledger_accounts a ON a.id = e.account_id
+WHERE e.fund_id = $2 AND t.fund_id = $2 AND t.created_at >= $3 AND t.created_at < $4
+GROUP BY 1
+ORDER BY 1
+`
+
+type AnalyticsSeriesParams struct {
+	Bucket string
+	FundID uuid.UUID
+	FromAt time.Time
+	ToAt   time.Time
+}
+
+type AnalyticsSeriesRow struct {
+	PeriodStart time.Time
+	InflowZat   int64
+	OutflowZat  int64
+	FeesZat     int64
+	DeltaZat    int64
+}
+
+// Пополнения это deposit на свободные деньги; расход это settle наружу или disburse на требование по займу.
+// Переводы в копилки и на гарантии, возвраты и списания долга сюда не попадают.
+func (q *Queries) AnalyticsSeries(ctx context.Context, arg AnalyticsSeriesParams) ([]AnalyticsSeriesRow, error) {
+	rows, err := q.db.Query(ctx, analyticsSeries,
+		arg.Bucket,
+		arg.FundID,
+		arg.FromAt,
+		arg.ToAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AnalyticsSeriesRow
+	for rows.Next() {
+		var i AnalyticsSeriesRow
+		if err := rows.Scan(
+			&i.PeriodStart,
+			&i.InflowZat,
+			&i.OutflowZat,
+			&i.FeesZat,
+			&i.DeltaZat,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const createAccount = `-- name: CreateAccount :exec
 INSERT INTO ledger_accounts (fund_id, code, allow_negative) VALUES ($1, $2, $3)

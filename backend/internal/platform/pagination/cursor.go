@@ -15,7 +15,11 @@ import (
 const (
 	DefaultLimit = 20
 	MaxLimit     = 100
+
+	maxKeyLength = 128
 )
+
+var errInvalidCursor = apperr.Invalid("invalid cursor")
 
 type Cursor struct {
 	At time.Time
@@ -32,24 +36,56 @@ func Decode(value string) (*Cursor, error) {
 	if value == "" {
 		return nil, nil
 	}
-	invalid := apperr.Invalid("invalid cursor")
+	at, key, err := split(value)
+	if err != nil {
+		return nil, err
+	}
+	parsed, err := uuid.Parse(key)
+	if err != nil {
+		return nil, errInvalidCursor
+	}
+	return &Cursor{At: at, ID: parsed}, nil
+}
+
+// TextCursor устроен как Cursor, но ключом служит строка, например txid.
+type TextCursor struct {
+	At  time.Time
+	Key string
+}
+
+func (c TextCursor) Encode() string {
+	return base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%d|%s", c.At.UnixMicro(), c.Key))
+}
+
+// DecodeText разбирает курсор с текстовым ключом. Пустая строка означает первую страницу.
+func DecodeText(value string) (*TextCursor, error) {
+	if value == "" {
+		return nil, nil
+	}
+	at, key, err := split(value)
+	if err != nil {
+		return nil, err
+	}
+	if key == "" || len(key) > maxKeyLength {
+		return nil, errInvalidCursor
+	}
+	return &TextCursor{At: at, Key: key}, nil
+}
+
+func split(value string) (time.Time, string, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(value)
 	if err != nil {
-		return nil, invalid
+		return time.Time{}, "", errInvalidCursor
 	}
-	micro, id, found := strings.Cut(string(raw), "|")
+	micro, key, found := strings.Cut(string(raw), "|")
 	if !found {
-		return nil, invalid
+		return time.Time{}, "", errInvalidCursor
 	}
 	var us int64
 	if _, err := fmt.Sscanf(micro, "%d", &us); err != nil {
-		return nil, invalid
+		return time.Time{}, "", errInvalidCursor
 	}
-	parsed, err := uuid.Parse(id)
-	if err != nil {
-		return nil, invalid
-	}
-	return &Cursor{At: time.UnixMicro(us).UTC(), ID: parsed}, nil
+	return time.UnixMicro(us).UTC(), key, nil
 }
 
 // Limit приводит limit из запроса к допустимому значению.

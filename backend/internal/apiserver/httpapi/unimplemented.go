@@ -12,54 +12,6 @@ import (
 // unimplemented отвечает 501 на операции, которые появятся на следующих этапах.
 type unimplemented struct{}
 
-func (unimplemented) GetFundBalance(context.Context, api.GetFundBalanceRequestObject) (api.GetFundBalanceResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) GetDepositAddress(context.Context, api.GetDepositAddressRequestObject) (api.GetDepositAddressResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) StartKeygen(context.Context, api.StartKeygenRequestObject) (api.StartKeygenResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) ListFundTransactions(context.Context, api.ListFundTransactionsRequestObject) (api.ListFundTransactionsResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) GetKeygen(context.Context, api.GetKeygenRequestObject) (api.GetKeygenResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) FinalizeKeygen(context.Context, api.FinalizeKeygenRequestObject) (api.FinalizeKeygenResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) SubmitKeygenRound1(context.Context, api.SubmitKeygenRound1RequestObject) (api.SubmitKeygenRound1ResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) SubmitKeygenRound2(context.Context, api.SubmitKeygenRound2RequestObject) (api.SubmitKeygenRound2ResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) GetSigningSession(context.Context, api.GetSigningSessionRequestObject) (api.GetSigningSessionResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) SubmitSigningCommitment(context.Context, api.SubmitSigningCommitmentRequestObject) (api.SubmitSigningCommitmentResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) GetSigningPackage(context.Context, api.GetSigningPackageRequestObject) (api.GetSigningPackageResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) SubmitSignatureShare(context.Context, api.SubmitSignatureShareRequestObject) (api.SubmitSignatureShareResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 // ConnectEvents переопределён обычным обработчиком /ws: строгий интерфейс не умеет переключать протокол.
 func (unimplemented) ConnectEvents(context.Context, api.ConnectEventsRequestObject) (api.ConnectEventsResponseObject, error) {
 	return nil, errNotImplemented

@@ -56,5 +56,6 @@ var (
 	ErrInviteExpired      = apperr.New(apperr.Gone, "invite_expired", "invite is expired or already used")
 	ErrMembershipConflict = apperr.New(apperr.Conflict, "membership_conflict", "role or invite state does not allow this operation")
 	ErrIdempotencyReused  = apperr.New(apperr.Conflict, "idempotency_key_reused", "idempotency key was used for a different request")
+	ErrSignerRosterLocked = apperr.New(apperr.Conflict, "signer_roster_locked", "the signer roster is locked by a keygen ceremony or an existing key")
 	ErrFundClosed         = apperr.New(apperr.Conflict, "fund_conflict", "the fund state does not allow this operation")
 )

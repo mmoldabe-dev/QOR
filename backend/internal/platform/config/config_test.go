@@ -5,11 +5,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"HTTP_ADDR", "DATABASE_URL", "LOG_FORMAT", "LOG_LEVEL", "APP_ENV", "APP_ORIGIN", "SECRET_KEY", "MIGRATE_ON_START"} {
+	for _, key := range []string{"HTTP_ADDR", "DATABASE_URL", "LOG_FORMAT", "LOG_LEVEL", "APP_ENV", "APP_ORIGIN", "SECRET_KEY", "MIGRATE_ON_START", "ZCASH_SVC_ADDR", "ZCASH_SVC_TLS", "ZCASH_SVC_CA_FILE", "ZCASH_SVC_TIMEOUT", "ZCASH_SVC_SIGNING_TIMEOUT"} {
 		t.Setenv(key, "")
 	}
 }
@@ -133,5 +134,81 @@ func TestLoadOutsideLocalRequiresOriginAndSecret(t *testing.T) {
 	}
 	if cfg.AppOrigin != "https://app.example" {
 		t.Errorf("AppOrigin = %q, want trailing slash trimmed", cfg.AppOrigin)
+	}
+}
+
+func zcashSvcEnv(t *testing.T, appEnv string) {
+	t.Helper()
+	clearEnv(t)
+	t.Chdir(t.TempDir())
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("APP_ENV", appEnv)
+	t.Setenv("APP_ORIGIN", "https://app.example")
+	t.Setenv("SECRET_KEY", "0123456789abcdef0123456789abcdef")
+	t.Setenv("ZCASH_SVC_ADDR", "zcash-svc:50051")
+}
+
+func TestLoadZcashSvcPlaintextOnlyLocal(t *testing.T) {
+	zcashSvcEnv(t, "production")
+	if cfg, err := Load(); err != nil || !cfg.ZcashSvcTLS {
+		t.Fatalf("production default: err %v, TLS %t, want TLS on", err, cfg.ZcashSvcTLS)
+	}
+
+	t.Setenv("ZCASH_SVC_TLS", "false")
+	if _, err := Load(); err == nil {
+		t.Error("Load() accepted plaintext zcash-svc outside APP_ENV=local")
+	}
+
+	zcashSvcEnv(t, "local")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ZcashSvcTLS || cfg.ZcashSvcTimeout != 15*time.Second || cfg.ZcashSvcSigningTimeout != 60*time.Second {
+		t.Errorf("local defaults: TLS %t, timeout %s, signing timeout %s", cfg.ZcashSvcTLS, cfg.ZcashSvcTimeout, cfg.ZcashSvcSigningTimeout)
+	}
+}
+
+func TestLoadZcashSvcValidation(t *testing.T) {
+	cases := map[string][2]string{
+		"bad TLS flag":           {"ZCASH_SVC_TLS", "maybe"},
+		"CA file without TLS":    {"ZCASH_SVC_CA_FILE", "/etc/ca.pem"},
+		"bad timeout":            {"ZCASH_SVC_TIMEOUT", "soon"},
+		"non-positive timeout":   {"ZCASH_SVC_SIGNING_TIMEOUT", "0s"},
+		"negative timeout value": {"ZCASH_SVC_TIMEOUT", "-5s"},
+	}
+	for name, kv := range cases {
+		t.Run(name, func(t *testing.T) {
+			zcashSvcEnv(t, "local")
+			t.Setenv(kv[0], kv[1])
+			if _, err := Load(); err == nil {
+				t.Errorf("Load() accepted %s=%q", kv[0], kv[1])
+			}
+		})
+	}
+
+	zcashSvcEnv(t, "local")
+	t.Setenv("ZCASH_SVC_TLS", "true")
+	t.Setenv("ZCASH_SVC_CA_FILE", "/etc/ca.pem")
+	t.Setenv("ZCASH_SVC_TIMEOUT", "3s")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.ZcashSvcTLS || cfg.ZcashSvcCAFile != "/etc/ca.pem" || cfg.ZcashSvcTimeout != 3*time.Second {
+		t.Errorf("explicit settings: %+v", cfg)
+	}
+}
+
+func TestLoadZcashSvcIgnoredWithoutAddr(t *testing.T) {
+	zcashSvcEnv(t, "production")
+	t.Setenv("ZCASH_SVC_ADDR", "")
+	t.Setenv("ZCASH_SVC_TLS", "false")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ZcashSvcAddr != "" {
+		t.Errorf("ZcashSvcAddr = %q, want empty", cfg.ZcashSvcAddr)
 	}
 }

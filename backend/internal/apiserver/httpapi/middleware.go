@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -14,6 +15,9 @@ const (
 	sessionCookie = "__Host-qor_session"
 	csrfHeader    = "X-CSRF-Protection"
 	maxBodyBytes  = 64 << 10
+	// maxCryptoBodyBytes для маршрутов с пакетами DKG, commitments и долями подписи: по контракту
+	// одно поле OpaqueBytes до 1 MiB, а во втором раунде DKG пакетов по числу участников.
+	maxCryptoBodyBytes = 8 << 20
 )
 
 type ctxKey int
@@ -85,9 +89,17 @@ func csrf(origin string) func(http.Handler) http.Handler {
 // limitBody ограничивает размер тела, чтобы запрос не занимал память сервера.
 func limitBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		limit := int64(maxBodyBytes)
+		if carriesCryptoPayload(r.URL.Path) {
+			limit = maxCryptoBodyBytes
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
+}
+
+func carriesCryptoPayload(path string) bool {
+	return strings.HasPrefix(path, basePath+"/keygen/") || strings.HasPrefix(path, basePath+"/signing/") || strings.HasSuffix(path, "/votes")
 }
 
 func sessionToken(r *http.Request) string {

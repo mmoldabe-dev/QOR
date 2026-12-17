@@ -36,9 +36,16 @@ CREATE TABLE proposal_votes (
     -- Commitment нужен только голосу за и непрозрачен для сервера.
     commitment       bytea,
     created_at       timestamptz NOT NULL DEFAULT now(),
+    -- Отпечаток для поиска повторного использования: сам bytea велик для индекса.
+    commitment_digest bytea GENERATED ALWAYS AS (sha256(commitment)) STORED,
     CHECK ((decision = 'approve') = (commitment IS NOT NULL)),
     UNIQUE (proposal_id, proposal_version, member_id)
 );
+
+-- Один commitment участника годится для одного голоса за всё время: те же nonces под другим
+-- сообщением раскрыли бы долю ключа.
+CREATE UNIQUE INDEX proposal_votes_commitment_idx ON proposal_votes (member_id, commitment_digest)
+    WHERE commitment_digest IS NOT NULL;
 
 -- +goose StatementBegin
 CREATE FUNCTION proposal_votes_forbid_change() RETURNS trigger

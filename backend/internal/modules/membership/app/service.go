@@ -49,6 +49,10 @@ type Repository interface {
 	Memberships(ctx context.Context, userID uuid.UUID) ([]Membership, error)
 	// CountSigners возвращает число действующих участников с долей ключа.
 	CountSigners(ctx context.Context, fundID uuid.UUID) (int32, error)
+	// ActiveByIDs возвращает действующих участников фонда из списка; выбывшие в ответ не попадают.
+	ActiveByIDs(ctx context.Context, fundID uuid.UUID, ids []uuid.UUID) ([]domain.Member, error)
+	// SetFrostIdentifier выдаёт идентификатор действующему участнику без ключа, иначе domain.ErrMembershipConflict.
+	SetFrostIdentifier(ctx context.Context, fundID, memberID uuid.UUID, identifier int32) error
 
 	CreateInvite(ctx context.Context, fundID uuid.UUID, role domain.Role, tokenHash []byte, createdBy uuid.UUID, expiresAt time.Time) (domain.Invite, error)
 	// InviteByTokenHash блокирует строку приглашения; apperr.ErrNotFound, если токена нет.
@@ -75,9 +79,16 @@ type Events interface {
 	Publish(ctx context.Context, fundID uuid.UUID, eventType string, data any, memberIDs []uuid.UUID) error
 }
 
-// FundState сообщает статус фонда; реализует модуль funds.
+// FundState сообщает состояние фонда и блокирует его строку; реализует модуль funds.
 type FundState interface {
 	Status(ctx context.Context, fundID uuid.UUID) (string, error)
+	// Lock берёт блокировку строки фонда до конца транзакции и возвращает статус.
+	Lock(ctx context.Context, fundID uuid.UUID) (string, error)
+}
+
+// SignerRoster сообщает, закреплён ли участник за идущей церемонией создания ключа; реализует модуль keygen.
+type SignerRoster interface {
+	InLiveCeremony(ctx context.Context, memberID uuid.UUID) (bool, error)
 }
 
 type Service struct {
@@ -86,13 +97,14 @@ type Service struct {
 	audit  Auditor
 	events Events
 	funds  FundState
+	roster SignerRoster
 	secret []byte
 	now    func() time.Time
 }
 
 // NewService: secret нужен для токенов приглашений, их нельзя подобрать без него.
-func NewService(repo Repository, tx Tx, audit Auditor, events Events, funds FundState, secret []byte) *Service {
-	return &Service{repo: repo, tx: tx, audit: audit, events: events, funds: funds, secret: secret, now: time.Now}
+func NewService(repo Repository, tx Tx, audit Auditor, events Events, funds FundState, roster SignerRoster, secret []byte) *Service {
+	return &Service{repo: repo, tx: tx, audit: audit, events: events, funds: funds, roster: roster, secret: secret, now: time.Now}
 }
 
 // Require возвращает участника или 404: чужой и несуществующий фонд неразличимы.
@@ -112,6 +124,29 @@ func (s *Service) Memberships(ctx context.Context, userID uuid.UUID) ([]Membersh
 // SignerCount возвращает число голосующих участников фонда: тех, у кого есть доля ключа.
 func (s *Service) SignerCount(ctx context.Context, fundID uuid.UUID) (int32, error) {
 	return s.repo.CountSigners(ctx, fundID)
+}
+
+// ActiveByIDs возвращает действующих участников фонда из списка.
+func (s *Service) ActiveByIDs(ctx context.Context, fundID uuid.UUID, ids []uuid.UUID) ([]domain.Member, error) {
+	return s.repo.ActiveByIDs(ctx, fundID, ids)
+}
+
+// SignerAssignment связывает участника с его FROST-идентификатором.
+type SignerAssignment struct {
+	MemberID   uuid.UUID
+	Identifier int32
+}
+
+// AssignSigners делает участников подписантами по итогам создания ключа. Все или никто.
+func (s *Service) AssignSigners(ctx context.Context, fundID uuid.UUID, signers []SignerAssignment) error {
+	return s.tx.Do(ctx, func(ctx context.Context) error {
+		for _, signer := range signers {
+			if err := s.repo.SetFrostIdentifier(ctx, fundID, signer.MemberID, signer.Identifier); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // CreateInvite создаёт приглашение. Токен выводится из ключа идемпотентности и секрета сервера:
@@ -234,7 +269,9 @@ func (s *Service) List(ctx context.Context, actor, fundID uuid.UUID, after *Curs
 	return page, nil
 }
 
-// UpdateRole меняет роль участника. Только owner, роль owner не меняется.
+// UpdateRole меняет роль участника. Только owner, роль owner не меняется. Состав подписантов
+// закреплён: участнику идущей церемонии ключа роль не меняется, а у держателя доли нельзя
+// отнять право подписи (restricted).
 func (s *Service) UpdateRole(ctx context.Context, actor, fundID, memberID uuid.UUID, role domain.Role) (domain.Member, error) {
 	me, err := s.repo.MemberByUser(ctx, fundID, actor)
 	if err != nil {
@@ -248,12 +285,28 @@ func (s *Service) UpdateRole(ctx context.Context, actor, fundID, memberID uuid.U
 	}
 	var updated domain.Member
 	err = s.tx.Do(ctx, func(ctx context.Context) error {
+		// Блокировка фонда ставит смену роли в очередь с шагами церемонии ключа.
+		status, err := s.funds.Lock(ctx, fundID)
+		if err != nil {
+			return err
+		}
+		if status == "closing" || status == "closed" {
+			return domain.ErrFundClosed
+		}
 		target, err := s.repo.MemberByID(ctx, fundID, memberID)
 		if err != nil {
 			return err
 		}
 		if target.Role == domain.Owner {
 			return domain.ErrMembershipConflict
+		}
+		if target.IsSigner() && role == domain.Restricted {
+			return domain.ErrSignerRosterLocked
+		}
+		if live, err := s.roster.InLiveCeremony(ctx, memberID); err != nil {
+			return err
+		} else if live {
+			return domain.ErrSignerRosterLocked
 		}
 		if err := s.repo.SetRole(ctx, memberID, role); err != nil {
 			return err
