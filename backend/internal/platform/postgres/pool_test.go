@@ -112,3 +112,33 @@ func TestConnectionFailureReason(t *testing.T) {
 		})
 	}
 }
+
+func TestIsRetryable(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"refused", syscall.ECONNREFUSED, true},
+		{"timeout", context.DeadlineExceeded, true},
+		{"starting up", &pgconn.PgError{Code: "57P03"}, true},
+		{"wrong password", &pgconn.PgError{Code: "28P01"}, false},
+		{"no such database", &pgconn.PgError{Code: "3D000"}, false},
+		{"permission", &pgconn.PgError{Code: "42501"}, false},
+	} {
+		if got := isRetryable(test.err); got != test.want {
+			t.Errorf("%s: isRetryable = %t, want %t", test.name, got, test.want)
+		}
+	}
+}
+
+func TestWaitForConnectionDoesNotRetryWrongPassword(t *testing.T) {
+	calls := 0
+	err := waitForConnection(context.Background(), func(context.Context) error {
+		calls++
+		return &pgconn.PgError{Code: "28P01", Message: "password authentication failed"}
+	}, discardLogger())
+	if err == nil || calls != 1 {
+		t.Errorf("err = %v, calls = %d, want error after exactly 1 call", err, calls)
+	}
+}

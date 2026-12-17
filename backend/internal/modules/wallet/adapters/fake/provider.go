@@ -187,7 +187,7 @@ func (p *Provider) BuildSigningPackage(ctx context.Context, req domain.BuildSign
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if known, ok := p.requests[req.RequestID]; ok {
+	if known, ok := p.requests["build:"+req.RequestID]; ok {
 		if known != fingerprint {
 			return domain.SigningPackage{}, fmt.Errorf("build package: %w", domain.ErrConflict)
 		}
@@ -207,7 +207,7 @@ func (p *Provider) BuildSigningPackage(ctx context.Context, req domain.BuildSign
 		Randomizer: []byte("fake-randomizer:" + req.RequestID),
 		Fee:        FakeFee,
 	}
-	p.requests[req.RequestID] = fingerprint
+	p.requests["build:"+req.RequestID] = fingerprint
 	p.packages[req.RequestID] = &builtPackage{fundID: req.FundID, signers: signers, total: total + FakeFee, pkg: pkg}
 	return pkg, nil
 }
@@ -232,7 +232,7 @@ func (p *Provider) AggregateAndBroadcast(ctx context.Context, req domain.Aggrega
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if known, ok := p.requests[req.RequestID]; ok {
+	if known, ok := p.requests["aggregate:"+req.RequestID]; ok {
 		if known != fingerprint {
 			return domain.AggregateResult{}, fmt.Errorf("aggregate: %w", domain.ErrConflict)
 		}
@@ -257,7 +257,7 @@ func (p *Provider) AggregateAndBroadcast(ctx context.Context, req domain.Aggrega
 	w.confirmed -= pkg.total
 	p.txs[txid] = &sentTx{fundID: req.FundID, total: pkg.total, status: domain.TransactionStatus{State: domain.TxBroadcast}}
 	result := domain.AggregateResult{TxID: txid}
-	p.requests[req.RequestID] = fingerprint
+	p.requests["aggregate:"+req.RequestID] = fingerprint
 	p.results[req.RequestID] = result
 	return result, nil
 }

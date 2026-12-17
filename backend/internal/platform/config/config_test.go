@@ -9,7 +9,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"HTTP_ADDR", "DATABASE_URL", "LOG_FORMAT", "LOG_LEVEL", "APP_ENV"} {
+	for _, key := range []string{"HTTP_ADDR", "DATABASE_URL", "LOG_FORMAT", "LOG_LEVEL", "APP_ENV", "APP_ORIGIN", "SECRET_KEY", "MIGRATE_ON_START"} {
 		t.Setenv(key, "")
 	}
 }
@@ -32,6 +32,7 @@ func TestLoadDefaultsAndTrim(t *testing.T) {
 	clearEnv(t)
 	t.Chdir(t.TempDir())
 	t.Setenv("DATABASE_URL", "  postgres://localhost/test  ")
+	t.Setenv("APP_ENV", "local")
 
 	cfg, err := Load()
 	if err != nil {
@@ -61,6 +62,7 @@ func TestLoadEnvOverridesDotEnv(t *testing.T) {
 		}
 	}
 	t.Setenv("HTTP_ADDR", "127.0.0.1:7000")
+	t.Setenv("APP_ENV", "local")
 
 	cfg, err := Load()
 	if err != nil {
@@ -89,5 +91,47 @@ func TestLoadBrokenDotEnvDoesNotLeakContent(t *testing.T) {
 	}
 	if got := err.Error(); strings.Contains(got, secret) {
 		t.Errorf("error leaks .env content: %q", got)
+	}
+}
+
+func TestLoadLocalDefaultsForOriginAndSecret(t *testing.T) {
+	clearEnv(t)
+	t.Chdir(t.TempDir())
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("APP_ENV", "local")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AppOrigin != "http://localhost:5173" || len(cfg.SecretKey) < 32 || cfg.MigrateOnStart {
+		t.Errorf("local defaults: origin %q, secret length %d, migrate %t", cfg.AppOrigin, len(cfg.SecretKey), cfg.MigrateOnStart)
+	}
+}
+
+func TestLoadOutsideLocalRequiresOriginAndSecret(t *testing.T) {
+	clearEnv(t)
+	t.Chdir(t.TempDir())
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("APP_ENV", "production")
+
+	if _, err := Load(); err == nil {
+		t.Error("Load() accepted a missing APP_ORIGIN")
+	}
+	t.Setenv("APP_ORIGIN", "https://app.example/")
+	if _, err := Load(); err == nil {
+		t.Error("Load() accepted a missing SECRET_KEY")
+	}
+	t.Setenv("SECRET_KEY", "too-short")
+	if _, err := Load(); err == nil {
+		t.Error("Load() accepted a short SECRET_KEY")
+	}
+	t.Setenv("SECRET_KEY", "0123456789abcdef0123456789abcdef")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AppOrigin != "https://app.example" {
+		t.Errorf("AppOrigin = %q, want trailing slash trimmed", cfg.AppOrigin)
 	}
 }

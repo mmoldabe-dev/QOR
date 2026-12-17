@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/prometheus/client_golang/prometheus"
 	"io"
 	"log/slog"
 	"net/http"
@@ -34,7 +35,7 @@ func TestOperationalEndpoints(t *testing.T) {
 					t.Error("database readiness check has no deadline")
 				}
 				return test.dbErr
-			})
+			}, Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +61,7 @@ func TestOperationalEndpoints(t *testing.T) {
 func TestRequestLogHidesQueryAndKeepsRoute(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	handler, err := NewHTTPHandler(logger, func(context.Context) error { return nil })
+	handler, err := NewHTTPHandler(logger, func(context.Context) error { return nil }, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestRequestLogHidesQueryAndKeepsRoute(t *testing.T) {
 	if strings.Contains(out, "secret-token") {
 		t.Errorf("request log leaks query: %s", out)
 	}
-	for _, want := range []string{`"route":"GET /healthz"`, `"status":200`, `"request_id":"` + recorder.Header().Get("X-Request-ID") + `"`} {
+	for _, want := range []string{`"route":"/healthz"`, `"status":200`, `"request_id":"` + recorder.Header().Get("X-Request-ID") + `"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("request log has no %s: %s", want, out)
 		}
@@ -80,7 +81,7 @@ func TestRequestLogHidesQueryAndKeepsRoute(t *testing.T) {
 }
 
 func TestUnknownRouteAndWrongMethod(t *testing.T) {
-	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil })
+	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil }, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +101,7 @@ func TestUnknownRouteAndWrongMethod(t *testing.T) {
 }
 
 func TestHTTPMetrics(t *testing.T) {
-	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil })
+	handler, err := NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), func(context.Context) error { return nil }, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,5 +124,28 @@ func TestHTTPMetrics(t *testing.T) {
 	}
 	if strings.Contains(out, "secret-token") {
 		t.Error("metrics leak request path")
+	}
+}
+
+func TestServerErrorsAreLoggedAtInfoLevel(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	panicking := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusInternalServerError) })
+	metrics, err := newHTTPMetrics(prometheus.NewRegistry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := observeRequests(panicking, logger, metrics)
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/boom", nil))
+	if !strings.Contains(logs.String(), `"status":500`) {
+		t.Errorf("5xx is not logged at INFO: %q", logs.String())
+	}
+
+	logs.Reset()
+	ok := observeRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}), logger, metrics)
+	ok.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/fine", nil))
+	if logs.Len() != 0 {
+		t.Errorf("successful request is logged at INFO: %q", logs.String())
 	}
 }

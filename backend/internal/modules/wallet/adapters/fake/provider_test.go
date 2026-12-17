@@ -299,3 +299,16 @@ func TestPublishDoesNotHangOnSlowSubscriber(t *testing.T) {
 		t.Fatal("publisher is stuck after subscriber went away")
 	}
 }
+
+func TestSameRequestIDForBuildAndAggregateDoesNotConflict(t *testing.T) {
+	p, address := newFundedProvider(t, 1_000_000)
+	ctx := context.Background()
+	pkg, err := p.BuildSigningPackage(ctx, buildReq("same-id", 1_000, address))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.AggregateAndBroadcast(ctx, domain.AggregateRequest{RequestID: "same-id", FundID: fundID, PackageID: pkg.PackageID, Shares: shares("m1", "m2")})
+	if err != nil {
+		t.Errorf("aggregate with the id used by build: %v", err)
+	}
+}

@@ -9,9 +9,17 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/mmoldabe-dev/QOR/backend/internal/apiserver/httpapi"
+	identityapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/identity/app"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/config"
+	"github.com/mmoldabe-dev/QOR/backend/internal/platform/jobs"
+	"github.com/mmoldabe-dev/QOR/backend/internal/platform/migrate"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/postgres"
+	"github.com/mmoldabe-dev/QOR/backend/internal/platform/wshub"
+	"github.com/mmoldabe-dev/QOR/backend/internal/services"
 )
 
 func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
@@ -24,7 +32,54 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	handler, err := platform.NewHTTPHandler(logger, pool.Ping)
+	if cfg.MigrateOnStart {
+		if cfg.AppEnv != "local" {
+			return errors.New("MIGRATE_ON_START is allowed only with APP_ENV=local")
+		}
+		if err := migrate.Up(ctx, pool); err != nil {
+			return fmt.Errorf("apply migrations: %w", err)
+		}
+	}
+
+	registry, err := platform.NewRegistry()
+	if err != nil {
+		return err
+	}
+	svc, err := services.NewServices(pool, identityapp.DefaultArgon2, []byte(cfg.SecretKey))
+	if err != nil {
+		return fmt.Errorf("build services: %w", err)
+	}
+	ledgerTx := prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "ledger_transactions_total", Help: "Ledger transactions posted, by kind.",
+	}, []string{"kind"})
+	if err := registry.Register(ledgerTx); err != nil {
+		return fmt.Errorf("register ledger metrics: %w", err)
+	}
+	svc.Ledger.OnPosted = func(kind string) { ledgerTx.WithLabelValues(kind).Inc() }
+
+	hub, err := wshub.New(logger, registry)
+	if err != nil {
+		return fmt.Errorf("create websocket hub: %w", err)
+	}
+	jobClient, err := jobs.New(jobs.Deps{
+		Pool: pool, Logger: logger, Outbox: svc.Outbox, Target: hub, PurgeSessions: svc.Identity.PurgeSessions,
+	})
+	if err != nil {
+		return err
+	}
+	if err := jobClient.Start(ctx); err != nil {
+		return fmt.Errorf("start background jobs: %w", err)
+	}
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		if err := jobClient.Stop(stopCtx); err != nil {
+			logger.Error("stop background jobs", "error", err)
+		}
+	}()
+
+	api := httpapi.New(httpapi.Options{Services: svc, Hub: hub, Logger: logger, Origin: cfg.AppOrigin})
+	handler, err := platform.NewHTTPHandler(logger, pool.Ping, platform.Options{Registry: registry, Mount: api.Mount})
 	if err != nil {
 		return fmt.Errorf("build HTTP handler: %w", err)
 	}

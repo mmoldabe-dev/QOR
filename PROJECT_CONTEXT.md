@@ -95,4 +95,27 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 ## Текущее состояние
 
-Этап 0, Мадияр: созданы структура, черновик OpenAPI v0, каркас backend с тестами и HTTP-метриками (`http_requests_total`, `http_request_duration_seconds`). Бизнес-метрики из ТЗ добавляются вместе с модулями. Дальше: ревью OpenAPI с Абаем, миграции (users, funds, fund_members, ledger), `PaymentProvider`, схемы событий, ADR-001 и ADR-002.
+Этап 0 и Этап 1 (Мадияр) реализованы в `backend`, не закоммичены.
+
+Что есть:
+- Модули `internal/modules/{identity,funds,membership,ledger,audit,wallet}`; сборка в `internal/services`, HTTP в `internal/apiserver/httpapi` (chi + strict-server из OpenAPI).
+- Миграции 1-7 (`backend/migrations`, встроены в бинарь). Таблицы river создаёт только `MIGRATE_ON_START=true go run cmd/api/main.go` при `APP_ENV=local` (goose + river). Одного `goose up` недостаточно: без таблиц river сервер не стартует.
+- Генерация: `sqlc generate` и `oapi-codegen -config oapi-codegen.yaml ../api/openapi/openapi.yaml` из `backend`. Сгенерированный код в `internal/gen` и `*/sqlcgen` в git.
+- Безопасность API: cookie `__Host-qor_session`, заголовок `X-CSRF-Protection: 1` и точный `Origin` (`APP_ORIGIN`) на небезопасных методах, `Idempotency-Key` для createFund и createInvite, ошибки problem+json, чужой и несуществующий фонд дают 404.
+- Реализованы: auth (register/login/logout/me), funds (create/list/get/update), members (list, смена роли), invites (create/accept), `GET /funds/{id}/audit/verify` (новый, нужно сообщить Абаю), `/ws`. Остальные операции контракта отвечают 501 (keygen, proposals, signing, balance, deposit address).
+- Фон: river гоняет outbox в WebSocket-хаб раз в секунду и чистит сессии раз в час.
+- Метрики: `http_requests_total`, `http_request_duration_seconds`, `ws_connections`, `ledger_transactions_total{kind}`. Метрики proposals, votes, signing, deposits, drift и zcash_* появятся вместе с их модулями.
+- Тесты идут на настоящем Postgres в Docker (`internal/platform/pgtest`, образ `postgres:17-alpine`, `QOR_SKIP_DB_TESTS=1` отключает). Нужен запущенный Docker. Вместо testcontainers-go используется docker CLI.
+
+Переменные окружения: см. `backend/.env.example` (`APP_ORIGIN`, `SECRET_KEY` обязательны вне local).
+
+Известные риски и долги:
+- Блокировка строки фонда (`SELECT ... FOR UPDATE`) обязательна в каждой денежной операции: триггер ledger защищает баланс при параллельных коммитах, но без блокировки фонда возможны взаимные блокировки (`40P01`).
+- IP клиента берётся из `RemoteAddr`: за прокси нужен доверенный заголовок, иначе лимиты логина считаются по адресу прокси.
+- Реальный протокол zcash-svc (proto) ещё не согласован, порт `PaymentProvider` это черновик.
+- Версия Go зафиксирована `toolchain go1.26.12`.
+- Идемпотентные ответы хранятся в БД как есть (ответы с секретами через этот механизм не пропускать), приглашения идемпотентны через токен, выведенный HMAC из ключа.
+- Ключи идемпотентности и лимиты не чистятся по сроку (нужна задача очистки).
+- Ревью OpenAPI с Абаем не проведено.
+
+Дальше: этап 2 (keygen, proposals, signing) вместе с Азаматом и Абаем.
