@@ -5,6 +5,7 @@ import { ApiError, errorText } from '../../api/errors'
 import { fundOptions, membersOptions } from '../../api/queries'
 import { VOTING_DURATIONS } from '../../lib/money-forms'
 import { Alert, Spinner } from '../ui/feedback'
+import { SuccessCheck } from '../ui/motion'
 
 export function Field({ id, label, error, hint, action, children }: { id: string; label: string; error?: string; hint?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
@@ -17,7 +18,7 @@ export function Field({ id, label, error, hint, action, children }: { id: string
       </div>
       <div className="mt-1.5">{children}</div>
       {error ? (
-        <p role="alert" className="mt-1 text-xs text-destructive">
+        <p role="alert" className="shake mt-1 text-xs text-destructive">
           {error}
         </p>
       ) : (
@@ -51,10 +52,10 @@ export function ServerError({ error, fieldCodes = [] }: { error: unknown; fieldC
   )
 }
 
-export function SubmitButton({ pending, children, disabled }: { pending: boolean; children: ReactNode; disabled?: boolean }) {
+export function SubmitButton({ pending, success = false, children, disabled }: { pending: boolean; success?: boolean; children: ReactNode; disabled?: boolean }) {
   return (
     <button type="submit" className="btn btn-bg mt-7 w-full !min-h-[52px] !text-base" disabled={pending || disabled}>
-      {pending && <Spinner className="text-white" />}
+      {success ? <SuccessCheck label="Заявка создана" className="!bg-white !text-[#13804A]" /> : pending && <Spinner className="text-white" />}
       {children}
     </button>
   )
@@ -63,7 +64,7 @@ export function SubmitButton({ pending, children, disabled }: { pending: boolean
 /** Рамка формы заявки: карточка слева, пояснения справа. */
 export function FormFrame({ title, intro, onSubmit, children, aside }: { title: string; intro?: ReactNode; onSubmit: () => void; children: ReactNode; aside: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start gap-6">
+    <div className="stagger no-enter flex flex-wrap items-start gap-6">
       <form
         onSubmit={(e) => {
           e.preventDefault()

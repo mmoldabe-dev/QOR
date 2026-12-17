@@ -1,3 +1,4 @@
+import { useChanged } from '../../lib/motion/hooks'
 import { ToneBadge } from '../ui/badge'
 import {
   FUND_STATUS_META,
@@ -23,7 +24,13 @@ type MetaMap = Record<string, { label: string; tone: Tone }>
 
 function StatusBadge({ meta, status }: { meta: MetaMap; status: string }) {
   const current = meta[status] ?? { label: status, tone: 'muted' as const }
-  return <ToneBadge tone={current.tone}>{current.label}</ToneBadge>
+  // Смена статуса вживую: новый бейдж проявляется поверх, а не мигает
+  const changes = useChanged(status)
+  return (
+    <ToneBadge key={changes} tone={current.tone} className={changes > 0 ? 'swap-in' : undefined}>
+      {current.label}
+    </ToneBadge>
+  )
 }
 
 export function ProposalStatusBadge({ status }: { status: ProposalStatus }) {

@@ -16,6 +16,8 @@ import { Amount } from '../money/Amount'
 import { GuaranteeStatusBadge } from '../status/StatusBadge'
 import { Alert, Spinner } from '../ui/feedback'
 import { EmptyState, ErrorState, ListSkeleton, Note } from '../ui/states'
+import { cn } from '../../lib/utils'
+import { useFreshKeys } from '../../lib/motion/hooks'
 
 type Loan = components['schemas']['Loan']
 
@@ -24,6 +26,7 @@ export function GuaranteeCard({ loan, fundId, myMemberId, canGuarantee, nameOf }
   const query = useInfiniteQuery(loanGuaranteesInfiniteOptions(loan.id))
   const contributions = useQuery({ ...contributionsOptions(fundId), enabled: canGuarantee })
   const guarantees = flattenPages(query.data)
+  const fresh = useFreshKeys(guarantees.map((g) => g.id), 'head', query.isSuccess)
   const myEquity = contributions.data?.items.find((c) => c.member_id === myMemberId)?.net_zat
   const room = guaranteeRoom(loan.outstanding_zat, guarantees)
   const form = useForm<GuaranteeFormValues>({ resolver: zodResolver(guaranteeFormSchema), defaultValues: { amount: '' } })
@@ -58,9 +61,9 @@ export function GuaranteeCard({ loan, fundId, myMemberId, canGuarantee, nameOf }
       {query.isPending && <div className="mt-3"><ListSkeleton rows={1} className="h-12" /></div>}
       {query.isError && <div className="mt-3"><ErrorState error={query.error} onRetry={() => void query.refetch()} /></div>}
       {query.isSuccess && guarantees.length === 0 && <div className="mt-3"><EmptyState title="Гарантий нет" text="Участники могут поручиться за заём своим вкладом." /></div>}
-      <div className="mt-2">
+      <div className="stagger-fade mt-2">
         {guarantees.map((g) => (
-          <div key={g.id} className="row sep flex-wrap py-3">
+          <div key={g.id} className={cn('row sep flex-wrap py-3', fresh.has(g.id) && 'flash')}>
             <div className="min-w-0 flex-[1_1_160px]">
               <div className="font-bold">{nameOf(g.guarantor_member_id)}</div>
               <div className="mut text-[13px]">{formatDateTime(g.created_at)}</div>
@@ -98,7 +101,7 @@ export function GuaranteeCard({ loan, fundId, myMemberId, canGuarantee, nameOf }
               </div>
               <input id="guarantee-amount" className="f mt-1.5" inputMode="decimal" placeholder="0,00" {...form.register('amount')} />
               {form.formState.errors.amount ? (
-                <p role="alert" className="mt-1 text-xs text-destructive">{form.formState.errors.amount.message}</p>
+                <p role="alert" className="shake mt-1 text-xs text-destructive">{form.formState.errors.amount.message}</p>
               ) : (
                 <p className="mut mt-1.5 text-[13px]">
                   Свободно под гарантии: <Amount zat={room} size="sm" />

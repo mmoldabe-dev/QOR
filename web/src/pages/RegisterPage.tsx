@@ -41,14 +41,14 @@ export function RegisterPage() {
               Имя
             </label>
             <input id="name" className="f" autoComplete="name" placeholder="Как вас называть" {...form.register('name')} />
-            {form.formState.errors.name && <p className="mt-1 text-xs text-destructive">{form.formState.errors.name.message}</p>}
+            {form.formState.errors.name && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.name.message}</p>}
           </div>
           <div className="mt-[18px]">
             <label className="l" htmlFor="email">
               Email
             </label>
             <input id="email" className="f" type="email" autoComplete="email" placeholder="name@example.com" {...form.register('email')} />
-            {form.formState.errors.email && <p className="mt-1 text-xs text-destructive">{form.formState.errors.email.message}</p>}
+            {form.formState.errors.email && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.email.message}</p>}
           </div>
           <div className="mt-[18px]">
             <label className="l" htmlFor="password">
@@ -56,7 +56,7 @@ export function RegisterPage() {
             </label>
             <input id="password" className="f" type="password" autoComplete="new-password" placeholder="Минимум 12 символов" {...form.register('password')} />
             <p className="mut mt-1.5 text-[13px]">От 12 до 128 символов</p>
-            {form.formState.errors.password && <p className="mt-1 text-xs text-destructive">{form.formState.errors.password.message}</p>}
+            {form.formState.errors.password && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.password.message}</p>}
           </div>
           {mutation.isError && (
             <div className="mt-4">

@@ -104,14 +104,14 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
             Название
           </label>
           <input id="split-title" className="f" placeholder="Ужин в кафе" autoComplete="off" {...form.register('title')} />
-          {errors.title && <p className="mt-1 text-xs text-destructive">{errors.title.message}</p>}
+          {errors.title && <p className="shake mt-1 text-xs text-destructive">{errors.title.message}</p>}
         </div>
         <div>
           <label className="l" htmlFor="split-amount">
             Сумма, ZEC
           </label>
           <input id="split-amount" className="f tabular font-bold" inputMode="decimal" placeholder="0,00" autoComplete="off" {...form.register('amount')} />
-          {errors.amount && <p className="mt-1 text-xs text-destructive">{errors.amount.message}</p>}
+          {errors.amount && <p className="shake mt-1 text-xs text-destructive">{errors.amount.message}</p>}
         </div>
       </div>
 
@@ -127,7 +127,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
             </option>
           ))}
         </select>
-        {errors.payerId && <p className="mt-1 text-xs text-destructive">{errors.payerId.message}</p>}
+        {errors.payerId && <p className="shake mt-1 text-xs text-destructive">{errors.payerId.message}</p>}
       </div>
 
       <div className="mt-5">
@@ -143,7 +143,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
               aria-checked={mode === m.id}
               onClick={() => setMode(m.id)}
               className={cn(
-                'min-h-[40px] rounded-[12px] px-2 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#13804A]',
+                'min-h-[40px] rounded-[12px] px-2 text-[13px] font-bold transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-[#13804A]',
                 mode === m.id ? 'bg-white text-[#13683A] shadow-sm' : 'text-[#3A4A41] hover:bg-white/60',
               )}
             >
@@ -164,7 +164,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
                 <input
                   type="checkbox"
                   id={`split-pick-${m.id}`}
-                  className="size-5 accent-[#13804A]"
+                  className="check"
                   checked={selectedSet.has(m.id)}
                   onChange={(e) => {
                     const next = new Set(selectedSet)
@@ -228,7 +228,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
         </p>
       )}
       {preview.problem && form.formState.submitCount > 0 && (
-        <p role="alert" className="mt-3 text-[13px] font-bold text-destructive">
+        <p role="alert" className="shake mt-3 text-[13px] font-bold text-destructive">
           {preview.problem}
         </p>
       )}

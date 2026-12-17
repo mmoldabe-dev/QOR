@@ -25,7 +25,7 @@ export function AuthSidePanel({
           <polygon points="190,200 320,95 400,165 400,200" fill="#48A184" opacity=".5" />
           <polygon points="250,50 233,84 250,76 264,92 278,78 300,105" fill="#fff" opacity=".4" />
         </svg>
-        <Link to="/" className="relative flex min-h-11 items-center">
+        <Link to="/" className="enter-fade relative flex min-h-11 items-center">
           <span className="row gap-3">
             <span aria-hidden className="grid size-[38px] place-items-center rounded-xl bg-white/20">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -36,12 +36,12 @@ export function AuthSidePanel({
             <span className="text-[20px] font-extrabold tracking-[-0.01em]">Zcash Fund</span>
           </span>
         </Link>
-        <div className="relative max-w-[420px] py-12">
+        <div className="stagger relative max-w-[420px] py-12">
           <h2 className="text-[38px] font-extrabold leading-[1.1] tracking-[-0.02em]">{heading}</h2>
           <p className="mt-4 text-[17px] leading-[1.55] opacity-90">{text}</p>
         </div>
       </div>
-      <div className="grid min-w-0 flex-[1_1_420px] place-items-center bg-[#F4F7F4] p-[40px_32px]">{children}</div>
+      <div className="stagger grid min-w-0 flex-[1_1_420px] place-items-center bg-[#F4F7F4] p-[40px_32px]">{children}</div>
     </div>
   )
 }

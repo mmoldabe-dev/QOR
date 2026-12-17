@@ -1,7 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Bell, Clock3, Database, Home, Plus, User } from 'lucide-react'
 import { useEffect } from 'react'
-import type { ReactNode } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { fundsOptions, meOptions } from '../../api/queries'
 import { logout } from '../../api/mutations'
@@ -11,6 +10,7 @@ import { useFeedCount } from '../../lib/ws/feed'
 import { cn } from '../../lib/utils'
 import { FundSectionNav } from './FundSectionNav'
 import { Toaster } from '../ui/Toaster'
+import { Pulse } from '../ui/motion'
 
 /**
  * Оболочка по макету «Боковое меню»: сайдбар 249px (#FBFCFB, логотип-щит #0F6B45),
@@ -50,19 +50,19 @@ function NavItem({ item, mobile, badge }: { item: NavEntry; mobile?: boolean; ba
       to={item.to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex items-center rounded-2xl font-bold text-[#14231C] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring',
+        'flex items-center rounded-2xl font-bold text-[#14231C] outline-offset-2 transition-[background-color,color,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.98]',
         mobile
           ? 'min-h-[52px] flex-1 flex-col justify-center gap-[3px] px-[10px] py-2 text-[11px]'
           : 'min-h-[48px] gap-[14px] px-4 text-base',
-        mobile ? (active ? 'text-[#0F6B45]' : 'text-[#3A4A41]') : active && 'bg-[#DDF0E1]',
+        mobile ? (active ? 'text-[#0F6B45]' : 'text-[#3A4A41]') : active ? 'bg-[#DDF0E1]' : 'hover:bg-[#EEF4EF]',
       )}
     >
       <Icon className="size-6" strokeWidth={1.8} aria-hidden />
       <span>{item.label}</span>
       {!mobile && badge !== undefined && badge > 0 && (
-        <span className="ml-auto rounded-full bg-[#FFE1DC] px-2 py-[3px] text-[12px] font-bold leading-[1.2] text-[#A5200F]">
+        <Pulse value={badge} className="ml-auto rounded-full bg-[#FFE1DC] px-2 py-[3px] text-[12px] font-bold leading-[1.2] text-[#A5200F]">
           {Math.min(badge, 9)}
-        </span>
+        </Pulse>
       )}
     </Link>
   )
@@ -70,7 +70,7 @@ function NavItem({ item, mobile, badge }: { item: NavEntry; mobile?: boolean; ba
 
 function PrivacyCard() {
   return (
-    <Link to="/demo" className="relative block min-h-[210px] overflow-hidden rounded-[20px] bg-gradient-to-b from-[#EEF7F0] to-[#DCEEE3] px-4 pb-24 pt-[18px]">
+    <Link to="/demo" className="lift relative block min-h-[210px] overflow-hidden rounded-[20px] bg-gradient-to-b from-[#EEF7F0] to-[#DCEEE3] px-4 pb-24 pt-[18px]">
       <span className="flex items-center gap-[10px] text-[15px] font-extrabold leading-[1.25]">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F6B45" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z" />
@@ -99,8 +99,26 @@ function PrivacyCard() {
   )
 }
 
+/** Область содержимого: смена страницы идёт через View Transitions (app.css, .route-view); ключ — путь. */
+function RouteView() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  return (
+    <div key={pathname} className="route-view">
+      <Outlet />
+    </div>
+  )
+}
+
+/** Оболочка всех экранов с меню; гостю на «/» вместо неё показывается лендинг со своей шапкой. */
+export function AppShell() {
+  const { data: me } = useQuery(meOptions)
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  if (pathname === '/' && !me) return <Outlet />
+  return <PageShell />
+}
+
 /** Оболочка приложения: сайдбар на десктопе, верхняя панель и таб-бар на мобильных. */
-export function PageShell({ children }: { children?: ReactNode }) {
+function PageShell() {
   const { data: me } = useQuery(meOptions)
   const feedCount = useFeedCount()
   const fundsQuery = useQuery(fundsOptions)
@@ -152,7 +170,7 @@ export function PageShell({ children }: { children?: ReactNode }) {
               className="relative grid size-11 place-items-center rounded-full text-[#14231C] outline-offset-0 focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Bell className="size-6" strokeWidth={1.8} aria-hidden />
-              {feedCount > 0 && <span className="absolute right-[9px] top-[8px] size-[9px] rounded-full bg-[#D92D20]" aria-hidden />}
+              {feedCount > 0 && <span className="pop-in absolute right-[9px] top-[8px] size-[9px] rounded-full bg-[#D92D20]" aria-hidden />}
             </Link>
             {me ? (
               <Link to="/profile" aria-label="Профиль" className="rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
@@ -170,7 +188,7 @@ export function PageShell({ children }: { children?: ReactNode }) {
 
         <main id="main" tabIndex={-1} className="mx-auto min-w-0 outline-none max-w-[1240px] px-4 pb-28 pt-2 md:px-8 md:pb-12 md:pt-7">
           <FundSectionNav />
-          {children ?? <Outlet />}
+          <RouteView />
         </main>
       </div>
 
@@ -184,7 +202,7 @@ export function PageShell({ children }: { children?: ReactNode }) {
               to={fabTarget.to}
               params={'params' in fabTarget ? fabTarget.params : undefined}
               aria-label="Новая заявка"
-              className="absolute -top-[26px] grid size-[60px] place-items-center rounded-full bg-[#0F6B45] text-white shadow-[0_8px_20px_-6px_rgba(15,100,60,0.6)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+              className="absolute -top-[26px] grid size-[60px] place-items-center rounded-full bg-[#0F6B45] text-white shadow-[0_8px_20px_-6px_rgba(15,100,60,0.6)] outline-offset-2 transition-transform duration-150 ease-out focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
             >
               <Plus className="size-[30px]" strokeWidth={2.4} aria-hidden />
             </Link>

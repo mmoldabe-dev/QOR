@@ -7,6 +7,10 @@ const port = process.env['E2E_PORT'] ?? '5174'
 const realBackend = process.env['E2E_BACKEND'] === '1'
 const backendUrl = process.env['E2E_BACKEND_URL'] ?? 'http://127.0.0.1:8080'
 
+// Прежние сценарии идут с «уменьшить движение»: анимации не мешают селекторам и срокам ожидания.
+// motion.spec.ts проверяет движение само, поэтому работает в отдельном проекте без этой настройки.
+const reducedMotion = process.env['E2E_REDUCED_MOTION'] === '0' ? 'no-preference' : 'reduce'
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
@@ -24,5 +28,8 @@ export default defineConfig({
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', testIgnore: /motion\.spec\.ts/, use: { ...devices['Desktop Chrome'], reducedMotion } },
+    { name: 'motion', testMatch: /motion\.spec\.ts/, use: { ...devices['Desktop Chrome'], reducedMotion: 'no-preference' } },
+  ],
 })

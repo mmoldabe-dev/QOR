@@ -14,6 +14,11 @@ import { explorerTxUrl, formatDateTime, formatDayTime, timeLeft } from '../lib/d
 import { errorText } from '../api/errors'
 import { KeyShareGate } from '../components/keys/KeyShare'
 import { ProposalStatusBadge } from '../components/status/StatusBadge'
+import { BarFill } from '../components/money/ProgressBar'
+import { Skeleton } from '../components/ui/feedback'
+import { Pulse, SuccessCheck, Swap } from '../components/ui/motion'
+import { Loadable } from '../components/ui/states'
+import { useFreshKeys } from '../lib/motion/hooks'
 import { formatRubApprox, formatZec } from '../lib/money'
 import { intentOutputs, kindNeedsSignature, outputsMatch, proposalKindLabel, proposalOutputs } from '../lib/proposals'
 import type { components } from '../api/types.gen'
@@ -65,16 +70,42 @@ const CONFIRMED_TEXT: Record<Proposal['kind'], { title: string; text: string }> 
 
 /** Экран «Заявка» — разметка по макету: степпер этапов, карточка заявки, голоса по участникам, ваш голос. */
 export function ProposalPage() {
-  const { fundId, proposalId } = useParams({ from: '/funds/$fundId/proposals/$proposalId' })
+  const { fundId, proposalId } = useParams({ from: '/shell/funds/$fundId/proposals/$proposalId' })
   const proposalQuery = useQuery(proposalOptions(proposalId))
+  return (
+    <Loadable pending={proposalQuery.isPending} skeleton={<ProposalSkeleton />}>
+      {() =>
+        proposalQuery.isSuccess ? (
+          <ProposalView fundId={fundId} proposalId={proposalId} proposal={proposalQuery.data} />
+        ) : (
+          <div role="alert" className="card enter text-destructive">
+            {errorText(proposalQuery.error)}
+          </div>
+        )
+      }
+    </Loadable>
+  )
+}
+
+function ProposalSkeleton() {
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
+        <Skeleton className="h-72 rounded-[20px]" />
+        <Skeleton className="h-56 rounded-[20px]" />
+      </div>
+      <div className="flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[360px] lg:flex-none">
+        <Skeleton className="h-40 rounded-[20px]" />
+        <Skeleton className="h-48 rounded-[20px]" />
+      </div>
+    </div>
+  )
+}
+
+function ProposalView({ fundId, proposalId, proposal }: { fundId: string; proposalId: string; proposal: Proposal }) {
   const meQuery = useQuery(meOptions)
   const membersQuery = useQuery(membersOptions(fundId))
   const feed = useFundFeed(fundId)
-
-  if (proposalQuery.isPending) return <div className="card h-72" />
-  if (proposalQuery.isError) return <div className="card text-destructive">{errorText(proposalQuery.error)}</div>
-
-  const proposal = proposalQuery.data
   const signed = kindNeedsSignature(proposal.kind)
   const stages = signed ? SIGNED_STAGES : UNSIGNED_STAGES
   const stage = stageOf(proposal.status, signed)
@@ -85,11 +116,11 @@ export function ProposalPage() {
 
   return (
     <div>
-      <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk -mt-2 mb-[18px]">
+      <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk enter-fade -mt-2 mb-[18px]">
         <BackLabel>К заявкам</BackLabel>
       </Link>
       <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
+        <div className="stagger flex min-w-0 flex-[1_1_520px] flex-col gap-5">
           <div className="card !p-[26px_28px]">
             {/* Степпер этапов */}
             <div className="flex flex-wrap gap-2.5">
@@ -99,7 +130,7 @@ export function ProposalPage() {
                 return (
                   <div key={label} className="min-w-[110px] flex-[1_1_130px]">
                     <div
-                      className="h-1.5 rounded-full"
+                      className="h-1.5 rounded-full transition-[background-color,opacity] duration-300 ease-out"
                       style={current ? { background: '#13804A', opacity: 0.45 } : { background: filled ? '#13804A' : '#D5DED7' }}
                     />
                     <div className={cn('mt-2 text-[13px] font-bold', filled || current ? 'text-[#14231C]' : 'text-[#5B6B62]')}>
@@ -140,7 +171,7 @@ export function ProposalPage() {
           </div>
           <VotesCard proposalId={proposalId} memberVotes={memberVotes} myMember={myMember} />
         </div>
-        <aside className="flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[360px] lg:flex-none">
+        <aside className="stagger flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[360px] lg:flex-none">
           {(proposal.status === 'voting' || (signed && proposal.signing_session_id !== undefined && (proposal.status === 'approved' || proposal.status === 'signing'))) && (
             <KeyShareGate fundId={fundId} />
           )}
@@ -204,7 +235,7 @@ function VotesCard({
       <div className="row justify-between">
         <h2 className="text-xl font-extrabold">Голоса</h2>
         <b className="text-[#13683A]">
-          {approvedCount} из {votes.threshold} нужных
+          <Pulse value={approvedCount}>{approvedCount}</Pulse> из {votes.threshold} нужных
         </b>
       </div>
       <div
@@ -212,7 +243,7 @@ function VotesCard({
         aria-label={`Собрано ${approvedCount} голосов из ${votes.threshold}`}
         className="mt-[14px] h-2.5 overflow-hidden rounded-full bg-[#E6ECE7]"
       >
-        <div className="h-full rounded-full bg-[#13804A]" style={{ width: `${progress}%` }} />
+        <BarFill percent={progress} />
       </div>
       <div className="mt-2.5">
         {(membersQuery.data?.items ?? []).map((member) => {
@@ -225,16 +256,16 @@ function VotesCard({
                 {member.id === proposalQuery.data?.author_member_id && ' (автор)'}
               </div>
               {decision ? (
-                <span className="pill">
+                <Swap value={decision} className="pill">
                   <Check className="size-[14px]" strokeWidth={2.4} />
                   {decision === 'approve' ? 'Одобрил' : 'Отклонил'}
-                </span>
+                </Swap>
               ) : (
                 canShowPending && (
-                  <span className="pill bg-[#ECEFEC] text-[#3A4A41]">
+                  <Swap value="wait" className="pill bg-[#ECEFEC] text-[#3A4A41]">
                     <Clock3 className="size-[14px]" strokeWidth={2.4} />
                     Ждём голос
-                  </span>
+                  </Swap>
                 )
               )}
             </div>
@@ -250,6 +281,7 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
     .filter((e) => e.data['proposal_id'] === proposalId)
     .slice(0, 8)
     .reverse()
+  const fresh = useFreshKeys(events.map((e) => e.id), 'tail')
   const labels: Record<string, string> = {
     'proposal.created': 'Заявка создана',
     'vote.cast': 'Голос отдан',
@@ -266,7 +298,7 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
       <ol className="mt-[14px] flex list-none flex-col gap-[14px] p-0 text-[14px]">
         {events.length === 0 && <li className="mut">События появятся здесь по мере голосования.</li>}
         {events.map((event) => (
-          <li key={event.id} className="row flex items-start gap-3">
+          <li key={event.id} className={cn('row flex items-start gap-3', fresh.has(event.id) && 'enter')}>
             <span
               className={cn(
                 'mt-1.5 size-2.5 flex-none rounded-full',
@@ -285,7 +317,16 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
   )
 }
 
-function YourVoteCard({
+function YourVoteCard(props: Parameters<typeof YourVoteCardBody>[0]) {
+  // Смена этапа заявки (голосование → порог набран → подтверждена) проявляется, а не мигает
+  return (
+    <Swap as="div" value={props.status}>
+      <YourVoteCardBody {...props} />
+    </Swap>
+  )
+}
+
+function YourVoteCardBody({
   fundId,
   proposalId,
   version,
@@ -356,7 +397,10 @@ function YourVoteCard({
 
   return (
     <div className="card" style={{ background: '#FFF6EF', borderColor: '#F6DFCF' }}>
-      <h2 className="text-[18px] font-extrabold">Ваш голос</h2>
+      <h2 className="flex items-center gap-2 text-[18px] font-extrabold">
+        Ваш голос
+        {myDecision && <SuccessCheck label="Голос принят" />}
+      </h2>
       <p className="mt-1.5 text-[14px] leading-[1.5] text-[#5A3A12]">
         {myDecision ? 'Вы уже голосовали. Решение нельзя изменить.' : 'Вы ещё не голосовали. Решение нельзя изменить.'}
       </p>
@@ -384,8 +428,8 @@ function YourVoteCard({
           </button>
         </div>
       )}
-      {approveMutation.isError && <p className="mt-2 text-sm text-destructive">{errorText(approveMutation.error)}</p>}
-      {rejectMutation.isError && <p className="mt-2 text-sm text-destructive">{errorText(rejectMutation.error)}</p>}
+      {approveMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(approveMutation.error)}</p>}
+      {rejectMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(rejectMutation.error)}</p>}
       {isAuthor && (
         <button
           type="button"
@@ -396,7 +440,7 @@ function YourVoteCard({
           Отменить заявку
         </button>
       )}
-      {cancelMutation.isError && <p className="mt-2 text-sm text-destructive">{errorText(cancelMutation.error)}</p>}
+      {cancelMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(cancelMutation.error)}</p>}
     </div>
   )
 }
@@ -457,7 +501,7 @@ function SigningCard({ fundId, proposal, sessionId }: { fundId: string; proposal
     },
   })
 
-  if (sessionQuery.isPending) return <div className="card h-32" />
+  if (sessionQuery.isPending) return <Skeleton className="h-32 rounded-[20px]" />
   if (sessionQuery.isError) return <div className="card text-destructive">{errorText(sessionQuery.error)}</div>
   const session = sessionQuery.data
 
@@ -487,8 +531,8 @@ function SigningCard({ fundId, proposal, sessionId }: { fundId: string; proposal
           {session.my_share_submitted ? 'Подпись отправлена' : 'Подписать на устройстве'}
         </button>
       )}
-      {commitmentMutation.isError && <p className="mt-2 text-sm text-destructive">{errorText(commitmentMutation.error)}</p>}
-      {shareMutation.isError && <p className="mt-2 text-sm text-destructive">{errorText(shareMutation.error)}</p>}
+      {commitmentMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(commitmentMutation.error)}</p>}
+      {shareMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(shareMutation.error)}</p>}
     </div>
   )
 }

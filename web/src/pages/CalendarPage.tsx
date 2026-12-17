@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { BellRing, CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -9,6 +9,9 @@ import { queryClient } from '../app/query-client'
 import { EventForm } from '../components/calendar/EventDialog'
 import { Alert, Skeleton, Spinner } from '../components/ui/feedback'
 import { Modal } from '../components/ui/modal'
+import { FetchBar } from '../components/ui/motion'
+import { staggerStyle } from '../lib/motion/style'
+import { EXIT_MS } from '../lib/motion/hooks'
 import { PageHeader } from '../components/layout/PageHeader'
 import {
   customEventId,
@@ -68,11 +71,14 @@ function AgendaRow({
   entry,
   fundId,
   canDelete,
+  leaving,
   onDelete,
 }: {
   entry: CalendarEntry
   fundId: string
   canDelete: boolean
+  /** Событие удалено: строка сворачивается, пока данные не обновятся */
+  leaving: boolean
   onDelete: (entry: CalendarEntry) => void
 }) {
   const target = entryTarget(entry, fundId)
@@ -82,7 +88,8 @@ function AgendaRow({
     </span>
   )
   return (
-    <li className="row sep flex-wrap gap-x-3 gap-y-1 py-3" data-testid="agenda-entry">
+    <li className="presence" data-exiting={leaving} data-testid="agenda-entry">
+      <div className="presence-inner row sep flex-wrap gap-x-3 gap-y-1 py-3">
       <span className="tabular w-[52px] flex-none text-[14px] font-extrabold">{timeFormat.format(new Date(entry.starts_at))}</span>
       <SourceChip source={entry.source} />
       <div className="min-w-0 flex-[1_1_160px]">
@@ -98,17 +105,18 @@ function AgendaRow({
         {entry.visibility === 'personal' ? 'Личное' : 'Для фонда'}
       </span>
       {canDelete && (
-        <button type="button" aria-label={`Удалить событие «${entry.title}»`} onClick={() => onDelete(entry)} className="grid size-10 flex-none place-items-center rounded-full text-[#5B6B62] hover:bg-[#FFE1DC] hover:text-[#A5200F]">
+        <button type="button" aria-label={`Удалить событие «${entry.title}»`} onClick={() => onDelete(entry)} className="grid size-10 flex-none place-items-center rounded-full text-[#5B6B62] transition-colors duration-150 hover:bg-[#FFE1DC] hover:text-[#A5200F]">
           <Trash2 className="size-[18px]" strokeWidth={1.8} />
         </button>
       )}
+      </div>
     </li>
   )
 }
 
 /** Экран «Календарь»: месяц сеткой или произвольный период до 366 дней, список записей, события и напоминания. */
 export function CalendarPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/calendar' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/calendar' })
   const directory = useFundMembers(fundId)
   const today = useMemo(() => new Date(), [])
   const [view, setView] = useState<View>('month')
@@ -118,13 +126,15 @@ export function CalendarPage() {
   const [pickedDay, setPickedDay] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<CalendarEntry | null>(null)
+  const [leavingId, setLeavingId] = useState<string | null>(null)
 
   const weeks = useMemo(() => monthGrid(cursor.year, cursor.month), [cursor])
   const period = useMemo(() => periodRange(fromKey, toKey), [fromKey, toKey])
   const range = view === 'month' ? gridRange(weeks) : period.range
   const rangeFrom = range?.from.toISOString() ?? ''
   const rangeTo = range?.to.toISOString() ?? ''
-  const query = useQuery({ ...calendarOptions(fundId, rangeFrom, rangeTo), enabled: range !== null })
+  // Листание месяцев не опустошает календарь: прежние записи остаются, пока грузятся новые
+  const query = useQuery({ ...calendarOptions(fundId, rangeFrom, rangeTo), enabled: range !== null, placeholderData: keepPreviousData })
   const entries = useMemo(() => query.data?.items ?? [], [query.data])
   const byDay = useMemo(() => groupByDay(entries), [entries])
 
@@ -137,9 +147,13 @@ export function CalendarPage() {
 
   const removal = useMutation({
     mutationFn: (entry: CalendarEntry) => deleteCalendarEvent(customEventId(entry)!),
-    onSuccess: async () => {
+    onSuccess: async (_result, entry) => {
       setDeleting(null)
+      // Строка сворачивается, и только потом обновляем данные
+      setLeavingId(entry.id)
+      await new Promise((resolve) => setTimeout(resolve, EXIT_MS))
       await queryClient.invalidateQueries({ queryKey: ['calendar', fundId] })
+      setLeavingId(null)
     },
   })
 
@@ -162,7 +176,7 @@ export function CalendarPage() {
   const todayKey = dayKey(today)
 
   return (
-    <div>
+    <div className="stagger">
       <PageHeader
         title="Календарь"
         subtitle="Сроки голосований и займов, окончание фонда, ваши события и напоминания"
@@ -174,7 +188,8 @@ export function CalendarPage() {
         }
       />
 
-      <div className="card !p-[20px_24px]">
+      <div className="card relative !p-[20px_24px]">
+        <FetchBar active={query.isFetching && !query.isPending} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="radiogroup" aria-label="Режим просмотра" className="inline-flex gap-1 rounded-[14px] bg-[#F1F5F2] p-1">
             {(['month', 'period'] as const).map((v) => (
@@ -187,7 +202,7 @@ export function CalendarPage() {
                   setView(v)
                   setPickedDay(null)
                 }}
-                className={cn('min-h-10 rounded-[10px] px-4 md:min-h-[36px] text-[13px] font-bold', view === v ? 'bg-white text-[#13683A] shadow-sm' : 'text-[#3A4A41]')}
+                className={cn('min-h-10 rounded-[10px] px-4 text-[13px] font-bold transition-[background-color,color,box-shadow] duration-200 md:min-h-[36px]', view === v ? 'bg-white text-[#13683A] shadow-sm' : 'text-[#3A4A41]')}
               >
                 {v === 'month' ? 'Месяц' : 'Период'}
               </button>
@@ -232,7 +247,7 @@ export function CalendarPage() {
             </div>
           )}
         </div>
-        {view === 'period' && period.error && <p className="mt-2 text-[13px] font-bold text-destructive">{period.error}</p>}
+        {view === 'period' && period.error && <p className="shake mt-2 text-[13px] font-bold text-destructive">{period.error}</p>}
 
         <ul className="mut mt-4 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[12px]" aria-label="Обозначения">
           {(Object.keys(SOURCE_META) as CalendarSource[]).map((s) => (
@@ -252,8 +267,8 @@ export function CalendarPage() {
                 </div>
               ))}
             </div>
-            {weeks.map((week) => (
-              <div key={week[0]!.key} role="row" className="grid grid-cols-7 gap-1 pb-1">
+            {weeks.map((week, weekIndex) => (
+              <div key={week[0]!.key} role="row" className="enter-fade grid grid-cols-7 gap-1 pb-1" style={staggerStyle(weekIndex)}>
                 {week.map((day) => {
                   const list = byDay.get(day.key) ?? []
                   const isToday = day.key === todayKey
@@ -268,7 +283,7 @@ export function CalendarPage() {
                       onClick={() => setPickedDay(picked ? null : day.key)}
                       data-testid={`day-${day.key}`}
                       className={cn(
-                        'flex min-h-[56px] min-w-0 flex-col items-stretch gap-1 rounded-[12px] border p-1.5 text-left transition-colors md:min-h-[92px]',
+                        'flex min-h-[56px] min-w-0 flex-col items-stretch gap-1 rounded-[12px] border p-1.5 text-left transition-[background-color,border-color,scale] duration-150 active:scale-[0.98] md:min-h-[92px]',
                         day.inMonth ? 'border-[#E3EAE4] bg-white hover:bg-[#F7FBF8]' : 'border-transparent bg-[#F7F9F7] text-[#8A978F]',
                         picked && 'border-[#13804A] bg-[#F0F9F3]',
                       )}
@@ -309,7 +324,7 @@ export function CalendarPage() {
             </button>
           )}
         </div>
-        {query.isFetching && !query.data && (
+        {query.isPending && range !== null && (
           <div className="mt-3 space-y-3">
             <Skeleton className="h-14" />
             <Skeleton className="h-14" />
@@ -338,11 +353,11 @@ export function CalendarPage() {
           </div>
         )}
         {visibleDays.map(([key, list]) => (
-          <div key={key} className="mt-3">
+          <div key={key} className={cn('mt-3 enter-fade', query.isPlaceholderData && 'is-stale')}>
             <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-[#5B6B62]">{dayLabel(parseDayKey(key) ?? today, today)}</h3>
             <ul className="m-0 list-none p-0">
               {list.map((entry) => (
-                <AgendaRow key={entry.id} entry={entry} fundId={fundId} canDelete={canDelete(entry)} onDelete={setDeleting} />
+                <AgendaRow key={entry.id} entry={entry} fundId={fundId} canDelete={canDelete(entry)} leaving={entry.id === leavingId} onDelete={setDeleting} />
               ))}
             </ul>
           </div>

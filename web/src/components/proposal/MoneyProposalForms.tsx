@@ -140,7 +140,7 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} fieldCodes={['invalid_recipient']} />
-      <SubmitButton pending={mutation.isPending}>Создать заявку</SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>Создать заявку</SubmitButton>
     </FormFrame>
   )
 }
@@ -244,7 +244,7 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} />
-      <SubmitButton pending={mutation.isPending}>Создать заявку на перенос</SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>Создать заявку на перенос</SubmitButton>
     </FormFrame>
   )
 }
@@ -314,7 +314,7 @@ export function LoanForm({ fundId }: { fundId: string }) {
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} fieldCodes={['invalid_recipient']} />
-      <SubmitButton pending={mutation.isPending}>Создать заявку на заём</SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>Создать заявку на заём</SubmitButton>
     </FormFrame>
   )
 }
@@ -368,7 +368,7 @@ export function ReimbursementForm({ fundId }: { fundId: string }) {
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} fieldCodes={['invalid_recipient']} />
-      <SubmitButton pending={mutation.isPending}>Создать заявку на возмещение</SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>Создать заявку на возмещение</SubmitButton>
     </FormFrame>
   )
 }
@@ -437,7 +437,7 @@ function WriteoffFormBody({ fundId, initialLoanId, activeLoans }: { fundId: stri
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} />
-      <SubmitButton pending={mutation.isPending} disabled={!loan}>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess} disabled={!loan}>
         Создать заявку на списание
       </SubmitButton>
     </FormFrame>

@@ -21,6 +21,28 @@ export function bodyLength(raw: string): number {
   return [...normalizeBody(raw)].length
 }
 
+/** Серверное сообщение, которое подтверждает неотправленное (тот же автор, текст и время не раньше отправки). */
+function findTwin(real: readonly ChatMessage[], claimed: ReadonlySet<string>, pending: PendingMessage, meId: string | undefined): ChatMessage | undefined {
+  if (!meId) return undefined
+  return real.find(
+    (m) => !claimed.has(m.id) && m.author_member_id === meId && m.body === pending.body && Date.parse(m.created_at) >= Date.parse(pending.createdAt) - 5_000,
+  )
+}
+
+/** Какое серверное сообщение (id) подтвердило какое неотправленное (tempId): экран оставляет им один ключ, пузырь не пересоздаётся. */
+export function claimedTwins(newestFirst: readonly ChatMessage[], pending: readonly PendingMessage[], meId: string | undefined): Map<string, string> {
+  const real = [...newestFirst].reverse()
+  const claimed = new Set<string>()
+  const twins = new Map<string, string>()
+  for (const p of pending) {
+    const twin = findTwin(real, claimed, p, meId)
+    if (!twin) continue
+    claimed.add(twin.id)
+    twins.set(twin.id, p.tempId)
+  }
+  return twins
+}
+
 /**
  * Хронологический список: серверные сообщения (в API они от новых к старым) плюс неподтверждённые.
  * Неподтверждённое скрывается, если событие WebSocket уже принесло то же сообщение автора:
@@ -31,15 +53,7 @@ export function mergeMessages(newestFirst: readonly ChatMessage[], pending: read
   const claimed = new Set<string>()
   const visible: ChatItem[] = []
   for (const p of pending) {
-    const twin = meId
-      ? real.find(
-          (m) =>
-            !claimed.has(m.id) &&
-            m.author_member_id === meId &&
-            m.body === p.body &&
-            Date.parse(m.created_at) >= Date.parse(p.createdAt) - 5_000,
-        )
-      : undefined
+    const twin = findTwin(real, claimed, p, meId)
     if (twin) claimed.add(twin.id)
     else visible.push({ ...p, pending: true, authorMemberId: meId ?? '' })
   }

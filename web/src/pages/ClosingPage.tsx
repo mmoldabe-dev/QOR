@@ -14,7 +14,7 @@ import { Amount } from '../components/money/Amount'
 import { FundStatusBadge, ProposalStatusBadge } from '../components/status/StatusBadge'
 import { Alert, Skeleton, Spinner } from '../components/ui/feedback'
 import { Modal } from '../components/ui/modal'
-import { EmptyState, ErrorState, Note } from '../components/ui/states'
+import { DetailSkeleton, EmptyState, ErrorState, Loadable, Note } from '../components/ui/states'
 import { DurationSelect, Field } from '../components/proposal/form-parts'
 import { Avatar } from '../lib/avatars'
 import { BLOCKER_META, buildClosingPayoutBody, closingPayoutFormSchema, closingStage, payoutAddressFormSchema, payoutTotals, type BlockerTarget, type ClosingPayoutFormValues } from '../lib/closing'
@@ -23,6 +23,7 @@ import { zatToZecInput } from '../lib/money-forms'
 import { useFundContext } from '../lib/use-fund-context'
 import { cn } from '../lib/utils'
 import type { components } from '../api/types.gen'
+import { Pulse } from '../components/ui/motion'
 
 type FundClosing = components['schemas']['FundClosing']
 
@@ -46,7 +47,7 @@ function Stages({ stage }: { stage: number }) {
     <ol className="grid list-none grid-cols-3 gap-2.5 p-0">
       {STAGES.map((label, index) => (
         <li key={label}>
-          <div className="h-1.5 rounded-full" style={{ background: index <= stage ? '#13804A' : '#D5DED7', opacity: index === stage && stage < 2 ? 0.55 : 1 }} />
+          <div className="h-1.5 rounded-full transition-[background-color,opacity] duration-300 ease-out" style={{ background: index <= stage ? '#13804A' : '#D5DED7', opacity: index === stage && stage < 2 ? 0.55 : 1 }} />
           <div className={cn('mt-2 text-[13px] font-bold', index <= stage ? 'text-[#14231C]' : 'text-[#5B6B62]')}>{label}</div>
         </li>
       ))}
@@ -93,7 +94,7 @@ function PayoutAddressCard({ fundId, locked }: { fundId: string; locked: boolean
                 Сохранить
               </button>
             </div>
-            {form.formState.errors.address && <p role="alert" className="mt-1 text-xs text-destructive">{form.formState.errors.address.message}</p>}
+            {form.formState.errors.address && <p role="alert" className="shake mt-1 text-xs text-destructive">{form.formState.errors.address.message}</p>}
             {mutation.isError && <div className="mt-3"><Alert variant="destructive">{serverInvalid ? 'Некорректный адрес Zcash testnet' : errorText(mutation.error)}</Alert></div>}
           </form>
         )
@@ -160,7 +161,7 @@ function PayoutPreview({ fundId, closing, isOwner }: { fundId: string; closing: 
   return (
     <>
       {blocked && (
-        <section className="card" style={{ background: '#FFF6EF', borderColor: '#F6DFCF' }}>
+        <section className="card enter" style={{ background: '#FFF6EF', borderColor: '#F6DFCF' }}>
           <h2 className="text-xl font-extrabold">Что мешает выплате</h2>
           <ul className="mt-3 list-none space-y-3 p-0">
             {closing.blockers.map((code) => {
@@ -201,7 +202,7 @@ function PayoutPreview({ fundId, closing, isOwner }: { fundId: string; closing: 
                     <th scope="col" className="px-6 py-3 font-bold">Адрес</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="stagger-fade">
                   {closing.payouts.map((p) => (
                     <tr key={p.member_id} className="border-t border-[#EAF0EB]">
                       <th scope="row" className="px-6 py-3 font-bold">
@@ -242,7 +243,7 @@ function PayoutPreview({ fundId, closing, isOwner }: { fundId: string; closing: 
           <h2 className="text-xl font-extrabold">Заявка на выплату</h2>
           <div className="row mt-3 flex-wrap">
             <ProposalStatusBadge status={payoutProposal.status} />
-            <span className="mut text-[14px]">Голоса {payoutProposal.votes.approvals} из {payoutProposal.votes.threshold}</span>
+            <span className="mut text-[14px]">Голоса <Pulse value={payoutProposal.votes.approvals}>{payoutProposal.votes.approvals}</Pulse> из {payoutProposal.votes.threshold}</span>
             <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: payoutProposal.id }} className="btn btn-bg ml-auto">Открыть заявку</Link>
           </div>
           <p className="mut mt-3 text-[14px]">Участники голосуют и подписывают общий перевод. После подтверждения сетью фонд станет закрытым.</p>
@@ -273,7 +274,7 @@ function PayoutPreview({ fundId, closing, isOwner }: { fundId: string; closing: 
 
 /** Закрытие временного фонда: состояние, препятствия, адрес выплаты, расчёт и заявка на выплату. */
 export function ClosingPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/closing' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/closing' })
   const { fund, fundQuery, role } = useFundContext(fundId)
   const isOwner = role === 'owner'
   const status = fund?.status
@@ -292,7 +293,7 @@ export function ClosingPage() {
     },
   })
 
-  if (fundQuery.isPending) return <Skeleton className="h-64" />
+  if (fundQuery.isPending) return <DetailSkeleton blocks={[96, 224, 160]} />
   if (fundQuery.isError || !fund) return <ErrorState error={fundQuery.error} onRetry={() => void fundQuery.refetch()} />
   if (fund.type !== 'temporary') {
     return (
@@ -304,7 +305,7 @@ export function ClosingPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="stagger space-y-6">
       <PageHeader
         title="Закрытие фонда"
         badges={<FundStatusBadge status={fund.status} />}
@@ -349,9 +350,14 @@ export function ClosingPage() {
 
       {fund.status === 'closing' && (
         <>
-          {closingQuery.isPending && <Skeleton className="h-48" />}
-          {closingQuery.isError && <ErrorState error={closingQuery.error} onRetry={() => void closingQuery.refetch()} />}
-          {closingQuery.data && <PayoutPreview fundId={fundId} closing={closingQuery.data} isOwner={isOwner} />}
+          <Loadable pending={closingQuery.isPending} skeleton={<Skeleton className="h-48 rounded-[20px]" />}>
+            {() => (
+              <>
+                {closingQuery.isError && <ErrorState error={closingQuery.error} onRetry={() => void closingQuery.refetch()} />}
+                {closingQuery.data && <PayoutPreview fundId={fundId} closing={closingQuery.data} isOwner={isOwner} />}
+              </>
+            )}
+          </Loadable>
         </>
       )}
 

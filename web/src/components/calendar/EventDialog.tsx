@@ -67,7 +67,7 @@ export function EventForm({
         Название
       </label>
       <input id="event-title" className="f" placeholder="Взнос за январь" autoComplete="off" autoFocus {...form.register('title')} />
-      {errors.title && <p className="mt-1 text-xs text-destructive">{errors.title.message}</p>}
+      {errors.title && <p className="shake mt-1 text-xs text-destructive">{errors.title.message}</p>}
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
@@ -75,29 +75,29 @@ export function EventForm({
             Когда
           </label>
           <input id="event-start" type="datetime-local" className="f" {...form.register('startsAt')} />
-          {errors.startsAt && <p className="mt-1 text-xs text-destructive">{errors.startsAt.message}</p>}
+          {errors.startsAt && <p className="shake mt-1 text-xs text-destructive">{errors.startsAt.message}</p>}
         </div>
         <div>
           <label className="l" htmlFor="event-remind">
             Напомнить (необязательно)
           </label>
           <input id="event-remind" type="datetime-local" className="f" {...form.register('remindAt')} />
-          {errors.remindAt && <p className="mt-1 text-xs text-destructive">{errors.remindAt.message}</p>}
+          {errors.remindAt && <p className="shake mt-1 text-xs text-destructive">{errors.remindAt.message}</p>}
         </div>
       </div>
 
       <fieldset className="mt-4 border-0 p-0">
         <legend className="l">Кто видит</legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-[14px] border border-[#CFD9D2] p-3 has-[:checked]:border-[#13804A] has-[:checked]:bg-[#F0F9F3] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-            <input type="radio" value="fund" disabled={!canCreateFundEvent} className="mt-1 accent-[#13804A]" {...form.register('visibility')} />
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-[14px] border border-[#CFD9D2] p-3 transition-colors duration-150 has-[:checked]:border-[#13804A] has-[:checked]:bg-[#F0F9F3] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+            <input type="radio" value="fund" disabled={!canCreateFundEvent} className="radio mt-0.5" {...form.register('visibility')} />
             <span>
               <span className="block text-[14px] font-bold">Весь фонд</span>
               <span className="mut block text-[12px]">Видят и получают напоминание все участники</span>
             </span>
           </label>
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-[14px] border border-[#CFD9D2] p-3 has-[:checked]:border-[#13804A] has-[:checked]:bg-[#F0F9F3]">
-            <input type="radio" value="personal" className="mt-1 accent-[#13804A]" {...form.register('visibility')} />
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-[14px] border border-[#CFD9D2] p-3 transition-colors duration-150 has-[:checked]:border-[#13804A] has-[:checked]:bg-[#F0F9F3]">
+            <input type="radio" value="personal" className="radio mt-0.5" {...form.register('visibility')} />
             <span>
               <span className="block text-[14px] font-bold">Личное</span>
               <span className="mut block text-[12px]">Только вы, напоминание придёт вам</span>

@@ -23,7 +23,7 @@ export function AcceptInvitePage() {
 
   return (
     <div className="grid min-h-dvh place-items-center bg-[#F4F7F4] px-6 py-10" style={{ background: 'linear-gradient(#EAF4EC,#F4F7F4)' }}>
-      <div className="w-full max-w-[460px] text-center">
+      <div className="enter w-full max-w-[460px] text-center">
         <Link to="/" className="inline-flex min-h-11 items-center">
           <span className="row gap-3">
             <span aria-hidden className="grid size-[38px] place-items-center rounded-xl bg-[#0F6B45]">

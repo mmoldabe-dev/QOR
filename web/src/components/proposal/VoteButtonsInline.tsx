@@ -7,6 +7,7 @@ import { freshIdempotencyKey } from '../../api/idempotency'
 import { getKeyShareOrDemo, putNonces } from '../../lib/keys/vault'
 import { loadSigner } from '../../lib/signer/signer'
 import { cn } from '../../lib/utils'
+import { Spinner } from '../ui/feedback'
 
 /**
  * Инлайн-голосование по макету: ✓ = голос «за» + commitment (создаётся на устройстве),
@@ -51,6 +52,8 @@ export function VoteButtonsInline({
     },
   })
 
+  const deciding = vote.isPending ? vote.variables : null
+
   const act = (decision: 'approve' | 'reject') => {
     if (guest) {
       void navigate({ to: '/login', search: { redirect: location.href } })
@@ -68,9 +71,9 @@ export function VoteButtonsInline({
           title="Разрешить: голос «за» и подпись на устройстве"
           onClick={() => act('approve')}
           disabled={vote.isPending}
-          className="grid h-11 w-14 place-items-center rounded-[14px] bg-[#D7F0DE] text-[#13683A] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 max-md:size-10 max-md:rounded-xl"
+          className="grid h-11 w-14 place-items-center rounded-[14px] bg-[#D7F0DE] text-[#13683A] outline-offset-2 transition-[scale,opacity,filter] duration-150 hover:brightness-95 active:scale-95 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 max-md:size-10 max-md:rounded-xl"
         >
-          <Check className="size-6 max-md:size-5" strokeWidth={2.4} aria-hidden />
+          {deciding === 'approve' ? <Spinner className="size-6 text-[#13683A] max-md:size-5" /> : <Check className="size-6 max-md:size-5" strokeWidth={2.4} aria-hidden />}
         </button>
         <button
           type="button"
@@ -78,13 +81,13 @@ export function VoteButtonsInline({
           title="Против"
           onClick={() => act('reject')}
           disabled={vote.isPending}
-          className="grid h-11 w-14 place-items-center rounded-[14px] bg-[#ECEFEC] text-[#3A4A41] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 max-md:size-10 max-md:rounded-xl"
+          className="grid h-11 w-14 place-items-center rounded-[14px] bg-[#ECEFEC] text-[#3A4A41] outline-offset-2 transition-[scale,opacity,filter] duration-150 hover:brightness-95 active:scale-95 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 max-md:size-10 max-md:rounded-xl"
         >
-          <X className="size-[22px] max-md:size-5" strokeWidth={2.2} aria-hidden />
+          {deciding === 'reject' ? <Spinner className="size-[22px] text-[#3A4A41] max-md:size-5" /> : <X className="size-[22px] max-md:size-5" strokeWidth={2.2} aria-hidden />}
         </button>
       </span>
       {vote.isError && (
-        <span role="alert" className="basis-full text-right text-[13px] text-destructive">
+        <span role="alert" className="shake basis-full text-right text-[13px] text-destructive">
           {errorText(vote.error)}
         </span>
       )}

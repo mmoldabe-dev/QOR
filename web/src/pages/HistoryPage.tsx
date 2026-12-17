@@ -8,6 +8,9 @@ import { AuditCard } from '../components/audit/AuditCard'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { formatRubApprox, formatZec } from '../lib/money'
 import { cn } from '../lib/utils'
+import { Swap } from '../components/ui/motion'
+import { DetailSkeleton, Loadable } from '../components/ui/states'
+import { useFreshKeys } from '../lib/motion/hooks'
 import type { components } from '../api/types.gen'
 
 type ChainTransaction = components['schemas']['ChainTransaction']
@@ -78,11 +81,11 @@ function proposalEntry(p: Proposal, nameOf: (id: string) => string): Entry {
   }
 }
 
-function HistoryRow({ entry }: { entry: Entry }) {
+function HistoryRow({ entry, fresh }: { entry: Entry; fresh: boolean }) {
   const tone = TONES[entry.tone]
   const Icon = entry.tone === 'rejected' ? X : entry.incoming ? CirclePlus : ShoppingCart
   return (
-    <div className="row sep flex-wrap py-[14px]">
+    <div className={cn('row sep flex-wrap py-[14px]', fresh && 'flash')}>
       <div className="ic" style={tone.icon}>
         <Icon className="size-6" strokeWidth={1.8} aria-hidden />
       </div>
@@ -99,7 +102,9 @@ function HistoryRow({ entry }: { entry: Entry }) {
         </div>
         <div className="mut mt-0.5 text-[13px]">{formatRubApprox(entry.amountZat)}</div>
       </div>
-      <span className={cn('pill min-w-[120px] justify-center', tone.pill)}>{entry.label}</span>
+      <Swap value={entry.label} className={cn('pill min-w-[120px] justify-center', tone.pill)}>
+        {entry.label}
+      </Swap>
     </div>
   )
 }
@@ -107,7 +112,7 @@ function HistoryRow({ entry }: { entry: Entry }) {
 /** «История» без фонда в адресе: открывает историю первого фонда пользователя. */
 export function HistoryRedirect() {
   const fundsQuery = useQuery(fundsOptions)
-  if (fundsQuery.isPending) return <Skeleton className="h-64" />
+  if (fundsQuery.isPending) return <DetailSkeleton blocks={[256]} />
   if (fundsQuery.isError) return <Alert variant="destructive">{errorText(fundsQuery.error)}</Alert>
   const first = fundsQuery.data.items[0]
   return first ? <Navigate to="/funds/$fundId/history" params={{ fundId: first.id }} replace /> : <Navigate to="/funds" replace />
@@ -115,7 +120,7 @@ export function HistoryRedirect() {
 
 /** Экран «История» — фильтры-чипсы и группировка по дням, разметка по макету. */
 export function HistoryPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/history' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/history' })
   const [filter, setFilter] = useState<Filter>('Все')
   const txQuery = useInfiniteQuery(transactionsInfiniteOptions(fundId))
   const proposalsQuery = useQuery(proposalsOptions(fundId))
@@ -151,15 +156,16 @@ export function HistoryPage() {
     else groups.push({ label, rows: [entry] })
   }
   const loading = txQuery.isPending || proposalsQuery.isPending
+  const fresh = useFreshKeys(entries.map((e) => e.key), 'head', !loading)
 
   return (
-    <div>
+    <div className="stagger">
       <div className="mb-6">
         <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">История</h1>
         <p className="mut mt-1.5 text-[15px]">Все пополнения и расходы фонда</p>
       </div>
 
-      <div className="flex flex-wrap items-start gap-6">
+      <div className="stagger no-enter flex flex-wrap items-start gap-6">
         <div className="card min-w-0 flex-[1_1_560px] !p-[24px_28px_12px]">
           <div role="group" aria-label="Фильтр операций" className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
@@ -168,17 +174,22 @@ export function HistoryPage() {
               </button>
             ))}
           </div>
-          {loading && <Skeleton className="mt-5 h-40" />}
-          {txQuery.isError && <Alert variant="destructive" className="mt-5">{errorText(txQuery.error)}</Alert>}
-          {items.length === 0 && !loading && <p className="py-4 text-sm text-muted-foreground">Операций в этом фильтре нет.</p>}
-          {groups.map((group) => (
-            <div key={group.label}>
-              <h2 className="mut mb-0.5 mt-[22px] text-[13px] font-bold uppercase tracking-[0.04em]">{group.label}</h2>
-              {group.rows.map((entry) => (
-                <HistoryRow key={entry.key} entry={entry} />
+          <Loadable pending={loading} skeleton={<Skeleton className="mt-5 h-40" />}>
+            {() => (
+              <>
+              {txQuery.isError && <Alert variant="destructive" className="mt-5">{errorText(txQuery.error)}</Alert>}
+              {items.length === 0 && !loading && <p className="py-4 text-sm text-muted-foreground">Операций в этом фильтре нет.</p>}
+              {groups.map((group) => (
+                <div key={group.label} className="stagger-fade">
+                  <h2 className="mut mb-0.5 mt-[22px] text-[13px] font-bold uppercase tracking-[0.04em]">{group.label}</h2>
+                  {group.rows.map((entry) => (
+                    <HistoryRow key={entry.key} entry={entry} fresh={fresh.has(entry.key)} />
+                  ))}
+                </div>
               ))}
-            </div>
-          ))}
+              </>
+            )}
+          </Loadable>
           {txQuery.hasNextPage && (
             <button type="button" className="btn btn-bo my-4" onClick={() => void txQuery.fetchNextPage()} disabled={txQuery.isFetchingNextPage}>
               Показать ещё

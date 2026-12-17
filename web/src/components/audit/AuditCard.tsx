@@ -3,6 +3,7 @@ import { ScrollText, ShieldCheck, ShieldX } from 'lucide-react'
 import { fundOptions, verifyAudit, type AuditVerification } from '../../api/queries'
 import { errorText } from '../../api/errors'
 import { cn } from '../../lib/utils'
+import { Swap } from '../ui/motion'
 
 /**
  * Проверка целостности журнала действий (GET /funds/{id}/audit/verify), карточка «Журнал в порядке» из макета.
@@ -17,18 +18,18 @@ export function AuditCard({ fundId }: { fundId: string }) {
   const broken = result !== undefined && !result.valid
 
   return (
-    <section className={cn('card', broken ? 'border-[#F3C5BC] bg-[#FFF3F0]' : 'border-[#CDE6D5] bg-[#F0F9F3]')}>
+    <section className={cn('card transition-colors duration-300', broken ? 'border-[#F3C5BC] bg-[#FFF3F0]' : 'border-[#CDE6D5] bg-[#F0F9F3]')}>
       <div className="row gap-3">
-        <span className="ic text-white" style={{ background: broken ? '#A5200F' : '#13804A' }}>
+        <Swap value={broken ? 'broken' : result ? 'ok' : 'idle'} className="ic text-white" style={{ background: broken ? '#A5200F' : '#13804A' }}>
           {broken ? <ShieldX className="size-6" strokeWidth={1.8} aria-hidden /> : result ? <ShieldCheck className="size-6" strokeWidth={1.8} aria-hidden /> : <ScrollText className="size-6" strokeWidth={1.8} aria-hidden />}
-        </span>
+        </Swap>
         <div>
           <h2 className="text-[17px] font-extrabold">{broken ? 'Журнал нарушен' : result ? 'Журнал в порядке' : 'Журнал действий'}</h2>
           <p className="mut mt-0.5 text-[13px]">{result ? 'Проверено только что' : 'Проверка ещё не запускалась'}</p>
         </div>
       </div>
       {result && (
-        <div className="row mt-[18px] justify-between text-[15px]">
+        <div className="row enter mt-[18px] justify-between text-[15px]">
           <span className="mut">{broken ? 'Первая нарушенная запись' : 'Записей в цепочке'}</span>
           <b>{broken ? `№ ${result.broken_seq ?? '—'}` : result.entries}</b>
         </div>
@@ -41,7 +42,7 @@ export function AuditCard({ fundId }: { fundId: string }) {
         {mutation.isPending ? 'Проверяем…' : result ? 'Проверить заново' : 'Проверить'}
       </button>
       {mutation.isError && (
-        <p role="alert" className="mt-2.5 text-[13px] font-medium text-destructive">
+        <p role="alert" className="shake mt-2.5 text-[13px] font-medium text-destructive">
           {errorText(mutation.error)}
         </p>
       )}

@@ -1,4 +1,5 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { usePrefersReducedMotion } from '../../lib/motion/hooks'
 import { formatZatAmount, formatZec } from '../../lib/money'
 import type { ChartRow } from '../../lib/analytics'
 
@@ -34,10 +35,16 @@ function ChartTooltip({ active, payload, keys }: { active?: boolean; payload?: T
   )
 }
 
+/** Рисование графиков при показе и смене данных; при «уменьшить движение» сразу готовый график. */
+function useDraw(): { isAnimationActive: boolean; animationDuration: number; animationEasing: 'ease-out' } {
+  return { isAnimationActive: !usePrefersReducedMotion(), animationDuration: 650, animationEasing: 'ease-out' }
+}
+
 const margin = { top: 8, right: 8, bottom: 0, left: 0 }
 const axisProps = { tick: { fill: AXIS, fontSize: 12 }, tickLine: false, axisLine: false } as const
 
 export function BalanceChart({ rows }: { rows: ChartRow[] }) {
+  const draw = useDraw()
   return (
     <ResponsiveContainer width="100%" height={260}>
       <AreaChart data={rows} margin={margin}>
@@ -51,13 +58,14 @@ export function BalanceChart({ rows }: { rows: ChartRow[] }) {
         <XAxis dataKey="label" {...axisProps} minTickGap={24} />
         <YAxis {...axisProps} width={64} tickFormatter={tick} />
         <Tooltip content={<ChartTooltip keys={[{ field: 'balanceZat', label: 'Остаток', color: GREEN }]} />} />
-        <Area type="monotone" dataKey="balance" stroke={GREEN} strokeWidth={2.5} fill="url(#balance-fill)" isAnimationActive={false} />
+        <Area type="monotone" dataKey="balance" stroke={GREEN} strokeWidth={2.5} fill="url(#balance-fill)" {...draw} />
       </AreaChart>
     </ResponsiveContainer>
   )
 }
 
 export function FlowChart({ rows }: { rows: ChartRow[] }) {
+  const draw = useDraw()
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart data={rows} margin={margin} barCategoryGap="8%" barGap={1}>
@@ -76,14 +84,15 @@ export function FlowChart({ rows }: { rows: ChartRow[] }) {
           }
         />
         <Legend iconType="circle" wrapperStyle={{ fontSize: 13 }} />
-        <Bar dataKey="inflow" name="Поступления" fill={GREEN} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-        <Bar dataKey="outflow" name="Расходы" fill={ORANGE} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="inflow" name="Поступления" fill={GREEN} radius={[3, 3, 0, 0]} {...draw} />
+        <Bar dataKey="outflow" name="Расходы" fill={ORANGE} radius={[3, 3, 0, 0]} {...draw} />
       </BarChart>
     </ResponsiveContainer>
   )
 }
 
 export function FeesChart({ rows }: { rows: ChartRow[] }) {
+  const draw = useDraw()
   return (
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={rows} margin={margin} barCategoryGap="12%">
@@ -91,7 +100,7 @@ export function FeesChart({ rows }: { rows: ChartRow[] }) {
         <XAxis dataKey="label" {...axisProps} minTickGap={24} />
         <YAxis {...axisProps} width={64} tickFormatter={tick} />
         <Tooltip cursor={{ fill: '#F1F5F2' }} content={<ChartTooltip keys={[{ field: 'feesZat', label: 'Комиссии', color: PURPLE }]} />} />
-        <Bar dataKey="fees" name="Комиссии" fill={PURPLE} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="fees" name="Комиссии" fill={PURPLE} radius={[3, 3, 0, 0]} {...draw} />
       </BarChart>
     </ResponsiveContainer>
   )

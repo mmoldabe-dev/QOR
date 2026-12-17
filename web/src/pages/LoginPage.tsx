@@ -38,14 +38,14 @@ export function LoginPage() {
               Email
             </label>
             <input id="email" className="f" type="email" autoComplete="email" placeholder="name@example.com" {...form.register('email')} />
-            {form.formState.errors.email && <p className="mt-1 text-xs text-destructive">{form.formState.errors.email.message}</p>}
+            {form.formState.errors.email && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.email.message}</p>}
           </div>
           <div className="mt-[18px]">
             <label className="l" htmlFor="password">
               Пароль
             </label>
             <input id="password" className="f" type="password" autoComplete="current-password" placeholder="Ваш пароль" {...form.register('password')} />
-            {form.formState.errors.password && <p className="mt-1 text-xs text-destructive">{form.formState.errors.password.message}</p>}
+            {form.formState.errors.password && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.password.message}</p>}
           </div>
           {mutation.isError && (
             <div className="mt-4">

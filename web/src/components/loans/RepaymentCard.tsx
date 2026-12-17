@@ -16,6 +16,7 @@ import type { components } from '../../api/types.gen'
 import { Amount } from '../money/Amount'
 import { Alert, Spinner } from '../ui/feedback'
 import { EmptyState, ErrorState, ListSkeleton, Note } from '../ui/states'
+import { useFreshKeys } from '../../lib/motion/hooks'
 
 type Loan = components['schemas']['Loan']
 
@@ -121,14 +122,14 @@ function RepaymentForm({ loan, fundId, repayments, isBorrower }: { loan: Loan; f
               Txid пополнения
             </label>
             <input id="repay-txid" className="f mono !text-[13px]" autoComplete="off" {...form.register('txid')} />
-            {errors.txid && <p role="alert" className="mt-1 text-xs text-destructive">{errors.txid.message}</p>}
+            {errors.txid && <p role="alert" className="shake mt-1 text-xs text-destructive">{errors.txid.message}</p>}
           </div>
           <div>
             <label className="l" htmlFor="repay-index">
               Выход
             </label>
             <input id="repay-index" className="f" inputMode="numeric" {...form.register('outputIndex')} />
-            {errors.outputIndex && <p role="alert" className="mt-1 text-xs text-destructive">{errors.outputIndex.message}</p>}
+            {errors.outputIndex && <p role="alert" className="shake mt-1 text-xs text-destructive">{errors.outputIndex.message}</p>}
           </div>
         </div>
       )}
@@ -143,7 +144,7 @@ function RepaymentForm({ loan, fundId, repayments, isBorrower }: { loan: Loan; f
           </button>
         </div>
         <input id="repay-amount" className="f mt-1.5" inputMode="decimal" placeholder="0,00" {...form.register('amount')} />
-        {errors.amount ? <p role="alert" className="mt-1 text-xs text-destructive">{errors.amount.message}</p> : <p className="mut mt-1.5 text-[13px]">Не больше остатка долга: <Amount zat={loan.outstanding_zat} size="sm" /></p>}
+        {errors.amount ? <p role="alert" className="shake mt-1 text-xs text-destructive">{errors.amount.message}</p> : <p className="mut mt-1.5 text-[13px]">Не больше остатка долга: <Amount zat={loan.outstanding_zat} size="sm" /></p>}
       </div>
 
       {mutation.isError && <RepaymentError error={mutation.error} />}
@@ -159,15 +160,16 @@ function RepaymentForm({ loan, fundId, repayments, isBorrower }: { loan: Loan; f
 export function RepaymentCard({ loan, fundId, canRecord, isBorrower }: { loan: Loan; fundId: string; canRecord: boolean; isBorrower: boolean }) {
   const query = useInfiniteQuery(loanRepaymentsInfiniteOptions(loan.id))
   const repayments = flattenPages(query.data)
+  const fresh = useFreshKeys(repayments.map((r) => r.id), 'head', query.isSuccess)
   return (
     <section className="card">
       <h2 className="text-xl font-extrabold">Возвраты</h2>
       {query.isPending && <div className="mt-3"><ListSkeleton rows={2} className="h-12" /></div>}
       {query.isError && <div className="mt-3"><ErrorState error={query.error} onRetry={() => void query.refetch()} /></div>}
       {query.isSuccess && repayments.length === 0 && <div className="mt-3"><EmptyState title="Возвратов пока нет" text="Когда заёмщик вернёт деньги, их можно засчитать ниже." /></div>}
-      <div className="mt-2">
+      <div className="stagger-fade mt-2">
         {repayments.map((r) => (
-          <div key={r.id} className="row sep flex-wrap py-3">
+          <div key={r.id} className={cn('row sep flex-wrap py-3', fresh.has(r.id) && 'flash')}>
             <div className="min-w-0 flex-[1_1_180px]">
               <Amount zat={r.amount_zat} className="font-extrabold" />
               <div className="mut text-[13px]">{formatDateTime(r.created_at)}</div>

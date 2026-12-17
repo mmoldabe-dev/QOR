@@ -5,11 +5,19 @@ import type { ComponentType } from 'react'
 import { balanceOptions, fundsOptions, membersOptions, proposalsOptions, transactionsOptions, meOptions } from '../api/queries'
 import { VoteButtonsInline } from '../components/proposal/VoteButtonsInline'
 import { Skeleton } from '../components/ui/feedback'
+import { ExitItem, Reveal, Swap } from '../components/ui/motion'
+import { Loadable } from '../components/ui/states'
+import { BarFill } from '../components/money/ProgressBar'
+import { Amount } from '../components/money/Amount'
+import { useCountUp, useExitingItems, useFreshKeys } from '../lib/motion/hooks'
 import { Avatar } from '../lib/avatars'
 import { formatDateShort, formatDayTime } from '../lib/dates'
 import { formatRubApprox, formatZec, sumZat } from '../lib/money'
 import { FundHeader } from '../components/fund/FundHeader'
+import type { components } from '../api/types.gen'
 import { cn } from '../lib/utils'
+
+type Fund = components['schemas']['Fund']
 
 /**
  * Главная страница — дашборд фонда, разметка по макету «Главная: Поездка в горы».
@@ -23,29 +31,47 @@ function Rub({ zat }: { zat: string }) {
   return <span className="mut mt-0.5 block text-[13px] max-md:text-[11px]">{formatRubApprox(zat)}</span>
 }
 
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-[76px] rounded-[22px] md:h-[72px]" />
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="min-w-0 flex-[1_1_560px] space-y-[22px]">
+          <Skeleton className="h-56 rounded-[26px]" />
+          <Skeleton className="h-40 rounded-[20px]" />
+          <Skeleton className="h-52 rounded-[20px]" />
+        </div>
+        <div className="flex w-full min-w-[260px] flex-col gap-[18px] max-md:hidden lg:w-[320px] lg:flex-none">
+          <Skeleton className="h-36 rounded-[20px]" />
+          <Skeleton className="h-20 rounded-[20px]" />
+          <Skeleton className="h-36 rounded-[20px]" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function DashboardPage() {
   const meQuery = useQuery(meOptions)
   const guest = !meQuery.data
   const fundsQuery = useQuery(fundsOptions)
 
-  if (fundsQuery.isPending) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-16" />
-        <Skeleton className="h-56" />
-        <Skeleton className="h-40" />
-      </div>
-    )
-  }
+  return (
+    <Loadable pending={fundsQuery.isPending} skeleton={<DashboardSkeleton />}>
+      {() => <DashboardContent guest={guest} funds={fundsQuery.data?.items} failed={fundsQuery.isError} />}
+    </Loadable>
+  )
+}
 
-  if (fundsQuery.isError && guest) {
+function DashboardContent({ guest, funds, failed }: { guest: boolean; funds: Fund[] | undefined; failed: boolean }) {
+  if (failed && guest) {
     return <GuestLanding />
   }
 
-  const fund = fundsQuery.data?.items[0]
+  const fund = funds?.[0]
   if (!fund) {
     return (
-      <div className="card mx-auto max-w-xl p-8 text-center">
+      <div className="card enter mx-auto max-w-xl p-8 text-center">
         <p className="text-lg font-extrabold">Фондов пока нет</p>
         <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
           Создайте общий фонд, пригласите участников по ссылке — и решайте траты коллективной подписью.
@@ -59,15 +85,21 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {guest && <GuestBanner />}
-      <FundHeader fundId={fund.id} heading="h1" />
+      {guest && (
+        <Reveal>
+          <GuestBanner />
+        </Reveal>
+      )}
+      <Reveal>
+        <FundHeader fundId={fund.id} heading="h1" />
+      </Reveal>
       <div className="flex flex-wrap items-start gap-6">
-        <div className="min-w-0 flex-[1_1_560px] space-y-[22px]">
+        <div className="stagger min-w-0 flex-[1_1_560px] space-y-[22px]">
           <BalanceCard fundId={fund.id} guest={guest} />
           <ApprovalsCard fundId={fund.id} guest={guest} />
           <RecentCard fundId={fund.id} />
         </div>
-        <aside className="flex w-full min-w-[260px] flex-col gap-[18px] max-md:min-w-0 max-md:flex-row max-md:gap-3 lg:w-[320px] lg:flex-none">
+        <aside className="stagger flex w-full min-w-[260px] flex-col gap-[18px] max-md:min-w-0 max-md:flex-row max-md:gap-3 lg:w-[320px] lg:flex-none">
           <MembersCardCompact fundId={fund.id} />
           <ZcashCard />
           <GoalCard fundId={fund.id} kind={fund.type} startsAt={fund.created_at} endsAt={fund.ends_at ?? null} />
@@ -133,15 +165,7 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
         ) : balanceQuery.isError || !b ? (
           <p className="mt-2 text-white/85">Кошелёк фонда ещё не создан — пройдите церемонию ключа.</p>
         ) : (
-          <>
-            <div className="mt-1.5 text-[38px] font-extrabold tracking-[-0.02em] md:text-[56px] md:tracking-[-0.025em]">
-              {formatZec(sumZat([b.available_zat, b.pots_zat, b.outgoing_hold_zat, b.guarantee_hold_zat]), { trimTrailingZeros: true })} ZEC
-            </div>
-            <div className="mt-1 text-[15px] font-medium opacity-85 md:text-[17px]">
-              {formatRubApprox(sumZat([b.available_zat, b.pots_zat, b.outgoing_hold_zat, b.guarantee_hold_zat]))}
-              <span className="ml-3 opacity-75">Доступно {short(b.available_zat)}</span>
-            </div>
-          </>
+          <BalanceFigures total={sumZat([b.available_zat, b.pots_zat, b.outgoing_hold_zat, b.guarantee_hold_zat])} available={b.available_zat} />
         )}
 
         <div className="mt-5 flex gap-2 md:mt-[26px] md:flex-wrap md:gap-[14px]">
@@ -182,6 +206,24 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
   )
 }
 
+/** Итог и «доступно»: при изменении баланса числа докручиваются, рубли идут за ними. */
+function BalanceFigures({ total, available }: { total: bigint; available: string }) {
+  const shown = useCountUp(total)
+  return (
+    <>
+      <div className="mt-1.5 text-[38px] font-extrabold tracking-[-0.02em] tabular-nums md:text-[56px] md:tracking-[-0.025em]">
+        {formatZec(shown, { trimTrailingZeros: true })} ZEC
+      </div>
+      <div className="mt-1 text-[15px] font-medium opacity-85 md:text-[17px]">
+        {formatRubApprox(shown)}
+        <span className="ml-3 opacity-75">
+          Доступно <Amount zat={available} withUnit={false} animate className="!text-[1em]" />
+        </span>
+      </div>
+    </>
+  )
+}
+
 const RECENT_ICONS = [ShoppingCart, TrainFront]
 
 function short(zat: string): string {
@@ -192,6 +234,8 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
   const proposalsQuery = useQuery(proposalsOptions(fundId))
   const membersQuery = useQuery(membersOptions(fundId))
   const voting = (proposalsQuery.data?.items ?? []).filter((p) => p.status === 'voting').slice(0, 3)
+  const fresh = useFreshKeys(voting.map((p) => p.id), 'head', proposalsQuery.isSuccess)
+  const rows = useExitingItems(voting, (p) => p.id)
   const nameOf = (memberId: string) => membersQuery.data?.items.find((m) => m.id === memberId)?.name ?? 'Участник'
 
   return (
@@ -219,10 +263,10 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
       {voting.length === 0 ? (
         <p className="py-3 text-sm text-muted-foreground">Нет расходов на голосовании. Трата появляется только после заявки.</p>
       ) : (
-        voting.map((p, index) => {
+        rows.map(({ item: p, key, exiting }, index) => {
           const Icon = APPROVAL_ICONS[index % APPROVAL_ICONS.length] as ComponentType<{ className?: string; strokeWidth?: number }>
           return (
-            <div key={p.id}>
+            <ExitItem key={key} exiting={exiting} className={cn(fresh.has(p.id) && 'enter flash')}>
               {index > 0 && <div className="sep" />}
               <div className="row flex-wrap py-[14px] max-md:flex-nowrap max-md:gap-3 max-md:py-[11px]">
                 <div className="ic max-md:!size-[42px] max-md:!rounded-xl" style={{ background: '#FDE6D2', color: '#B54708' }}>
@@ -246,7 +290,7 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
                 </div>
                 <VoteButtonsInline fundId={fundId} proposalId={p.id} version={p.version} guest={guest} />
               </div>
-            </div>
+            </ExitItem>
           )
         })
       )}
@@ -258,6 +302,7 @@ function RecentCard({ fundId }: { fundId: string }) {
   const txQuery = useQuery(transactionsOptions(fundId))
   const proposalsQuery = useQuery(proposalsOptions(fundId))
   const items = txQuery.data?.items.slice(0, 4) ?? []
+  const fresh = useFreshKeys(items.map((tx) => tx.txid), 'head', txQuery.isSuccess)
   return (
     <section className="card !p-[14px_14px_4px] md:!p-[22px_24px_8px]">
       <div className="row mb-1.5 flex-wrap justify-between">
@@ -285,7 +330,7 @@ function RecentCard({ fundId }: { fundId: string }) {
                 : 'Ошибка'
         const chipClass = tx.status === 'pending' ? 'pill pill-soft' : tx.status === 'failed' ? 'pill pill-warn' : 'pill'
         return (
-          <div key={tx.txid} className="row sep flex-wrap py-[14px] max-md:flex-nowrap max-md:gap-3 max-md:py-[11px]">
+          <div key={tx.txid} className={cn('row sep flex-wrap py-[14px] max-md:flex-nowrap max-md:gap-3 max-md:py-[11px]', fresh.has(tx.txid) && 'enter flash')}>
             <div className="ic max-md:!size-[42px] max-md:!rounded-xl" style={incoming ? { background: '#DDF3E4', color: '#13683A' } : { background: '#E9F0EE', color: '#3A5A50' }}>
               <Icon className="size-6" strokeWidth={1.8} />
             </div>
@@ -304,7 +349,7 @@ function RecentCard({ fundId }: { fundId: string }) {
               </div>
               <Rub zat={tx.amount_zat} />
             </div>
-            <span className={cn(chipClass, 'min-w-[104px] justify-center max-md:h-[26px] max-md:min-w-0 max-md:px-2 max-md:text-[11px]')}>
+            <Swap value={chip} className={cn(chipClass, 'min-w-[104px] justify-center max-md:h-[26px] max-md:min-w-0 max-md:px-2 max-md:text-[11px]')}>
               <Check className="size-[14px]" strokeWidth={2.6} aria-hidden />
               {chip === 'Пополнение' ? (
                 <>
@@ -314,7 +359,7 @@ function RecentCard({ fundId }: { fundId: string }) {
               ) : (
                 chip
               )}
-            </span>
+            </Swap>
           </div>
         )
       })}
@@ -335,7 +380,7 @@ function MembersCardCompact({ fundId }: { fundId: string }) {
           <ChevronRight className="size-5 md:hidden" strokeWidth={1.8} aria-hidden />
         </Link>
       </div>
-      <div className="mt-[18px] flex flex-wrap gap-[10px] max-md:mt-3 max-md:gap-0">
+      <div className="stagger mt-[18px] flex flex-wrap gap-[10px] max-md:mt-3 max-md:gap-0">
         {members.slice(0, 5).map((m, index) => (
           <Avatar key={m.id} name={m.name} size="lg" className={cn('max-md:-ml-2 max-md:!size-[34px] max-md:!text-[11px] max-md:first:ml-0', index >= 3 && 'max-md:hidden')} />
         ))}
@@ -439,7 +484,7 @@ function GoalCard({
         </div>
       </div>
       <div role="img" aria-label={`Прошло ${progress} процентов срока`} className="mt-[18px] h-3 overflow-hidden rounded-full bg-[#E6ECE7]">
-        <div className="h-full rounded-full bg-[#13804A]" style={{ width: `${progress}%` }} />
+        <BarFill percent={progress} />
       </div>
       <div className="row justify-between mt-3 text-[14px]">
         <span>

@@ -12,13 +12,14 @@ import { loadSigner } from '../lib/signer/signer'
 import { downloadBackup, saveKeyShare, unlockKeyShare } from '../lib/keys/vault'
 import { clearKeygenState, getKeygenState, setKeygenState } from '../lib/keys/keygen-state'
 import { Alert, Spinner } from '../components/ui/feedback'
+import { SuccessCheck, Swap } from '../components/ui/motion'
 import { cn } from '../lib/utils'
 
 const STAGES = ['Приглашения', 'Раунд 1', 'Раунд 2', 'Готово'] as const
 
 /** Экран «Создание ключа» — церемония DKG по макету: степпер, участники, действия раундов. */
 export function KeygenPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/keygen' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/keygen' })
   const fundQuery = useQuery(fundOptions(fundId))
   const fund = fundQuery.data
   const sessionQuery = useQuery({
@@ -132,7 +133,7 @@ export function KeygenPage() {
   return (
     <div>
       <div className="flex flex-wrap items-start gap-6">
-        <div className="card min-w-0 flex-[1_1_480px] p-7">
+        <div className="card enter min-w-0 flex-[1_1_480px] p-7">
           <div className="flex flex-wrap gap-2.5">
             {STAGES.map((label, index) => {
               const filled = index < stage
@@ -140,7 +141,7 @@ export function KeygenPage() {
               return (
                 <div key={label} className="min-w-[100px] flex-[1_1_120px]">
                   <div
-                    className="h-1.5 rounded-full"
+                    className="h-1.5 rounded-full transition-[background-color] duration-300 ease-out"
                     style={current ? { background: '#13804A' } : { background: filled ? '#13804A' : '#D5DED7' }}
                   />
                   <div className={cn('mt-2 text-[13px] font-bold', filled || current ? 'text-[#14231C]' : 'text-[#5B6B62]')}>
@@ -167,7 +168,7 @@ export function KeygenPage() {
                     {nameOf(p.member_id)}
                     {p.member_id === myMember?.id && ' (вы)'}
                   </div>
-                  <span className={cn('pill', sent ? '' : 'bg-[#ECEFEC] text-[#3A4A41]')}>
+                  <Swap value={sent} className={cn('pill', sent ? '' : 'bg-[#ECEFEC] text-[#3A4A41]')}>
                     {sent ? (
                       <>
                         <Check className="size-[14px]" strokeWidth={2.4} />
@@ -179,7 +180,7 @@ export function KeygenPage() {
                         Ожидает
                       </>
                     )}
-                  </span>
+                  </Swap>
                 </div>
               )
             })}
@@ -232,9 +233,9 @@ export function KeygenPage() {
           )}
 
           {done && (
-            <div className="mt-5 space-y-3">
+            <div className="enter mt-5 space-y-3">
               <div className="row gap-2.5 rounded-2xl border border-[#CDE6D5] bg-[#F0F9F3] p-4 text-[15px] font-bold text-[#0F5C3A]">
-                <Check className="size-5" strokeWidth={2.4} />
+                <SuccessCheck className="size-6 flex-none" label="Ключ создан" />
                 Ключ создан, фонд активен. Доля сохранена в этом браузере.
               </div>
               <div className="flex flex-wrap gap-3">

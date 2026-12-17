@@ -5,6 +5,8 @@ import { fundsOptions, meOptions } from '../api/queries'
 import { KeyShareActions, useFreshKeyShareStatus } from '../components/keys/KeyShare'
 import { Avatar } from '../lib/avatars'
 import { useLogout } from '../components/layout/shells'
+import { Skeleton } from '../components/ui/feedback'
+import { Swap } from '../components/ui/motion'
 
 /** Экран «Профиль» — аккаунт, ключи подписи по фондам, сессия. Разметка по макету. */
 export function ProfilePage() {
@@ -16,7 +18,7 @@ export function ProfilePage() {
     return (
       <div>
         <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Профиль</h1>
-        <div className="card mt-6 h-24 animate-pulse bg-[#EEF2EF]" />
+        <Skeleton className="mt-6 h-24 rounded-[20px]" />
       </div>
     )
   }
@@ -45,13 +47,13 @@ export function ProfilePage() {
   const me = meQuery.data
 
   return (
-    <div>
+    <div className="stagger">
       <div className="mb-6">
         <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Профиль</h1>
         <p className="mut mt-1.5 text-[15px]">Ваш аккаунт и ключи</p>
       </div>
 
-      <div className="flex max-w-[760px] flex-col gap-5">
+      <div className="stagger no-enter flex max-w-[760px] flex-col gap-5">
         <section className="card row flex-wrap !p-7 !gap-5">
           <Avatar name={me.name} size="lg" className="!size-[72px] !text-2xl" />
           <div className="min-w-0 flex-[1_1_200px]">
@@ -117,15 +119,15 @@ function KeyFundRow({ fundId, name }: { fundId: string; name: string }) {
     <div className="row sep flex-wrap justify-between py-[14px]">
       <b className="text-base">{name}</b>
       {status === 'none' ? (
-        <span className="pill" style={{ background: '#FDEBD0', color: '#8A4B05' }}>
+        <Swap value={status} className="pill" style={{ background: '#FDEBD0', color: '#8A4B05' }}>
           <Clock3 className="size-[14px]" strokeWidth={2.2} />
           Ключа нет в этом браузере
-        </span>
+        </Swap>
       ) : (
-        <span className="pill">
+        <Swap value={status} className="pill">
           <Check className="size-[14px]" strokeWidth={2.6} />
           {status === 'unlocked' ? 'Ключ разблокирован' : 'Ключ на этом устройстве'}
-        </span>
+        </Swap>
       )}
       <KeyShareActions fundId={fundId} />
     </div>

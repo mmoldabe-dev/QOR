@@ -1,5 +1,6 @@
-import { createRootRoute, Outlet, redirect } from '@tanstack/react-router'
+import { createRootRoute, createRoute, Outlet, redirect } from '@tanstack/react-router'
 import { meOptions } from '../../api/queries'
+import { AppShell } from '../../components/layout/shells'
 import { usePageTitle } from '../page-title'
 import { queryClient } from '../query-client'
 
@@ -9,6 +10,22 @@ function Root() {
 }
 
 export const rootRoute = createRootRoute({ component: Root })
+
+/**
+ * Оболочка приложения живёт одной на все экраны внутри неё: сайдбар и шапка фонда не пересоздаются
+ * при переходах, поэтому не мигают и дают плавный индикатор вкладок. Сессию узнаём до показа,
+ * чтобы вошедший не видел лендинг, а гость мигающую панель.
+ */
+export const shellRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'shell',
+  beforeLoad: async () => {
+    // Гость уже известен: не ходим за сессией при каждом переходе
+    if (queryClient.getQueryState(meOptions.queryKey)?.status === 'error') return
+    await queryClient.ensureQueryData(meOptions).catch(() => undefined)
+  },
+  component: AppShell,
+})
 
 /** Мутационные страницы требуют сессии; 401 уводит на /login с возвратом. */
 export async function requireSession({ location }: { location: { href: string } }): Promise<void> {

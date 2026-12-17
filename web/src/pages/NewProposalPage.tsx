@@ -8,8 +8,8 @@ import { cn } from '../lib/utils'
 
 /** Экран «Отправить»: новая заявка любого вида, кроме выплаты при закрытии (её создаёт экран закрытия). */
 export function NewProposalPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/proposals/new' })
-  const search = useSearch({ from: '/funds/$fundId/proposals/new' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/proposals/new' })
+  const search = useSearch({ from: '/shell/funds/$fundId/proposals/new' })
   const navigate = useNavigate()
   const { fund, fundQuery, canTransact, role } = useFundContext(fundId)
   const kind: NewProposalKind = search.kind ?? 'spend'
@@ -18,7 +18,7 @@ export function NewProposalPage() {
     void navigate({ to: '/funds/$fundId/proposals/new', params: { fundId }, search: { kind: next }, replace: true })
 
   return (
-    <div>
+    <div className="stagger">
       <PageHeader
         back={
           <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk">

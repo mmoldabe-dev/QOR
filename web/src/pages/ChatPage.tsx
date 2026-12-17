@@ -12,6 +12,7 @@ import { Alert, Skeleton, Spinner } from '../components/ui/feedback'
 import { Avatar } from '../lib/avatars'
 import {
   bodyLength,
+  claimedTwins,
   CHAT_RATE_LIMIT,
   dayLabel,
   groupByDate,
@@ -26,6 +27,7 @@ import {
 import { chatUnread } from '../lib/chat-unread'
 import { useFundMembers, type FundMembers } from '../lib/members'
 import { cn } from '../lib/utils'
+import { useFreshKeys } from '../lib/motion/hooks'
 
 const STICK_THRESHOLD_PX = 96
 const GROUP_GAP_MS = 5 * 60_000
@@ -38,18 +40,15 @@ function itemAuthor(item: ChatItem): string {
 function itemTime(item: ChatItem): string {
   return item.pending ? item.createdAt : item.created_at
 }
-function itemKey(item: ChatItem): string {
-  return item.pending ? item.tempId : item.id
-}
 
-function Bubble({ item, mine, showAuthor, directory }: { item: ChatItem; mine: boolean; showAuthor: boolean; directory: FundMembers }) {
+function Bubble({ item, mine, showAuthor, fresh, directory }: { item: ChatItem; mine: boolean; showAuthor: boolean; fresh: boolean; directory: FundMembers }) {
   const name = directory.nameOf(itemAuthor(item))
   return (
-    <div className={cn('flex items-end gap-2', mine ? 'justify-end' : 'justify-start', showAuthor ? 'mt-3' : 'mt-1')} data-testid="chat-message">
+    <div className={cn('flex items-end gap-2', mine ? 'justify-end' : 'justify-start', showAuthor ? 'mt-3' : 'mt-1', fresh && 'enter')} data-testid="chat-message">
       {!mine && (showAuthor ? <Avatar name={name} size="sm" /> : <span className="size-9 flex-none" aria-hidden />)}
       <div
         className={cn(
-          'max-w-[82%] rounded-[18px] px-3.5 py-2 text-[15px] leading-[1.45] md:max-w-[70%]',
+          'max-w-[82%] rounded-[18px] px-3.5 py-2 text-[15px] leading-[1.45] transition-opacity duration-200 md:max-w-[70%]',
           mine ? 'rounded-br-md bg-[#13804A] text-white' : 'rounded-bl-md bg-[#F1F5F2] text-[#14231C]',
           item.pending && 'opacity-60',
         )}
@@ -66,7 +65,7 @@ function Bubble({ item, mine, showAuthor, directory }: { item: ChatItem; mine: b
 
 /** Экран «Чат фонда»: история вглубь, живые сообщения, отправка с откатом при ошибке. */
 export function ChatPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/chat' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/chat' })
   const directory = useFundMembers(fundId)
   const query = useInfiniteQuery(chatInfiniteOptions(fundId))
   const [pending, setPending] = useState<PendingMessage[]>([])
@@ -75,6 +74,8 @@ export function ChatPage() {
   const [blockedUntil, setBlockedUntil] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [unseen, setUnseen] = useState(0)
+  // Ключ пузыря переживает отправку: tempId остаётся за подтверждённым сообщением, оно не пересоздаётся и не мигает
+  const [aliases, setAliases] = useState<ReadonlyMap<string, string>>(new Map())
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const stuckRef = useRef(true)
@@ -85,6 +86,10 @@ export function ChatPage() {
   const meId = directory.me?.id
   const messages = flattenPages(query.data)
   const items = useMemo(() => mergeMessages(messages, pending, meId), [messages, pending, meId])
+  const twins = claimedTwins(messages, pending, meId)
+  if ([...twins].some(([id, temp]) => aliases.get(id) !== temp)) setAliases(new Map([...aliases, ...twins]))
+  const itemKey = (item: ChatItem): string => (item.pending ? item.tempId : (aliases.get(item.id) ?? item.id))
+  const fresh = useFreshKeys(items.map(itemKey), 'tail', query.isSuccess)
   const groups = useMemo(() => groupByDate(items, itemTime), [items])
 
   // Открытый чат прочитан: бейдж на вкладке не копится
@@ -180,6 +185,7 @@ export function ChatPage() {
     void postChatMessage(fundId, body, freshIdempotencyKey())
       .then((message) => {
         queryClient.setQueryData(chatInfiniteOptions(fundId).queryKey, (data) => prependMessage(data, message))
+        setAliases((map) => new Map(map).set(message.id, tempId))
         setPending((list) => list.filter((p) => p.tempId !== tempId))
       })
       .catch((e: unknown) => {
@@ -207,7 +213,7 @@ export function ChatPage() {
   const failure = query.isError ? query.error : directory.isError ? directory.error : null
 
   return (
-    <div className="mx-auto max-w-[860px]">
+    <div className="stagger mx-auto max-w-[860px]">
       <PageHeader title="Чат фонда" subtitle="Сообщения видят все участники, включая ограниченных. Редактировать и удалять их нельзя" />
 
       <section className="card relative flex h-[calc(100dvh-27rem)] min-h-[340px] flex-col overflow-hidden !p-0 md:h-[calc(100dvh-18rem)] md:min-h-[380px]" aria-label="Сообщения чата">
@@ -269,7 +275,7 @@ export function ChatPage() {
                 const author = itemAuthor(item)
                 const showAuthor =
                   prev === undefined || itemAuthor(prev) !== author || Date.parse(itemTime(item)) - Date.parse(itemTime(prev)) > GROUP_GAP_MS
-                return <Bubble key={itemKey(item)} item={item} mine={author === meId} showAuthor={showAuthor} directory={directory} />
+                return <Bubble key={itemKey(item)} item={item} mine={author === meId} showAuthor={showAuthor} fresh={fresh.has(itemKey(item))} directory={directory} />
               })}
             </div>
           ))}
@@ -279,7 +285,7 @@ export function ChatPage() {
           <button
             type="button"
             onClick={() => scrollToBottom(true)}
-            className="btn btn-bg absolute bottom-[132px] left-1/2 z-[2] -translate-x-1/2 !min-h-[38px] !px-4 !text-[13px] shadow-lg"
+            className="btn btn-bg pop-in absolute bottom-[132px] left-1/2 z-[2] -translate-x-1/2 !min-h-[38px] !px-4 !text-[13px] shadow-lg"
           >
             <ArrowDown className="size-4" strokeWidth={2} />
             Новые сообщения: {unseen}

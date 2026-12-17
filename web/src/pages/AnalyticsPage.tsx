@@ -6,6 +6,9 @@ import { analyticsOptions, type AnalyticsBucket } from '../api/queries'
 import { PageHeader } from '../components/layout/PageHeader'
 import { errorText } from '../api/errors'
 import { Amount } from '../components/money/Amount'
+import { BarFill } from '../components/money/ProgressBar'
+import { FetchBar } from '../components/ui/motion'
+import { Loadable } from '../components/ui/states'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { Avatar } from '../lib/avatars'
 import { BUCKETS, isEmptySeries, PRESETS, resolveRange, sharePercent, summarize, toChartRows, type ChartRow, type RangePreset } from '../lib/analytics'
@@ -31,7 +34,7 @@ function Tile({ label, zat, tone }: { label: string; zat: bigint | null; tone: s
         {label}
       </div>
       <div className="mt-2 text-[22px] font-extrabold leading-tight tracking-[-0.01em]" data-testid={`tile-${label}`}>
-        {zat === null ? '—' : <Amount zat={zat} className="!text-[22px] !font-extrabold" />}
+        {zat === null ? '—' : <Amount zat={zat} animate className="!text-[22px] !font-extrabold" />}
       </div>
     </div>
   )
@@ -54,7 +57,7 @@ function ChartCard({ title, subtitle, rows, columns, children }: { title: string
           {asTable ? 'График' : 'Таблица'}
         </button>
       </div>
-      <div className="mt-3">
+      <div key={String(asTable)} className="enter-fade mt-3">
         {asTable ? (
           <div className="max-h-[300px] overflow-auto">
             <table className="w-full min-w-[360px] border-collapse text-[13px]">
@@ -97,7 +100,7 @@ function ChartCard({ title, subtitle, rows, columns, children }: { title: string
 
 /** Экран «Аналитика»: движение денег, остаток, взносы и получатели за выбранный период. */
 export function AnalyticsPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/analytics' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/analytics' })
   const directory = useFundMembers(fundId)
   const [preset, setPreset] = useState<RangePreset>('30d')
   const [bucket, setBucket] = useState<AnalyticsBucket>('day')
@@ -121,10 +124,11 @@ export function AnalyticsPage() {
   const empty = data ? isEmptySeries(data.series) : false
 
   return (
-    <div>
+    <div className="stagger">
       <PageHeader title="Аналитика" subtitle="Поступления, расходы, комиссии и остаток фонда по периодам" />
 
-      <div className="card !p-[18px_22px]">
+      <div className="card relative !p-[18px_22px]">
+        <FetchBar active={query.isFetching && !query.isPending} />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div role="radiogroup" aria-label="Период" className="flex flex-wrap gap-2">
             {PRESETS.map((p) => (
@@ -172,7 +176,7 @@ export function AnalyticsPage() {
             </div>
           </div>
         )}
-        {rangeError && <p className="mt-3 text-[13px] font-bold text-destructive">{rangeError}</p>}
+        {rangeError && <p className="shake mt-3 text-[13px] font-bold text-destructive">{rangeError}</p>}
       </div>
 
       {query.isError && (
@@ -184,20 +188,23 @@ export function AnalyticsPage() {
         </Alert>
       )}
 
-      {query.isPending && range !== null && (
-        <div className="mt-5 space-y-5">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-[92px] rounded-[20px]" />
-            ))}
+      <Loadable
+        pending={query.isPending && range !== null}
+        className="no-enter"
+        skeleton={
+          <div className="mt-5 space-y-5">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-[92px] rounded-[20px]" />
+              ))}
+            </div>
+            <Skeleton className="h-[340px] rounded-[20px]" />
           </div>
-          <Skeleton className="h-[340px] rounded-[20px]" />
-        </div>
-      )}
-
-      {data && totals && (
-        <div className={cn('mt-5 space-y-5', query.isPlaceholderData && 'opacity-60 transition-opacity')}>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        }
+      >
+        {() => data && totals && (
+        <div className={cn('stagger stale-fade mt-5 space-y-5', query.isPlaceholderData && 'is-stale')}>
+          <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Tile label="Поступления" zat={totals.inflow} tone="bg-[#13804A]" />
             <Tile label="Расходы" zat={totals.outflow} tone="bg-[#C26A3D]" />
             <Tile label="Комиссии" zat={totals.fees} tone="bg-[#7A6BC4]" />
@@ -234,7 +241,7 @@ export function AnalyticsPage() {
             </>
           )}
 
-          <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="stagger grid items-start gap-5 lg:grid-cols-2">
             <section className="card !p-[22px_24px]" aria-labelledby="by-member-title">
               <h2 id="by-member-title" className="text-[18px] font-extrabold">
                 Взносы по участникам
@@ -242,7 +249,7 @@ export function AnalyticsPage() {
               {data.by_member.length === 0 ? (
                 <p className="mut mt-3 text-[14px]">В этом периоде взносов не было.</p>
               ) : (
-                <ul className="mt-3 list-none p-0">
+                <ul className="stagger-fade mt-3 list-none p-0">
                   {data.by_member.map((m) => {
                     const percent = sharePercent(parseZatString(m.deposits_zat), depositTotal)
                     return (
@@ -253,7 +260,7 @@ export function AnalyticsPage() {
                           <Amount zat={m.deposits_zat} className="text-[14px] font-extrabold" />
                         </div>
                         <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ECEFEC]" role="img" aria-label={`Доля взносов: ${percent}%`}>
-                          <div className="h-full rounded-full bg-[#13804A]" style={{ width: `${percent}%` }} />
+                          <BarFill percent={percent} />
                         </div>
                       </li>
                     )
@@ -269,7 +276,7 @@ export function AnalyticsPage() {
               {data.top_recipients.length === 0 ? (
                 <p className="mut mt-3 text-[14px]">Расходов в этом периоде не было.</p>
               ) : (
-                <ol className="mt-3 list-none p-0">
+                <ol className="stagger-fade mt-3 list-none p-0">
                   {data.top_recipients.map((r, i) => (
                     <li key={r.recipient} className="row sep gap-3 py-3" data-testid="top-recipient">
                       <span className="grid size-8 flex-none place-items-center rounded-full bg-[#EEF2EF] text-[13px] font-extrabold">{i + 1}</span>
@@ -287,7 +294,8 @@ export function AnalyticsPage() {
             </section>
           </div>
         </div>
-      )}
+        )}
+      </Loadable>
     </div>
   )
 }

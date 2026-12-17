@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { errorText } from '../../api/errors'
 import { importBackup, lockKeyShare, refreshKeyShareStatus, unlockKeyShare, useKeyShareStatus, type KeyShareStatus } from '../../lib/keys/vault'
 import { Alert, Spinner } from '../ui/feedback'
+import { ExitItem } from '../ui/motion'
+import { useDelayedUnmount } from '../../lib/motion/hooks'
 
 /** Статус доли фонда с актуальным чтением из IndexedDB при показе. */
 export function useFreshKeyShareStatus(fundId: string): KeyShareStatus {
@@ -61,15 +63,19 @@ export function UnlockKeyShare({ fundId }: { fundId: string }) {
 /** Карточка, которая просит разблокировать долю, когда она сохранена, но закрыта. */
 export function KeyShareGate({ fundId }: { fundId: string }) {
   const status = useFreshKeyShareStatus(fundId)
-  if (status !== 'locked') return null
+  // После разблокировки карточка сворачивается, а не исчезает рывком
+  const { mounted, closing } = useDelayedUnmount(status === 'locked')
+  if (!mounted) return null
   return (
-    <div className="card">
-      <h2 className="text-[18px] font-extrabold">Разблокируйте долю ключа</h2>
-      <p className="mut mt-1.5 mb-3 text-[14px] leading-[1.5]">
-        Доля хранится в этом браузере зашифрованной. Введите пароль, который задали при создании ключа, чтобы голосовать и подписывать.
-      </p>
-      <UnlockKeyShare fundId={fundId} />
-    </div>
+    <ExitItem exiting={closing}>
+      <div className="card">
+        <h2 className="text-[18px] font-extrabold">Разблокируйте долю ключа</h2>
+        <p className="mut mt-1.5 mb-3 text-[14px] leading-[1.5]">
+          Доля хранится в этом браузере зашифрованной. Введите пароль, который задали при создании ключа, чтобы голосовать и подписывать.
+        </p>
+        <UnlockKeyShare fundId={fundId} />
+      </div>
+    </ExitItem>
   )
 }
 

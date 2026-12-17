@@ -36,6 +36,11 @@
   --destructive-foreground: #ffffff;
   --radius: 20px;
   --radius-btn: 14px;
+  /* Длительности движения (docs/motion.md): мелкие отклики, основные появления, крупные панели */
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 260ms;
+  --stagger-step: 40ms;
 }
 
 /* Макеты нигде не задают межстрочный интервал: размер шрифта без «пары» из Tailwind */
@@ -50,6 +55,13 @@
   --text-4xl--line-height: normal;
   --text-5xl--line-height: normal;
   --text-6xl--line-height: normal;
+}
+
+/* Кривые Tailwind (ease-out, ease-in-out) заменены токенами движения: одни и те же везде */
+@theme static {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
 
 @theme inline {
@@ -144,10 +156,17 @@
     cursor: pointer;
     box-sizing: border-box;
     white-space: nowrap;
-    transition: filter 0.15s ease;
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      filter var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      opacity var(--dur-base) var(--ease-out);
   }
   .btn:hover {
     filter: brightness(0.95);
+  }
+  .btn:active {
+    transform: scale(0.98);
   }
   .btn:disabled {
     opacity: 0.5;
@@ -211,6 +230,14 @@
     white-space: nowrap;
     cursor: pointer;
     box-sizing: border-box;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+  .chip:active {
+    transform: scale(0.97);
   }
   .chip:hover {
     background: #F1F5F2;
@@ -255,10 +282,19 @@
     box-sizing: border-box;
     background: #fff;
     color: #14231C;
+    outline: 2px solid transparent;
+    outline-offset: 1px;
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      outline-color var(--dur-base) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      opacity var(--dur-base) var(--ease-out);
+  }
+  .f:hover:not(:disabled):not(:focus-visible) {
+    border-color: #A9B8AE;
   }
   .f:focus-visible {
-    outline: 2px solid #13804A;
-    outline-offset: 1px;
+    outline-color: #13804A;
     border-color: #13804A;
   }
   .f:disabled {
@@ -288,6 +324,7 @@
     align-items: center;
     gap: 6px;
     cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-out);
   }
   .lnk:hover {
     text-decoration: underline;
@@ -300,5 +337,559 @@
     .chip {
       height: 40px;
     }
+  }
+}
+
+/*
+  Слой движения. Правила (docs/motion.md): только transform и opacity (плюс clip-path и
+  grid-template-rows там, где иначе не обойтись), 120–260 мс, кривые из токенов, ничего не сдвигает вёрстку.
+  «Уменьшить движение» заменяет перемещение коротким появлением: смотри блок в конце файла.
+*/
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+@keyframes collapse-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes collapse-out {
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+@keyframes pulse-once {
+  40% {
+    transform: scale(1.08);
+  }
+}
+@keyframes flash {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes bar-in {
+  from {
+    clip-path: inset(0 100% 0 0 round 999px);
+  }
+}
+@keyframes check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+}
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@layer components {
+  /*
+    Появление. .enter — один блок, .stagger — каскад детей (задержка по номеру, не дольше 8 шагов).
+    fill-mode backwards: после показа стили элемента обычные, никакого застрявшего transform или opacity.
+  */
+  .enter,
+  .stagger > * {
+    animation: enter var(--dur-slow) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+  /* Только растворение: для строк таблиц и текста, где сдвиг ломает вёрстку */
+  .enter-fade,
+  .stagger-fade > * {
+    animation: fade-in var(--dur-base) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+  :is(.stagger, .stagger-fade) > :nth-child(2) { --i: 1; }
+  :is(.stagger, .stagger-fade) > :nth-child(3) { --i: 2; }
+  :is(.stagger, .stagger-fade) > :nth-child(4) { --i: 3; }
+  :is(.stagger, .stagger-fade) > :nth-child(5) { --i: 4; }
+  :is(.stagger, .stagger-fade) > :nth-child(6) { --i: 5; }
+  :is(.stagger, .stagger-fade) > :nth-child(7) { --i: 6; }
+  :is(.stagger, .stagger-fade) > :nth-child(8) { --i: 7; }
+  :is(.stagger, .stagger-fade) > :nth-child(n + 9) { --i: 8; }
+  /* Дети, которых не должен коснуться каскад (контейнер со своим каскадом внутри, диалоги) */
+  :is(.stagger, .stagger-fade) > .no-enter {
+    animation: none;
+  }
+  /* Прокрутка до видимости: до появления скрыт, после — обычный .enter (компонент ScrollReveal) */
+  .reveal-pending {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  .reveal-in {
+    animation: enter var(--dur-slow) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+
+  /* Новая строка: короткая подсветка поверх содержимого, opacity у слоя, ничего не перекрашивается */
+  .flash {
+    position: relative;
+  }
+  .flash::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: #DDF3E4;
+    pointer-events: none;
+    animation: flash 1.4s var(--ease-out) forwards;
+  }
+
+  /* Карточка-ссылка: лёгкий подъём при наведении */
+  .lift {
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out),
+      border-color var(--dur-base) var(--ease-out);
+  }
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px -18px rgba(15, 60, 40, 0.35);
+  }
+  .lift:active {
+    transform: translateY(0) scale(0.995);
+  }
+
+  .shake {
+    animation: shake var(--dur-slow) var(--ease-in-out);
+  }
+  .pulse-once {
+    animation: pulse-once var(--dur-slow) var(--ease-out);
+  }
+  .pop-in {
+    animation: pop-in var(--dur-base) var(--ease-out) backwards;
+  }
+  .swap-in {
+    animation: fade-in var(--dur-base) var(--ease-out);
+  }
+
+  /* Скелетон с бликом: блик — слой с transform, вёрстку не трогает */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--muted);
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+    animation: shimmer 1.4s var(--ease-in-out) infinite;
+  }
+  .skeleton-out {
+    animation: fade-out var(--dur-base) var(--ease-out) forwards;
+    pointer-events: none;
+  }
+
+  /* Спиннер в кнопке появляется, а не вспыхивает */
+  .spinner-in {
+    animation: pop-in var(--dur-base) var(--ease-out) backwards;
+  }
+
+  /* Флажок и переключатель: свои, чтобы отметка переходила плавно (нативные не анимируются) */
+  .check,
+  .radio {
+    appearance: none;
+    flex: none;
+    display: inline-grid;
+    place-content: center;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    border: 2px solid #A9B8AE;
+    background: #fff;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+  .check {
+    border-radius: 6px;
+  }
+  .radio {
+    border-radius: 50%;
+  }
+  .check::after,
+  .radio::after {
+    content: '';
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  .check::after {
+    width: 10px;
+    height: 5px;
+    margin-top: -2px;
+    border: solid #fff;
+    border-width: 0 0 2.5px 2.5px;
+    transform: rotate(-45deg) scale(0);
+  }
+  .radio::after {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    transform: scale(0);
+  }
+  .check:checked::after {
+    transform: rotate(-45deg) scale(1);
+  }
+  .radio:checked::after {
+    transform: scale(1);
+  }
+  .check:checked,
+  .radio:checked {
+    border-color: #13804A;
+    background: #13804A;
+  }
+  .check:hover:not(:disabled),
+  .radio:hover:not(:disabled) {
+    border-color: #13804A;
+  }
+  .check:focus-visible,
+  .radio:focus-visible {
+    outline: 2px solid #13804A;
+    outline-offset: 2px;
+  }
+  .check:disabled,
+  .radio:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Плашка активной вкладки скользит под текстом; размеры анимируются у пустого абсолютного слоя */
+  .tab-pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 0;
+    border-radius: 999px;
+    background: #14231C;
+    pointer-events: none;
+  }
+  .tab-pill[data-armed='true'] {
+    transition:
+      transform var(--dur-slow) var(--ease-out),
+      width var(--dur-slow) var(--ease-out),
+      height var(--dur-slow) var(--ease-out);
+  }
+
+  /* Тонкая полоса «идёт обновление» над блоком, не сдвигает вёрстку */
+  .fetch-bar {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 2px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+  .fetch-bar[data-active='true'] {
+    opacity: 1;
+  }
+  .fetch-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: var(--primary);
+    transform: translateX(-100%);
+    animation: fetch-slide 1.1s var(--ease-in-out) infinite;
+  }
+  /* Устаревшие, но показанные пока грузятся новые данные */
+  .is-stale {
+    opacity: 0.6;
+  }
+  .stale-fade {
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+
+  /* Сворачивание по высоте через grid-template-rows */
+  .collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows var(--dur-slow) var(--ease-out),
+      opacity var(--dur-base) var(--ease-out);
+  }
+  .collapse[data-open='true'] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .collapse > .collapse-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* Элемент списка, который уходит: схлопывается и растворяется на месте */
+  .presence {
+    display: grid;
+    grid-template-rows: 1fr;
+  }
+  .presence > .presence-inner {
+    min-height: 0;
+  }
+  .presence[data-exiting='true'] {
+    animation: collapse-out var(--dur-base) var(--ease-in-out) forwards;
+    pointer-events: none;
+  }
+  .presence[data-exiting='true'] > .presence-inner {
+    overflow: hidden;
+  }
+
+  /* Диалог: панель и подложка появляются и уходят; на телефоне панель выезжает снизу */
+  .modal[open] {
+    animation: modal-in var(--dur-slow) var(--ease-out);
+  }
+  .modal[open]::backdrop {
+    animation: fade-in var(--dur-slow) var(--ease-out);
+  }
+  .modal[data-closing='true'] {
+    animation: modal-out var(--dur-base) var(--ease-in) forwards;
+  }
+  .modal[data-closing='true']::backdrop {
+    animation: fade-out var(--dur-base) var(--ease-in) forwards;
+  }
+  @media (max-width: 767px) {
+    .modal[open] {
+      animation-name: sheet-in;
+    }
+    .modal[data-closing='true'] {
+      animation-name: sheet-out;
+    }
+  }
+
+  /* Новый элемент стопки раздвигает соседей плавно, а не толчком */
+  .presence-in {
+    animation: collapse-in var(--dur-slow) var(--ease-out) backwards;
+  }
+  .toast-out {
+    animation: toast-out var(--dur-base) var(--ease-in) forwards;
+  }
+
+  /* Галочка «действие выполнено»: круг появляется, штрих дорисовывается */
+  .check-pop {
+    animation: check-pop var(--dur-slow) var(--ease-out) backwards;
+  }
+  .check-path {
+    stroke-dasharray: 24;
+    animation: check-draw var(--dur-slow) var(--ease-out) 80ms backwards;
+  }
+
+  /* Полоса прогресса: заполняется при появлении и плавно перетекает при изменении значения */
+  .bar-fill {
+    animation: bar-in var(--dur-slow) var(--ease-out) backwards;
+    clip-path: inset(0 var(--bar-rest, 0%) 0 0 round 999px);
+    transition: clip-path var(--dur-slow) var(--ease-out);
+  }
+}
+
+@keyframes fetch-slide {
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/*
+  Смена страницы через View Transitions API (router: defaultViewTransition). Анимируется только
+  область содержимого .route-view: боковое меню и шапка фонда остаются на месте.
+  В браузерах без API работает простое появление.
+*/
+.route-view {
+  view-transition-name: page;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(page) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(page) {
+  animation: vt-out var(--dur-fast) var(--ease-in) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(page) {
+  animation: vt-in var(--dur-slow) var(--ease-out) both;
+  mix-blend-mode: normal;
+}
+@supports not (view-transition-name: page) {
+  .route-view {
+    animation: enter var(--dur-slow) var(--ease-out) backwards;
+  }
+}
+
+/*
+  «Уменьшить движение»: никаких перемещений и масштабов, остаются мгновенная смена
+  и короткое появление через opacity. Спиннер крутится: это индикация, а не украшение.
+*/
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .enter,
+  .enter-fade,
+  .stagger > *,
+  .stagger-fade > *,
+  .reveal-in,
+  .pop-in,
+  .spinner-in,
+  .presence-in {
+    animation: fade-in var(--dur-fast) linear backwards;
+    animation-delay: 0s !important;
+  }
+  :is(.stagger, .stagger-fade) > .no-enter {
+    animation: none;
+  }
+  .reveal-pending {
+    transform: none;
+  }
+  .modal[open],
+  .modal[open]::backdrop {
+    animation: fade-in var(--dur-fast) linear;
+  }
+  .modal[data-closing='true'],
+  .modal[data-closing='true']::backdrop,
+  .toast-out {
+    animation: fade-out var(--dur-fast) linear forwards;
+  }
+  .presence[data-exiting='true'] {
+    animation: fade-out var(--dur-fast) linear forwards;
+  }
+  .btn:active,
+  .chip:active,
+  .lift:hover,
+  .lift:active {
+    transform: none;
+  }
+  .shake,
+  .pulse-once {
+    animation: none;
+  }
+  .skeleton::after,
+  .fetch-bar::after {
+    animation: none;
+  }
+  .tab-pill[data-armed='true'] {
+    transition: none;
+  }
+  .check::after,
+  .radio::after {
+    transition: none;
+  }
+  .collapse {
+    transition: opacity var(--dur-fast) linear;
+  }
+  .bar-fill {
+    animation: none;
+    transition: none;
+  }
+  .check-pop {
+    animation: fade-in var(--dur-fast) linear backwards;
+  }
+  .check-path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .flash::after {
+    animation-duration: 0.6s;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

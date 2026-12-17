@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { meOptions } from '../api/queries'
-import { PageShell } from '../components/layout/shells'
 import { DashboardPage } from './DashboardPage'
+import { BarFill } from '../components/money/ProgressBar'
+import { Reveal, ScrollReveal } from '../components/ui/motion'
 
 /**
  * Лендинг «О программе» — разметка 1:1 по макету Zcash Fund дизайн экранов.
@@ -56,7 +57,7 @@ function HeroPreviewCard() {
           <b>−480,00 ZEC</b>
         </div>
         <div className="mt-2.5 h-2 rounded-full bg-[#F0DCCB]">
-          <div className="h-full w-1/2 rounded-full bg-[#13804A]" />
+          <BarFill percent={50} />
         </div>
       </div>
       <div className="row mt-[14px] gap-2">
@@ -141,7 +142,7 @@ export function WelcomePage() {
   return (
     <div style={{ background: 'linear-gradient(#EAF4EC,#F4F7F4 520px)' }} className="min-h-dvh">
       {/* Шапка лендинга */}
-      <header className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-8 py-[22px] max-md:px-4">
+      <header className="enter-fade mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-8 py-[22px] max-md:px-4">
         <div className="row gap-3">
           <span aria-hidden className="grid size-[38px] place-items-center rounded-xl bg-[#0F6B45]">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -168,7 +169,7 @@ export function WelcomePage() {
 
       {/* Герой */}
       <section className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-14 gap-y-8 px-8 pb-[84px] pt-9 max-md:px-4">
-        <div className="min-w-0 flex-[1_1_440px]">
+        <div className="stagger min-w-0 flex-[1_1_440px]">
           <span className="pill border border-[#D5E3D9] bg-white">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -196,24 +197,26 @@ export function WelcomePage() {
           </div>
           <p className="mut mt-4 text-[14px]">Демо открыто без регистрации. Все данные на нём тестовые.</p>
         </div>
-        <div className="min-w-0 flex-[1_1_400px] max-w-[520px]">
+        <Reveal index={3} className="min-w-0 max-w-[520px] flex-[1_1_400px]">
           <HeroPreviewCard />
-        </div>
+        </Reveal>
       </section>
 
       {/* Что умеет */}
       <section id="features" className="mx-auto max-w-[1200px] px-8 pb-[84px] max-md:px-4">
-        <h2 className="text-[34px] font-extrabold tracking-[-0.02em]">Что умеет Zcash Fund</h2>
-        <p className="mut mt-2.5 max-w-[620px] text-[17px]">Всё, чтобы вести общий бюджет без доверия к одному человеку.</p>
+        <ScrollReveal>
+          <h2 className="text-[34px] font-extrabold tracking-[-0.02em]">Что умеет Zcash Fund</h2>
+          <p className="mut mt-2.5 max-w-[620px] text-[17px]">Всё, чтобы вести общий бюджет без доверия к одному человеку.</p>
+        </ScrollReveal>
         <div className="mt-8 flex flex-wrap gap-[18px]">
-          {FEATURES.map((feature) => (
-            <article key={feature.title} className="card min-w-0 flex-[1_1_240px] p-[26px]">
+          {FEATURES.map((feature, index) => (
+            <ScrollReveal as="article" index={index} key={feature.title} className="card lift min-w-0 flex-[1_1_240px] p-[26px]">
               <div className="ic" style={{ background: feature.iconBg, color: feature.iconColor, width: 52, height: 52, borderRadius: 16 }}>
                 {feature.icon}
               </div>
               <h3 className="mt-5 text-[19px] font-extrabold">{feature.title}</h3>
               <p className="mut mt-2 text-[15px] leading-[1.55]">{feature.text}</p>
-            </article>
+            </ScrollReveal>
           ))}
         </div>
       </section>
@@ -221,16 +224,18 @@ export function WelcomePage() {
       {/* Как это работает */}
       <section id="how" className="border-y border-[#E3EAE4] bg-white">
         <div className="mx-auto max-w-[1200px] px-8 pb-[76px] pt-[72px] max-md:px-4">
-          <h2 className="text-[34px] font-extrabold tracking-[-0.02em]">Как это работает</h2>
+          <ScrollReveal>
+            <h2 className="text-[34px] font-extrabold tracking-[-0.02em]">Как это работает</h2>
+          </ScrollReveal>
           <ol className="mt-9 flex flex-wrap gap-8 p-0">
             {STEPS.map((step, index) => (
-              <li key={step.title} className="relative list-none flex-[1_1_220px]">
+              <ScrollReveal as="li" index={index} key={step.title} className="relative list-none flex-[1_1_220px]">
                 <div className="grid size-11 place-items-center rounded-full bg-[#13804A] text-[18px] font-extrabold text-white">
                   {index + 1}
                 </div>
                 <h3 className="mt-4 text-[18px] font-extrabold">{step.title}</h3>
                 <p className="mut mt-1.5 text-[15px] leading-[1.55]">{step.text}</p>
-              </li>
+              </ScrollReveal>
             ))}
           </ol>
         </div>
@@ -238,7 +243,7 @@ export function WelcomePage() {
 
       {/* Безопасность */}
       <section id="security" className="mx-auto max-w-[1200px] px-8 py-[84px] max-md:px-4">
-        <div
+        <ScrollReveal
           className="relative overflow-hidden rounded-[32px] p-[48px_56px] text-white max-md:p-8"
           style={{ background: 'linear-gradient(120deg,#0C4A37,#13634A 70%,#1B7458)' }}
         >
@@ -266,11 +271,12 @@ export function WelcomePage() {
               ))}
             </ul>
           </div>
-        </div>
+        </ScrollReveal>
       </section>
 
       {/* CTA */}
       <section className="mx-auto max-w-[1200px] px-8 pb-[72px] text-center max-md:px-4">
+        <ScrollReveal>
         <h2 className="text-[34px] font-extrabold tracking-[-0.02em]">Начните с общего фонда</h2>
         <p className="mut mt-2.5 text-[17px]">Регистрация занимает минуту.</p>
         <div className="mt-[26px] flex flex-wrap justify-center gap-3">
@@ -281,6 +287,7 @@ export function WelcomePage() {
             У меня есть аккаунт
           </Link>
         </div>
+        </ScrollReveal>
       </section>
 
       {/* Футер */}
@@ -297,14 +304,5 @@ export function WelcomePage() {
 /** Развилка первой страницы: гость — лендинг, авторизованный — дашборд в оболочке приложения. */
 export function HomePage() {
   const meQuery = useQuery(meOptions)
-  if (meQuery.isPending) {
-    return <WelcomePage />
-  }
-  return meQuery.data ? (
-    <PageShell>
-      <DashboardPage />
-    </PageShell>
-  ) : (
-    <WelcomePage />
-  )
+  return meQuery.data ? <DashboardPage /> : <WelcomePage />
 }

@@ -7,10 +7,13 @@ import { errorText } from '../api/errors'
 import { useCopyFeedback } from '../lib/use-copy'
 import { formatZec } from '../lib/money'
 import { formatDateShort } from '../lib/dates'
+import { CopyGlyph, Collapse, ExitItem, SuccessCheck } from '../components/ui/motion'
+import { Loadable } from '../components/ui/states'
+import { useExitingItems, useFreshKeys } from '../lib/motion/hooks'
 
 /** Экран «Пополнить фонд» — QR, адрес и предупреждение тестнета. Разметка по макету. */
 export function DepositPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/deposit' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/deposit' })
   const fundQuery = useQuery(fundOptions(fundId))
   const addressQuery = useQuery(depositAddressOptions(fundId))
   const txQuery = useQuery({ ...transactionsOptions(fundId), retry: false })
@@ -18,9 +21,11 @@ export function DepositPage() {
 
   const pending = (txQuery.data?.items ?? []).filter((tx) => tx.status === 'pending' && tx.direction === 'incoming')
   const address = addressQuery.data?.address
+  const fresh = useFreshKeys(pending.map((tx) => tx.txid), 'head', txQuery.isSuccess)
+  const rows = useExitingItems(pending, (tx) => tx.txid)
 
   return (
-    <div>
+    <div className="stagger">
       <div className="mb-6">
         <Link to="/funds/$fundId" params={{ fundId }} className="lnk mb-[14px]">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -32,50 +37,56 @@ export function DepositPage() {
         <p className="mut mt-1.5 text-[15px]">Отправьте ZEC на адрес фонда</p>
       </div>
 
-      <div className="flex flex-wrap items-start gap-6">
+      <div className="stagger no-enter flex flex-wrap items-start gap-6">
         <div className="card min-w-0 flex-[1_1_440px] p-[30px] text-center">
-          {addressQuery.isPending && <Skeleton className="mx-auto h-[252px] w-[252px]" />}
-          {addressQuery.isError && <Alert variant="destructive">{errorText(addressQuery.error)}</Alert>}
-          {address && (
-            <>
-              <span className="inline-block rounded-[20px] border border-[#E3EAE4] bg-white p-4">
-                <QRCode value={address} size={220} bgColor="#ffffff" fgColor="#14231C" />
-              </span>
-              <p className="mut mt-[18px] text-[14px]">Адрес фонда (тестовая сеть)</p>
-              <div className="row mt-2 justify-center gap-2">
-                <div title={address} className="f mono flex max-w-[380px] items-center overflow-hidden text-ellipsis whitespace-nowrap !text-[14px] !font-semibold">{address}</div>
-                <button
-                  type="button"
-                  aria-label="Скопировать адрес"
-                  onClick={() => void copy(address)}
-                  className="btn btn-bo min-w-[48px] px-[14px]"
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <rect x="8" y="8" width="12" height="12" rx="2" />
-                    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-                  </svg>
-                </button>
-              </div>
-              {copied && <p className="mt-2 text-[13px] text-[#13683A]">Адрес скопирован</p>}
-              <div
-                className="row mt-[22px] gap-2.5 rounded-[14px] border border-[#F6DFCF] bg-[#FFF6EF] p-[14px_16px] text-left text-[14px] leading-[1.5] text-[#5A3A12]"
-              >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B54708" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="flex-none">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 11v5M12 8v.01" />
-                </svg>
-                <span>Отправляйте только тестовые ZEC. Монеты основной сети сюда отправлять нельзя, их не вернуть.</span>
-              </div>
-            </>
-          )}
+          <Loadable pending={addressQuery.isPending} skeleton={<Skeleton className="mx-auto h-[252px] w-[252px]" />}>
+            {() => (
+              <>
+              {addressQuery.isError && <Alert variant="destructive">{errorText(addressQuery.error)}</Alert>}
+              {address && (
+                <>
+                  <span className="inline-block rounded-[20px] border border-[#E3EAE4] bg-white p-4">
+                    <QRCode value={address} size={220} bgColor="#ffffff" fgColor="#14231C" />
+                  </span>
+                  <p className="mut mt-[18px] text-[14px]">Адрес фонда (тестовая сеть)</p>
+                  <div className="row mt-2 justify-center gap-2">
+                    <div title={address} className="f mono flex max-w-[380px] items-center overflow-hidden text-ellipsis whitespace-nowrap !text-[14px] !font-semibold">{address}</div>
+                    <button
+                      type="button"
+                      aria-label="Скопировать адрес"
+                      onClick={() => void copy(address)}
+                      className="btn btn-bo min-w-[48px] px-[14px]"
+                    >
+                      <CopyGlyph copied={copied} className="size-5" />
+                    </button>
+                  </div>
+                  <Collapse open={copied}>
+                    <p className="pt-2 text-[13px] text-[#13683A]" role="status">Адрес скопирован</p>
+                  </Collapse>
+                  <div
+                    className="row mt-[22px] gap-2.5 rounded-[14px] border border-[#F6DFCF] bg-[#FFF6EF] p-[14px_16px] text-left text-[14px] leading-[1.5] text-[#5A3A12]"
+                  >
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B54708" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="flex-none">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 11v5M12 8v.01" />
+                    </svg>
+                    <span>Отправляйте только тестовые ZEC. Монеты основной сети сюда отправлять нельзя, их не вернуть.</span>
+                  </div>
+                </>
+              )}
+              </>
+            )}
+          </Loadable>
         </div>
 
         <aside className="flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[380px] lg:flex-none">
           <div className="card">
             <h2 className="text-[18px] font-extrabold">Ожидают подтверждения</h2>
             {pending.length === 0 && <p className="py-3 text-sm text-muted-foreground">Ожидающих переводов нет.</p>}
-            {pending.map((tx) => (
-              <div key={tx.txid} className="row sep py-[14px]">
+            {rows.map(({ item: tx, key, exiting }) => (
+              <ExitItem key={key} exiting={exiting} className={fresh.has(tx.txid) ? 'enter flash' : undefined}>
+              <div className="row sep py-[14px]">
+                {fresh.has(tx.txid) && <SuccessCheck label="Перевод получен" />}
                 <div className="min-w-0 flex-1">
                   <b className="text-base">{formatZec(tx.amount_zat, { trimTrailingZeros: true })} ZEC</b>
                   <p className="mut mt-0.5 text-[13px]">
@@ -84,6 +95,7 @@ export function DepositPage() {
                 </div>
                 <span className="pill pill-soft">Ожидает</span>
               </div>
+              </ExitItem>
             ))}
           </div>
           <div className="card">

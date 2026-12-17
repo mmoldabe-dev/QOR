@@ -6,7 +6,9 @@ import { flattenPages, proposalsInfiniteOptions } from '../api/queries'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Amount } from '../components/money/Amount'
 import { ProposalStatusBadge } from '../components/status/StatusBadge'
-import { EmptyState, ErrorState, ListSkeleton } from '../components/ui/states'
+import { EmptyState, ErrorState, ListSkeleton, Loadable } from '../components/ui/states'
+import { Pulse } from '../components/ui/motion'
+import { useFreshKeys } from '../lib/motion/hooks'
 import { Spinner } from '../components/ui/feedback'
 import { formatDateTime } from '../lib/dates'
 import { isOpenProposal } from '../lib/pots'
@@ -24,11 +26,13 @@ type FilterKey = (typeof FILTERS)[number]['key']
 
 /** Список заявок фонда всех видов. */
 export function ProposalsPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/proposals' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/proposals' })
   const { canTransact, nameOf } = useFundContext(fundId)
   const query = useInfiniteQuery(proposalsInfiniteOptions(fundId))
   const [filter, setFilter] = useState<FilterKey>('all')
-  const items = flattenPages(query.data).filter((p) => {
+  const all = flattenPages(query.data)
+  const fresh = useFreshKeys(all.map((p) => p.id), 'head', query.isSuccess)
+  const items = all.filter((p) => {
     if (filter === 'voting') return p.status === 'voting'
     if (filter === 'open') return isOpenProposal(p)
     if (filter === 'done') return !isOpenProposal(p)
@@ -36,7 +40,7 @@ export function ProposalsPage() {
   })
 
   return (
-    <div>
+    <div className="stagger">
       <PageHeader
         title="Заявки"
         subtitle="Любое движение денег начинается с заявки и решения участников"
@@ -57,40 +61,45 @@ export function ProposalsPage() {
         ))}
       </div>
 
-      {query.isPending && <ListSkeleton />}
-      {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
-      {query.isSuccess && items.length === 0 && (
-        <EmptyState icon={<ClipboardList className="size-6" strokeWidth={1.8} />} title="Заявок нет" text="Расход, перенос в копилку, заём или возмещение появятся здесь, как только кто-то их создаст." />
-      )}
-      <div className="space-y-3">
-        {items.map((p) => (
-          <Link key={p.id} to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: p.id }} className="card row flex-wrap hover:border-[#BFD3C6]">
-            <div className="min-w-0 flex-[1_1_220px]">
-              <div className="truncate text-base font-bold">{p.purpose}</div>
-              <div className="mut mt-[3px] text-[14px]">
-                {proposalKindLabel(p)} · {nameOf(p.author_member_id)} · {formatDateTime(p.created_at)}
-              </div>
+      <Loadable pending={query.isPending} skeleton={<ListSkeleton />} className="no-enter">
+        {() => (
+          <>
+            {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
+            {query.isSuccess && items.length === 0 && (
+              <EmptyState icon={<ClipboardList className="size-6" strokeWidth={1.8} />} title="Заявок нет" text="Расход, перенос в копилку, заём или возмещение появятся здесь, как только кто-то их создаст." />
+            )}
+            <div className="stagger space-y-3">
+              {items.map((p) => (
+                <Link key={p.id} to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: p.id }} className={cn('card lift row flex-wrap hover:border-[#BFD3C6]', fresh.has(p.id) && 'flash')}>
+                  <div className="min-w-0 flex-[1_1_220px]">
+                    <div className="truncate text-base font-bold">{p.purpose}</div>
+                    <div className="mut mt-[3px] text-[14px]">
+                      {proposalKindLabel(p)} · {nameOf(p.author_member_id)} · {formatDateTime(p.created_at)}
+                    </div>
+                  </div>
+                  <Amount zat={p.amount_zat} className="text-[17px] font-extrabold" />
+                  <span className="flex items-center gap-2">
+                    <ProposalStatusBadge status={p.status} />
+                    {p.status === 'voting' && (
+                      <span className="pill-soft pill !h-[26px] !text-[12px]">
+                        <Pulse value={p.votes.approvals}>{p.votes.approvals}</Pulse>/{p.votes.threshold}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              ))}
             </div>
-            <Amount zat={p.amount_zat} className="text-[17px] font-extrabold" />
-            <span className="flex items-center gap-2">
-              <ProposalStatusBadge status={p.status} />
-              {p.status === 'voting' && (
-                <span className="pill-soft pill !h-[26px] !text-[12px]">
-                  {p.votes.approvals}/{p.votes.threshold}
-                </span>
-              )}
-            </span>
-          </Link>
-        ))}
-      </div>
-      {query.hasNextPage && (
-        <div className="mt-4 text-center">
-          <button type="button" className="btn btn-bo" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-            {query.isFetchingNextPage && <Spinner />}
-            Показать ещё
-          </button>
-        </div>
-      )}
+            {query.hasNextPage && (
+              <div className="mt-4 text-center">
+                <button type="button" className="btn btn-bo" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+                  {query.isFetchingNextPage && <Spinner />}
+                  Показать ещё
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </Loadable>
     </div>
   )
 }

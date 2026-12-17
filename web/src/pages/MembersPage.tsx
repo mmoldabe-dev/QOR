@@ -10,6 +10,10 @@ import { Avatar } from '../lib/avatars'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { ChevronDown } from 'lucide-react'
 import type { components } from '../api/types.gen'
+import { Collapse, CopyGlyph, ExitItem, Swap } from '../components/ui/motion'
+import { Loadable } from '../components/ui/states'
+import { useExitingItems, useFreshKeys } from '../lib/motion/hooks'
+import { cn } from '../lib/utils'
 
 type Member = components['schemas']['Member']
 type Role = components['schemas']['Role']
@@ -26,11 +30,13 @@ function MemberRow({
   member,
   isMe,
   canEdit,
+  fresh,
 }: {
   fundId: string
   member: Member
   isMe: boolean
   canEdit: boolean
+  fresh: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +51,7 @@ function MemberRow({
   })
 
   return (
-    <div className="row sep flex-wrap py-4">
+    <div className={cn('row sep flex-wrap py-4', fresh && 'flash')}>
       <Avatar name={member.name} size="md" className="!h-12 !w-12 !text-base" />
       <div className="min-w-0 flex-[1_1_180px]">
         <div className="text-base font-bold">
@@ -63,7 +69,9 @@ function MemberRow({
         )}
         {!member.is_signer && <div className="mut mt-[3px] text-[14px]">Только просмотр и заявки</div>}
       </div>
-      <span className={`pill ${ROLE_PILL[member.role].cls}`}>{ROLE_PILL[member.role].label}</span>
+      <Swap value={member.role} className={`pill ${ROLE_PILL[member.role].cls}`}>
+        {ROLE_PILL[member.role].label}
+      </Swap>
       {canEdit && !isMe && member.role !== 'owner' && !editing && (
         <button type="button" onClick={() => setEditing(true)} className="btn btn-bo !min-h-10 !px-[14px] !text-[14px]">
           Изменить
@@ -86,14 +94,14 @@ function MemberRow({
           <option value="restricted">Ограниченный</option>
         </select>
       )}
-      {error && <p className="w-full text-xs text-destructive">{error}</p>}
+      {error && <p className="shake w-full text-xs text-destructive">{error}</p>}
     </div>
   )
 }
 
 /** Экран «Участники» — роли, подписанты и приглашение по ссылке. Разметка по макету. */
 export function MembersPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId/members' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/members' })
   const membersQuery = useQuery(membersOptions(fundId))
   const meQuery = useQuery(meOptions)
   const [role, setRole] = useState<'member' | 'restricted'>('member')
@@ -108,28 +116,33 @@ export function MembersPage() {
   })
 
   const members = membersQuery.data?.items ?? []
+  const fresh = useFreshKeys(members.map((m) => m.id), 'tail', membersQuery.isSuccess)
+  const rows = useExitingItems(members, (m) => m.id)
   const myRole = members.find((m) => m.user_id === meQuery.data?.id)?.role
   const canEdit = myRole === 'owner' || myRole === 'admin'
 
   return (
-    <div>
+    <div className="stagger">
       <h1 className="mb-[18px] text-2xl font-extrabold">Участники</h1>
       {membersQuery.isError && <Alert variant="destructive">{errorText(membersQuery.error)}</Alert>}
-      <div className="flex flex-wrap items-start gap-6">
+      <div className="stagger no-enter flex flex-wrap items-start gap-6">
         <div className="card min-w-0 flex-[1_1_520px] !p-[24px_28px_8px]">
           <h2 className="text-xl font-extrabold">Участники ({members.length})</h2>
-          <div className="mt-2">
-            {membersQuery.isPending && <Skeleton className="mt-2 h-20" />}
-            {members.map((member) => (
-              <MemberRow
-                key={member.id}
-                fundId={fundId}
-                member={member}
-                isMe={member.user_id === meQuery.data?.id}
-                canEdit={canEdit}
-              />
-            ))}
-          </div>
+          <Loadable pending={membersQuery.isPending} skeleton={<Skeleton className="mt-2 h-20" />} className="mt-2">
+            {() =>
+              rows.map(({ item: member, key, exiting }) => (
+                <ExitItem key={key} exiting={exiting}>
+                  <MemberRow
+                    fundId={fundId}
+                    member={member}
+                    isMe={member.user_id === meQuery.data?.id}
+                    canEdit={canEdit}
+                    fresh={fresh.has(member.id)}
+                  />
+                </ExitItem>
+              ))
+            }
+          </Loadable>
         </div>
         <aside className="flex w-full min-w-[280px] flex-col lg:w-[380px] lg:flex-none">
           <div className="card">
@@ -157,9 +170,9 @@ export function MembersPage() {
             >
               Создать ссылку
             </button>
-            {inviteMutation.isError && <Alert variant="destructive" className="mt-3">{errorText(inviteMutation.error)}</Alert>}
+            {inviteMutation.isError && <Alert variant="destructive" className="shake mt-3">{errorText(inviteMutation.error)}</Alert>}
             {inviteLink && (
-              <>
+              <div className="enter">
                 <div className="sep my-5" />
                 <span className="l">Новая ссылка</span>
                 <div className="row gap-2">
@@ -173,14 +186,13 @@ export function MembersPage() {
                     }}
                     className="btn btn-bo min-w-[48px] px-[14px]"
                   >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                      <rect x="8" y="8" width="12" height="12" rx="2" />
-                      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-                    </svg>
+                    <CopyGlyph copied={copied} className="size-5" />
                   </button>
                 </div>
-                {copied && <p className="mt-2 text-[13px] text-[#13683A]">Скопировано</p>}
-              </>
+                <Collapse open={copied}>
+                  <p className="pt-2 text-[13px] text-[#13683A]" role="status">Скопировано</p>
+                </Collapse>
+              </div>
             )}
           </div>
         </aside>

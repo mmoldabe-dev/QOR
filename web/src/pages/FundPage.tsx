@@ -1,12 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
-import { ArrowDownLeft, ArrowUpRight, Check, Copy, ExternalLink, Plus } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ExternalLink, Plus } from 'lucide-react'
 import QRCode from 'react-qr-code'
 import { balanceOptions, depositAddressOptions, keygenSessionOptions, membersOptions, proposalsOptions, transactionsOptions, fundOptions, meOptions } from '../api/queries'
 import { startKeygen } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { queryClient } from '../app/query-client'
 import { Amount } from '../components/money/Amount'
+import { CopyGlyph, Pulse, Swap } from '../components/ui/motion'
+import { DetailSkeleton, Loadable } from '../components/ui/states'
+import { useFreshKeys } from '../lib/motion/hooks'
+import { cn } from '../lib/utils'
 import { KeygenStatusBadge, ProposalStatusBadge } from '../components/status/StatusBadge'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -24,32 +28,36 @@ import { describeEvent } from '../lib/ws/events'
 
 /** Экран фонда. Для статусе keygen показывает панель церемонии создания ключа. */
 export function FundPage() {
-  const { fundId } = useParams({ from: '/funds/$fundId' })
+  const { fundId } = useParams({ from: '/shell/funds/$fundId' })
   const fundQuery = useQuery(fundOptions(fundId))
 
-  if (fundQuery.isPending) return <Skeleton className="h-64" />
-  if (fundQuery.isError) return <Alert variant="destructive">{errorText(fundQuery.error)}</Alert>
-
-  const fund = fundQuery.data
   return (
-    <div className="space-y-5">
-      <h1 className="sr-only">{fund.name}: обзор</h1>
+    <Loadable pending={fundQuery.isPending} skeleton={<DetailSkeleton blocks={[160, 280, 280]} />}>
+      {() => {
+        if (!fundQuery.isSuccess) return <Alert variant="destructive">{errorText(fundQuery.error)}</Alert>
+        const fund = fundQuery.data
+        return (
+          <div className="stagger space-y-5">
+            <h1 className="sr-only">{fund.name}: обзор</h1>
 
-      {fund.status === 'keygen' ? (
-        <KeygenPanel fundId={fund.id} keygenSessionId={fund.keygen_session_id ?? null} threshold={fund.threshold} isOwner={fund.my_role === 'owner'} />
-      ) : (
-        <>
-          <BalanceCard fundId={fund.id} />
-          <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
-            <DepositCard fundId={fund.id} />
-            <MembersCard fundId={fund.id} threshold={fund.threshold} />
-            <ProposalsCard fundId={fund.id} />
-            <TransactionsCard fundId={fund.id} />
-            <FeedCard fundId={fund.id} />
+            {fund.status === 'keygen' ? (
+              <KeygenPanel fundId={fund.id} keygenSessionId={fund.keygen_session_id ?? null} threshold={fund.threshold} isOwner={fund.my_role === 'owner'} />
+            ) : (
+              <>
+                <BalanceCard fundId={fund.id} />
+                <div className="stagger no-enter grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+                  <DepositCard fundId={fund.id} />
+                  <MembersCard fundId={fund.id} threshold={fund.threshold} />
+                  <ProposalsCard fundId={fund.id} />
+                  <TransactionsCard fundId={fund.id} />
+                  <FeedCard fundId={fund.id} />
+                </div>
+              </>
+            )}
           </div>
-        </>
-      )}
-    </div>
+        )
+      }}
+    </Loadable>
   )
 }
 
@@ -59,12 +67,12 @@ function Stat({ label, zat, fundId, to }: { label: string; zat: string; fundId: 
   const body = (
     <>
       <p className="mut text-[13px]">{label}</p>
-      <Amount zat={zat} size="md" className="mt-0.5 block text-base font-extrabold" />
+      <Amount zat={zat} size="md" animate className="mt-0.5 block text-base font-extrabold" />
     </>
   )
   if (!to) return <div className="rounded-2xl bg-[#F4F7F4] px-4 py-3">{body}</div>
   return (
-    <Link to={to} params={{ fundId }} className="block rounded-2xl bg-[#F4F7F4] px-4 py-3 transition-colors hover:bg-accent">
+    <Link to={to} params={{ fundId }} className="lift block rounded-2xl bg-[#F4F7F4] px-4 py-3 transition-colors hover:bg-accent">
       {body}
     </Link>
   )
@@ -72,24 +80,29 @@ function Stat({ label, zat, fundId, to }: { label: string; zat: string; fundId: 
 
 function BalanceCard({ fundId }: { fundId: string }) {
   const balanceQuery = useQuery(balanceOptions(fundId))
-  if (balanceQuery.isPending) return <Skeleton className="h-36" />
-  if (balanceQuery.isError) return <Alert variant="destructive">{errorText(balanceQuery.error)}</Alert>
-  const b = balanceQuery.data
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Баланс</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <Amount zat={b.available_zat} size="lg" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="В копилках" zat={b.pots_zat} fundId={fundId} to="/funds/$fundId/pots" />
-          <Stat label="Резерв под выплаты" zat={b.outgoing_hold_zat} fundId={fundId} to="/funds/$fundId/proposals" />
-          <Stat label="Гарантии" zat={b.guarantee_hold_zat} fundId={fundId} to="/funds/$fundId/loans" />
-          <Stat label="Ожидает подтверждений" zat={b.pending_incoming_zat} fundId={fundId} />
-        </div>
-      </CardContent>
-    </Card>
+    <Loadable pending={balanceQuery.isPending} skeleton={<Skeleton className="h-36 rounded-[20px]" />}>
+      {() => {
+        if (!balanceQuery.isSuccess) return <Alert variant="destructive">{errorText(balanceQuery.error)}</Alert>
+        const b = balanceQuery.data
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle>Баланс</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Amount zat={b.available_zat} size="lg" animate />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Stat label="В копилках" zat={b.pots_zat} fundId={fundId} to="/funds/$fundId/pots" />
+                <Stat label="Резерв под выплаты" zat={b.outgoing_hold_zat} fundId={fundId} to="/funds/$fundId/proposals" />
+                <Stat label="Гарантии" zat={b.guarantee_hold_zat} fundId={fundId} to="/funds/$fundId/loans" />
+                <Stat label="Ожидает подтверждений" zat={b.pending_incoming_zat} fundId={fundId} />
+              </div>
+            </CardContent>
+          </Card>
+        )
+      }}
+    </Loadable>
   )
 }
 
@@ -117,7 +130,7 @@ function DepositCard({ fundId }: { fundId: string }) {
               <p className="mono break-all text-[13px] font-semibold">{addressQuery.data.address}</p>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => void copy(addressQuery.data.address)}>
-                  {copied ? <Check /> : <Copy />}
+                  <CopyGlyph copied={copied} />
                   {copied ? 'Скопировано' : 'Копировать'}
                 </Button>
                 <Badge tone="warning">testnet</Badge>
@@ -143,7 +156,7 @@ function MembersCard({ fundId, threshold }: { fundId: string; threshold: number 
           Управлять составом
         </Link>
       </CardHeader>
-      <CardContent>
+      <CardContent className="stagger-fade">
         {membersQuery.data?.items.map((member) => (
           <div key={member.id} className="row sep flex-wrap gap-2.5 py-2.5 text-[15px]">
             <Avatar name={member.name} size="sm" />
@@ -165,22 +178,25 @@ const TX_STATUS_LABEL = { pending: 'Ожидает', confirmed: 'Подтвер�
 
 function TransactionsCard({ fundId }: { fundId: string }) {
   const txQuery = useQuery(transactionsOptions(fundId))
+  const fresh = useFreshKeys((txQuery.data?.items ?? []).map((tx) => tx.txid), 'head', txQuery.isSuccess)
   return (
     <Card>
       <CardHeader>
         <CardTitle>Транзакции</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="stagger-fade">
         {txQuery.data?.items.length === 0 && <p className="mut text-sm">Пока ничего не переводили.</p>}
         {txQuery.data?.items.map((tx) => (
-          <div key={tx.txid} className="row sep flex-wrap gap-2.5 py-3 text-[15px]">
+          <div key={tx.txid} className={cn('row sep flex-wrap gap-2.5 py-3 text-[15px]', fresh.has(tx.txid) && 'flash')}>
             {tx.direction === 'incoming' ? (
               <ArrowDownLeft className="size-5 text-success" aria-hidden />
             ) : (
               <ArrowUpRight className="size-5 text-destructive" aria-hidden />
             )}
             <Amount zat={tx.amount_zat} className="font-extrabold" />
-            <Badge tone={TX_STATUS_TONE[tx.status]}>{TX_STATUS_LABEL[tx.status]}</Badge>
+            <Swap value={tx.status} className="inline-flex">
+              <Badge tone={TX_STATUS_TONE[tx.status]}>{TX_STATUS_LABEL[tx.status]}</Badge>
+            </Swap>
             {tx.status === 'pending' && <span className="mut text-[13px]">{tx.confirmations} подтв.</span>}
             <a
               href={explorerTxUrl(tx.txid)}
@@ -200,6 +216,7 @@ function TransactionsCard({ fundId }: { fundId: string }) {
 
 function ProposalsCard({ fundId }: { fundId: string }) {
   const proposalsQuery = useQuery(proposalsOptions(fundId))
+  const fresh = useFreshKeys((proposalsQuery.data?.items ?? []).map((p) => p.id), 'head', proposalsQuery.isSuccess)
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
@@ -209,7 +226,7 @@ function ProposalsCard({ fundId }: { fundId: string }) {
           Новая заявка
         </Link>
       </CardHeader>
-      <CardContent>
+      <CardContent className="stagger-fade">
         {proposalsQuery.data?.items.length === 0 && (
           <p className="mut text-sm">Заявок нет. Расход появляется только после голосования.</p>
         )}
@@ -218,7 +235,7 @@ function ProposalsCard({ fundId }: { fundId: string }) {
             key={proposal.id}
             to="/funds/$fundId/proposals/$proposalId"
             params={{ fundId, proposalId: proposal.id }}
-            className="sep block py-3 outline-offset-0 hover:bg-[#F7FBF8]"
+            className={cn('sep block py-3 outline-offset-0 transition-colors duration-150 hover:bg-[#F7FBF8]', fresh.has(proposal.id) && 'flash')}
           >
             <div className="flex items-center gap-2.5 text-[15px]">
               <Amount zat={proposal.amount_zat} className="font-extrabold" />
@@ -228,7 +245,7 @@ function ProposalsCard({ fundId }: { fundId: string }) {
               <span className="ml-auto flex shrink-0 items-center gap-2">
                 <ProposalStatusBadge status={proposal.status} />
                 <Badge tone="neutral">
-                  {proposal.votes.approvals}/{proposal.votes.threshold}
+                  <Pulse value={proposal.votes.approvals}>{proposal.votes.approvals}</Pulse>/{proposal.votes.threshold}
                 </Badge>
               </span>
             </div>
@@ -241,6 +258,7 @@ function ProposalsCard({ fundId }: { fundId: string }) {
 
 function FeedCard({ fundId }: { fundId: string }) {
   const feed = useFundFeed(fundId)
+  const fresh = useFreshKeys(feed.map((e) => e.id), 'head')
   return (
     <Card>
       <CardHeader>
@@ -250,7 +268,7 @@ function FeedCard({ fundId }: { fundId: string }) {
       <CardContent>
         {feed.length === 0 && <p className="mut text-sm">События появятся здесь: голоса, пополнения, статусы транзакций.</p>}
         {feed.map((event) => (
-          <div key={event.id} className="sep flex flex-wrap gap-x-3 gap-y-0.5 py-2.5 text-[14px]">
+          <div key={event.id} className={cn('sep flex flex-wrap gap-x-3 gap-y-0.5 py-2.5 text-[14px]', fresh.has(event.id) && 'enter flash')}>
             <span className="mut text-[13px]">{formatDateTime(event.occurred_at)}</span>
             <span>{describeEvent(event)}</span>
           </div>

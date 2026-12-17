@@ -40,14 +40,14 @@ export function PotFormModal({ fundId, pot, open, onClose, onSaved }: { fundId: 
           Название
         </label>
         <input id="pot-name" className="f" placeholder="Отпуск" autoFocus {...form.register('name')} />
-        {errors.name && <p role="alert" className="mt-1 text-xs text-destructive">{errors.name.message}</p>}
+        {errors.name && <p role="alert" className="shake mt-1 text-xs text-destructive">{errors.name.message}</p>}
 
         <label className="l mt-4" htmlFor="pot-goal">
           Цель, ZEC (необязательно)
         </label>
         <input id="pot-goal" className="f" inputMode="decimal" placeholder="5" {...form.register('goal')} />
         {errors.goal ? (
-          <p role="alert" className="mt-1 text-xs text-destructive">{errors.goal.message}</p>
+          <p role="alert" className="shake mt-1 text-xs text-destructive">{errors.goal.message}</p>
         ) : (
           <p className="mut mt-1.5 text-[13px]">{pot ? 'Пустое поле оставляет цель без изменений.' : 'По цели строится полоса прогресса.'}</p>
         )}

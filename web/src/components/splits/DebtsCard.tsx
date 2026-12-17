@@ -15,6 +15,9 @@ import { parseZecToZat, parseZatString } from '../../lib/money'
 import { zatToInputValue } from '../../lib/money-input'
 import { Amount } from '../money/Amount'
 import { Alert, Skeleton, Spinner } from '../ui/feedback'
+import { Swap } from '../ui/motion'
+import { Loadable } from '../ui/states'
+import { useExitingItems } from '../../lib/motion/hooks'
 import { Modal } from '../ui/modal'
 
 type Settlement = { fromMemberId: string }
@@ -105,7 +108,7 @@ function SettleDialog({
       <p id="settle-hint" className="mut mt-1.5 text-[13px]">
         Не больше {zatToInputValue(max)} ZEC: столько должен этот участник и столько должны вам.
       </p>
-      {amountError && <p className="mt-1 text-xs text-destructive">{amountError}</p>}
+      {amountError && <p className="shake mt-1 text-xs text-destructive">{amountError}</p>}
       {mutation.isError && (
         <Alert variant="destructive" className="mt-4">
           {errorText(mutation.error)}
@@ -147,6 +150,8 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
     setSettling(from ? { fromMemberId: from } : 'open')
   }
 
+  const transfers = useExitingItems(debtsQuery.data?.transfers ?? [], (t) => `${t.from_member_id}-${t.to_member_id}`)
+
   let reason: string | null = null
   if (!canRecord) reason = 'Ограниченный участник не записывает расчёты: он только смотрит долги.'
   else if (myOwed === 0n) reason = 'Расчёт записывает тот, кому должны: сейчас вам никто не должен.'
@@ -159,7 +164,6 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
       </h2>
       <p className="mut mt-1.5 text-[14px]">Сальдо по всем разделённым расходам и записанным расчётам.</p>
 
-      {debtsQuery.isPending && <Skeleton className="mt-4 h-40" />}
       {debtsQuery.isError && (
         <Alert variant="destructive" className="mt-4">
           {errorText(debtsQuery.error)}{' '}
@@ -169,9 +173,10 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
         </Alert>
       )}
 
-      {debtsQuery.data && (
+      <Loadable pending={debtsQuery.isPending} skeleton={<Skeleton className="mt-4 h-40 rounded-[16px]" />}>
+        {() => debtsQuery.data && (
         <>
-          <ul className="mt-3 list-none p-0" aria-label="Сальдо участников">
+          <ul className="stagger-fade mt-3 list-none p-0" aria-label="Сальдо участников">
             {members.map((m) => {
               const o = owed.get(m.id) ?? 0n
               const w = owes.get(m.id) ?? 0n
@@ -183,15 +188,17 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
                     {m.id === me?.id && <span className="mut font-medium"> (вы)</span>}
                   </span>
                   {o > 0n ? (
-                    <span className="pill whitespace-normal">
+                    <Swap value={`owed-${o}`} className="pill whitespace-normal">
                       Ему должны <Amount zat={o} className="text-[13px] font-bold" />
-                    </span>
+                    </Swap>
                   ) : w > 0n ? (
-                    <span className="pill pill-warn">
+                    <Swap value={`owes-${w}`} className="pill pill-warn">
                       Должен <Amount zat={w} className="text-[13px] font-bold" />
-                    </span>
+                    </Swap>
                   ) : (
-                    <span className="pill !bg-[#ECEFEC] !text-[#3A4A41]">Квиты</span>
+                    <Swap value="even" className="pill !bg-[#ECEFEC] !text-[#3A4A41]">
+                      Квиты
+                    </Swap>
                   )}
                 </li>
               )
@@ -199,12 +206,13 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
           </ul>
 
           <h3 className="mt-5 text-[16px] font-extrabold">Как рассчитаться</h3>
-          {debtsQuery.data.transfers.length === 0 ? (
+          {debtsQuery.data.transfers.length === 0 && transfers.length === 0 ? (
             <p className="mut mt-2 text-[14px]">Все в расчёте: переводить ничего не нужно.</p>
           ) : (
             <ul className="mt-1 list-none p-0" aria-label="Минимальные переводы">
-              {debtsQuery.data.transfers.map((t) => (
-                <li key={`${t.from_member_id}-${t.to_member_id}`} className="row sep flex-wrap gap-x-3 gap-y-1 py-3 text-[14px]">
+              {transfers.map(({ item: t, key, exiting }) => (
+                <li key={key} className="presence" data-exiting={exiting}>
+                  <div className="presence-inner row sep flex-wrap gap-x-3 gap-y-1 py-3 text-[14px]">
                   <span className="font-bold">{nameOf(t.from_member_id)}</span>
                   <ArrowRight className="size-4 flex-none text-[#5B6B62]" aria-label="платит" />
                   <span className="font-bold">{nameOf(t.to_member_id)}</span>
@@ -214,6 +222,7 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
                       Записать, что вернули
                     </button>
                   )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -229,7 +238,8 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
           </button>
           {reason && <p className="mut mt-2 text-[13px] leading-[1.5]">{reason}</p>}
         </>
-      )}
+        )}
+      </Loadable>
 
       <Modal open={settling !== null} onClose={() => setSettling(null)} title="Записать расчёт">
         {settling !== null && (

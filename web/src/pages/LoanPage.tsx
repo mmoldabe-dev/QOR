@@ -8,8 +8,7 @@ import { RepaymentCard } from '../components/loans/RepaymentCard'
 import { Amount } from '../components/money/Amount'
 import { ProgressBar } from '../components/money/ProgressBar'
 import { LoanStatusBadge } from '../components/status/StatusBadge'
-import { Skeleton } from '../components/ui/feedback'
-import { ErrorState, Note } from '../components/ui/states'
+import { DetailSkeleton, ErrorState, Loadable, Note } from '../components/ui/states'
 import { formatDateTime } from '../lib/dates'
 import { isOverdue } from '../lib/loans'
 import { formatBps, shareBps } from '../lib/money-forms'
@@ -26,7 +25,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 /** Заём: основная сумма, возвращено, остаток, возвраты, гарантии и предложение списания. */
 export function LoanPage() {
-  const { fundId, loanId } = useParams({ from: '/funds/$fundId/loans/$loanId' })
+  const { fundId, loanId } = useParams({ from: '/shell/funds/$fundId/loans/$loanId' })
   const { isManager, myMember, canTransact, nameOf } = useFundContext(fundId)
   const loanQuery = useQuery(loanOptions(loanId))
 
@@ -35,63 +34,67 @@ export function LoanPage() {
       <BackLabel>Займы</BackLabel>
     </Link>
   )
-  if (loanQuery.isPending) return <Skeleton className="h-64" />
-  if (loanQuery.isError) return <ErrorState error={loanQuery.error} onRetry={() => void loanQuery.refetch()} />
-
-  const loan = loanQuery.data
-  const isBorrower = myMember?.id === loan.borrower_member_id
-  const active = loan.status === 'active'
-  const overdue = isOverdue(loan)
-  const progress = formatBps(shareBps(loan.repaid_zat, loan.principal_zat))
-
   return (
-    <div className="space-y-6">
-      <PageHeader
-        back={back}
-        title={`Заём: ${nameOf(loan.borrower_member_id)}`}
-        badges={<LoanStatusBadge status={loan.status} />}
-        subtitle={`Выдан ${formatDateTime(loan.created_at)}`}
-        actions={
-          active && canTransact && (
-            <Link to="/funds/$fundId/proposals/new" params={{ fundId }} search={{ kind: 'loan_writeoff', loanId }} className="btn btn-bo">
-              <Eraser className="size-[18px]" strokeWidth={1.8} />
-              Предложить списание долга
-            </Link>
-          )
-        }
-      />
+    <Loadable pending={loanQuery.isPending} skeleton={<DetailSkeleton blocks={[208, 160, 112]} />}>
+      {() => {
+        if (!loanQuery.isSuccess) return <ErrorState error={loanQuery.error} onRetry={() => void loanQuery.refetch()} />
+        const loan = loanQuery.data
+        const isBorrower = myMember?.id === loan.borrower_member_id
+        const active = loan.status === 'active'
+        const overdue = isOverdue(loan)
+        const progress = formatBps(shareBps(loan.repaid_zat, loan.principal_zat))
 
-      <section className="card !p-[26px_28px]">
-        <div className="flex flex-wrap gap-3">
-          <Stat label="Выдано">
-            <Amount zat={loan.principal_zat} className="text-[20px] font-extrabold" />
-          </Stat>
-          <Stat label="Возвращено">
-            <Amount zat={loan.repaid_zat} className="text-[20px] font-extrabold text-[#13804A]" />
-          </Stat>
-          <Stat label="Остаток долга">
-            <Amount zat={loan.outstanding_zat} className="text-[20px] font-extrabold" />
-          </Stat>
-        </div>
-        <ProgressBar className="mt-5" part={loan.repaid_zat} total={loan.principal_zat} label={`Возвращено ${progress}`} tone={overdue ? 'amber' : 'green'} />
-        <div className="mut mt-2 flex flex-wrap justify-between gap-2 text-[13px]">
-          <span>Возвращено {progress}</span>
-          <span className={overdue ? 'font-bold text-[#A5200F]' : undefined}>
-            {loan.due_at ? `Вернуть до ${formatDateTime(loan.due_at)}${overdue ? ' · просрочен' : ''}` : 'Срок возврата не задан'}
-          </span>
-        </div>
-        <p className="mt-4 text-[14px]">
-          <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: loan.proposal_id }} className="lnk">
-            Заявка на этот заём
-          </Link>
-        </p>
-      </section>
+        return (
+          <div className="stagger space-y-6">
+            <PageHeader
+              back={back}
+              title={`Заём: ${nameOf(loan.borrower_member_id)}`}
+              badges={<LoanStatusBadge status={loan.status} />}
+              subtitle={`Выдан ${formatDateTime(loan.created_at)}`}
+              actions={
+                active && canTransact && (
+                  <Link to="/funds/$fundId/proposals/new" params={{ fundId }} search={{ kind: 'loan_writeoff', loanId }} className="btn btn-bo">
+                    <Eraser className="size-[18px]" strokeWidth={1.8} />
+                    Предложить списание долга
+                  </Link>
+                )
+              }
+            />
 
-      {loan.status === 'written_off' && <Note>Долг списан по решению участников; потерю покрыли гарантии в порядке выдачи.</Note>}
-      {loan.status === 'repaid' && <Note>Заём полностью возвращён, гарантии сняты.</Note>}
+            <section className="card !p-[26px_28px]">
+              <div className="flex flex-wrap gap-3">
+                <Stat label="Выдано">
+                  <Amount zat={loan.principal_zat} className="text-[20px] font-extrabold" />
+                </Stat>
+                <Stat label="Возвращено">
+                  <Amount zat={loan.repaid_zat} animate className="text-[20px] font-extrabold text-[#13804A]" />
+                </Stat>
+                <Stat label="Остаток долга">
+                  <Amount zat={loan.outstanding_zat} animate className="text-[20px] font-extrabold" />
+                </Stat>
+              </div>
+              <ProgressBar className="mt-5" part={loan.repaid_zat} total={loan.principal_zat} label={`Возвращено ${progress}`} tone={overdue ? 'amber' : 'green'} />
+              <div className="mut mt-2 flex flex-wrap justify-between gap-2 text-[13px]">
+                <span>Возвращено {progress}</span>
+                <span className={overdue ? 'font-bold text-[#A5200F]' : undefined}>
+                  {loan.due_at ? `Вернуть до ${formatDateTime(loan.due_at)}${overdue ? ' · просрочен' : ''}` : 'Срок возврата не задан'}
+                </span>
+              </div>
+              <p className="mt-4 text-[14px]">
+                <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: loan.proposal_id }} className="lnk">
+                  Заявка на этот заём
+                </Link>
+              </p>
+            </section>
 
-      <RepaymentCard loan={loan} fundId={fundId} canRecord={(isManager || isBorrower) && canTransact} isBorrower={isBorrower} />
-      <GuaranteeCard loan={loan} fundId={fundId} myMemberId={myMember?.id} canGuarantee={canTransact} nameOf={nameOf} />
-    </div>
+            {loan.status === 'written_off' && <Note>Долг списан по решению участников; потерю покрыли гарантии в порядке выдачи.</Note>}
+            {loan.status === 'repaid' && <Note>Заём полностью возвращён, гарантии сняты.</Note>}
+
+            <RepaymentCard loan={loan} fundId={fundId} canRecord={(isManager || isBorrower) && canTransact} isBorrower={isBorrower} />
+            <GuaranteeCard loan={loan} fundId={fundId} myMemberId={myMember?.id} canGuarantee={canTransact} nameOf={nameOf} />
+          </div>
+        )
+      }}
+    </Loadable>
   )
 }
