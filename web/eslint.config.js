@@ -7,7 +7,11 @@ import tseslint from 'typescript-eslint'
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'playwright-report', 'test-results', 'src/api/types.gen.ts'] },
   js.configs.recommended,
-  ...tseslint.configs.recommendedTypeChecked,
+  // type-aware правила только для исходников, не для конфигов
+  ...tseslint.configs.recommendedTypeChecked.map((config) => ({
+    ...config,
+    files: ['**/*.ts', '**/*.tsx'],
+  })),
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
@@ -27,11 +31,12 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': ['error', { prefer: 'type-imports' }],
+      // async-обработчики в JSX — норма для React
+      '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { attributes: false } }],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
   {
-    // Конфиги Node-окружения
     files: ['vite.config.ts', 'playwright.config.ts'],
     languageOptions: { globals: globals.node },
   },

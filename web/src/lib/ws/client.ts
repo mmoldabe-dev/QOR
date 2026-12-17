@@ -40,7 +40,7 @@ type Listener<T> = (value: T) => void
 
 export class ReconnectingSocket {
   private readonly urlProvider: () => string
-  private readonly WS: typeof WebSocket
+  private readonly wsOverride?: typeof WebSocket
   private readonly backoff: readonly number[]
   private ws: WebSocket | null = null
   private attempt = 0
@@ -53,7 +53,7 @@ export class ReconnectingSocket {
 
   constructor(urlProvider: () => string, options: ReconnectingSocketOptions = {}) {
     this.urlProvider = urlProvider
-    this.WS = options.WebSocket ?? globalThis.WebSocket
+    this.wsOverride = options.WebSocket
     this.backoff = options.backoff ?? RECONNECT_BACKOFF_MS
   }
 
@@ -95,9 +95,12 @@ export class ReconnectingSocket {
   private open(): void {
     if (this.ws) return
     this.setStatus(this.attempt === 0 ? 'connecting' : 'reconnecting')
+    // Конструктор берём в момент подключения: перехватчики (MSW) патчат
+    // globalThis.WebSocket уже после загрузки модуля.
+    const WSImpl = this.wsOverride ?? globalThis.WebSocket
     let socket: WebSocket
     try {
-      socket = new this.WS(this.urlProvider())
+      socket = new WSImpl(this.urlProvider())
     } catch {
       this.scheduleReconnect()
       return
