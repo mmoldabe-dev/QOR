@@ -35,6 +35,13 @@ export const FUND_STATUS_META: Record<FundStatus, StatusMeta> = {
   closed: { label: 'Закрыт', tone: 'muted' },
 }
 
+/** Почему адрес пополнения недоступен: пополнять можно только действующий фонд. */
+export const DEPOSIT_BLOCKED_TEXT: Partial<Record<FundStatus, string>> = {
+  keygen: 'Адрес появится после создания ключа: пройдите церемонию на экране фонда.',
+  closing: 'Фонд закрывается и больше не принимает пополнения.',
+  closed: 'Фонд закрыт и не принимает пополнения.',
+}
+
 export const FUND_TYPE_META: Record<FundType, StatusMeta> = {
   permanent: { label: 'Постоянный', tone: 'muted' },
   temporary: { label: 'Временный', tone: 'muted' },

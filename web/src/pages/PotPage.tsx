@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { Pencil, ShoppingCart } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { errorText } from '../api/errors'
+import { errorText, isNotFound } from '../api/errors'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { closePot } from '../api/mutations'
 import { flattenPages, potOptions, proposalsInfiniteOptions } from '../api/queries'
@@ -16,6 +16,7 @@ import { ProposalStatusBadge, PotStatusBadge } from '../components/status/Status
 import { Alert, Skeleton, Spinner } from '../components/ui/feedback'
 import { Modal } from '../components/ui/modal'
 import { DetailSkeleton, EmptyState, ErrorState, Loadable, Note } from '../components/ui/states'
+import { EntityNotFound } from '../components/ui/not-found'
 import { formatDateTime } from '../lib/dates'
 import { formatBps, shareBps } from '../lib/money-forms'
 import { potCloseBlocker, proposalsTouchingPot } from '../lib/pots'
@@ -52,6 +53,8 @@ export function PotPage() {
   return (
     <Loadable pending={potQuery.isPending} skeleton={<DetailSkeleton blocks={[176, 224, 96]} />}>
       {() => {
+        if (potQuery.isSuccess && potQuery.data.fund_id !== fundId) return <EntityNotFound fundId={fundId} title="Копилка не найдена" />
+        if (isNotFound(potQuery.error)) return <EntityNotFound fundId={fundId} title="Копилка не найдена" />
         if (!potQuery.isSuccess) return <ErrorState error={potQuery.error} onRetry={() => void potQuery.refetch()} />
         const pot = potQuery.data
         const closed = pot.status === 'closed'

@@ -6,6 +6,7 @@ import { Alert, Spinner } from '../components/ui/feedback'
 import { register } from '../api/mutations'
 import { errorText } from '../api/errors'
 import { queryClient } from '../app/query-client'
+import { safeRedirect } from '../lib/safe-redirect'
 import { registerFormSchema, type RegisterFormValues } from '../lib/form-schemas'
 import { AuthSidePanel } from '../components/layout/AuthLayout'
 
@@ -14,7 +15,7 @@ export function RegisterPage() {
   const navigate = useNavigate()
   const search = useSearch({ from: '/register' })
   // Ссылка-приглашение ведёт через регистрацию: возвращаемся на неё
-  const redirect = search.redirect?.startsWith('/') ? search.redirect : '/'
+  const redirect = safeRedirect(search.redirect)
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
     defaultValues: { name: '', email: '', password: '' },
@@ -35,7 +36,7 @@ export function RegisterPage() {
       <div className="card w-full max-w-[420px] !p-8">
         <h1 className="text-[28px] font-extrabold tracking-[-0.02em]">Регистрация</h1>
         <p className="mut mt-1.5 text-[15px]">Это займёт минуту</p>
-        <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} className="mt-[18px]">
+        <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} noValidate className="mt-[18px]">
           <div>
             <label className="l" htmlFor="name">
               Имя

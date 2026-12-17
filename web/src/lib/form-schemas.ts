@@ -8,18 +8,25 @@ export const loginFormSchema = z.object({
 export type LoginFormValues = z.infer<typeof loginFormSchema>
 
 export const registerFormSchema = z.object({
-  name: z.string().min(1, 'Введите имя').max(100),
+  name: z.string().min(1, 'Введите имя').max(100, 'Не больше 100 символов'),
   email: z.email('Некорректный email'),
-  password: z.string().min(12, 'Минимум 12 символов').max(128),
+  password: z.string().min(12, 'Минимум 12 символов').max(128, 'Не больше 128 символов'),
 })
 export type RegisterFormValues = z.infer<typeof registerFormSchema>
 
-export const createFundFormSchema = z.object({
-  name: z.string().min(1, 'Название обязательно').max(100),
-  type: z.enum(['permanent', 'temporary', 'family']),
-  threshold: z.coerce.number().int('Целое число').min(2, 'Порог не меньше 2'),
-  endsAt: z.string().optional(),
-})
+export const createFundFormSchema = z
+  .object({
+    name: z.string().min(1, 'Название обязательно').max(100, 'Не больше 100 символов'),
+    type: z.enum(['permanent', 'temporary', 'family']),
+    threshold: z.coerce.number().int('Целое число').min(2, 'Порог не меньше 2'),
+    endsAt: z.string().optional(),
+  })
+  .superRefine((values, ctx) => {
+    if (values.type !== 'temporary') return
+    const endsAt = localToIso(values.endsAt ?? '')
+    if (endsAt === undefined) ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'Укажите дату окончания временного фонда' })
+    else if (new Date(endsAt).getTime() <= Date.now()) ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'Дата окончания должна быть в будущем' })
+  })
 export type CreateFundFormValues = z.infer<typeof createFundFormSchema>
 
 /** datetime-local → RFC 3339 для контракта. */

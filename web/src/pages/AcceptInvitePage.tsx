@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { acceptInvite } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
-import { errorText } from '../api/errors'
+import { ApiError, errorText, problemMessage } from '../api/errors'
 import { Alert, Spinner } from '../components/ui/feedback'
 
 /** Экран «Приглашение в фонд» — по макету: центрированная карточка с аватаром фонда. */
@@ -70,7 +70,13 @@ export function AcceptInvitePage() {
           <Link to="/" className="btn btn-bo mt-2.5 w-full !min-h-[52px]">
             Не сейчас
           </Link>
-          {mutation.isError && <Alert variant="destructive" className="mt-4">{errorText(mutation.error)}</Alert>}
+          {mutation.isError && (
+            <Alert variant="destructive" className="mt-4">
+              {mutation.error instanceof ApiError && (mutation.error.status === 404 || mutation.error.status === 410)
+                ? problemMessage('invite_unavailable')
+                : errorText(mutation.error)}
+            </Alert>
+          )}
           {!token && <p className="mut mt-4 text-[13px]">Ссылка неполная: в адресе нет токена приглашения.</p>}
         </div>
       </div>

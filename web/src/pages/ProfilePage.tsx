@@ -58,7 +58,7 @@ export function ProfilePage() {
           <Avatar name={me.name} size="lg" className="!size-[72px] !text-2xl" />
           <div className="min-w-0 flex-[1_1_200px]">
             <h2 className="text-2xl font-extrabold">{me.name}</h2>
-            <p className="mut mt-1 text-[15px]">{me.email}</p>
+            <p className="mut mt-1 text-[15px] [overflow-wrap:anywhere]">{me.email}</p>
           </div>
         </section>
 
@@ -76,7 +76,7 @@ export function ProfilePage() {
             </label>
             <input id="em" className="f opacity-70" disabled value={me.email} />
           </div>
-          <p className="mut mt-2 text-[13px]">Изменение профиля появится вместе с соответствующим эндпоинтом контракта.</p>
+          <p className="mut mt-2 text-[13px]">Имя и email пока изменить нельзя.</p>
         </section>
 
         <section className="card !p-[26px_28px]">

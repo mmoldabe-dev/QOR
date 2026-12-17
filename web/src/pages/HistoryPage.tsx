@@ -1,15 +1,15 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Navigate, useParams } from '@tanstack/react-router'
+import { useParams } from '@tanstack/react-router'
 import { CirclePlus, ShoppingCart, X } from 'lucide-react'
 import { useState } from 'react'
 import { errorText } from '../api/errors'
-import { flattenPages, fundsOptions, membersOptions, proposalsOptions, transactionsInfiniteOptions } from '../api/queries'
+import { flattenPages, membersOptions, proposalsOptions, transactionsInfiniteOptions } from '../api/queries'
 import { AuditCard } from '../components/audit/AuditCard'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { formatRubApprox, formatZec } from '../lib/money'
 import { cn } from '../lib/utils'
 import { Swap } from '../components/ui/motion'
-import { DetailSkeleton, Loadable } from '../components/ui/states'
+import { Loadable } from '../components/ui/states'
 import { useFreshKeys } from '../lib/motion/hooks'
 import type { components } from '../api/types.gen'
 
@@ -107,15 +107,6 @@ function HistoryRow({ entry, fresh }: { entry: Entry; fresh: boolean }) {
       </Swap>
     </div>
   )
-}
-
-/** «История» без фонда в адресе: открывает историю первого фонда пользователя. */
-export function HistoryRedirect() {
-  const fundsQuery = useQuery(fundsOptions)
-  if (fundsQuery.isPending) return <DetailSkeleton blocks={[256]} />
-  if (fundsQuery.isError) return <Alert variant="destructive">{errorText(fundsQuery.error)}</Alert>
-  const first = fundsQuery.data.items[0]
-  return first ? <Navigate to="/funds/$fundId/history" params={{ fundId: first.id }} replace /> : <Navigate to="/funds" replace />
 }
 
 /** Экран «История» — фильтры-чипсы и группировка по дням, разметка по макету. */

@@ -27,7 +27,7 @@ function FundStatusPill({ status }: { status: Fund['status'] }) {
 }
 
 function FundCardItem({ fund }: { fund: Fund }) {
-  const balanceQuery = useQuery({ ...balanceOptions(fund.id), retry: false })
+  const balanceQuery = useQuery({ ...balanceOptions(fund.id), retry: false, enabled: fund.status !== 'keygen' })
   const membersQuery = useQuery(membersOptions(fund.id))
   const total = balanceQuery.data
     ? sumZat([
@@ -54,7 +54,7 @@ function FundCardItem({ fund }: { fund: Fund }) {
       </div>
       <div className="sep mb-4 mt-[18px]" />
       <div className="mut text-[13px]">Баланс</div>
-      {balanceQuery.isPending ? (
+      {balanceQuery.isLoading ? (
         <Skeleton className="mt-1 h-8 w-40" />
       ) : balanceQuery.isError || total === null ? (
         <div className="mt-0.5 text-xl font-extrabold tracking-[-0.02em] text-muted-foreground">—</div>

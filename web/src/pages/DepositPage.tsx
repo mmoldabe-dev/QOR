@@ -9,14 +9,17 @@ import { formatZec } from '../lib/money'
 import { formatDateShort } from '../lib/dates'
 import { CopyGlyph, Collapse, ExitItem, SuccessCheck } from '../components/ui/motion'
 import { Loadable } from '../components/ui/states'
+import { DEPOSIT_BLOCKED_TEXT } from '../lib/statuses'
 import { useExitingItems, useFreshKeys } from '../lib/motion/hooks'
 
 /** Экран «Пополнить фонд» — QR, адрес и предупреждение тестнета. Разметка по макету. */
 export function DepositPage() {
   const { fundId } = useParams({ from: '/shell/funds/$fundId/deposit' })
   const fundQuery = useQuery(fundOptions(fundId))
-  const addressQuery = useQuery(depositAddressOptions(fundId))
-  const txQuery = useQuery({ ...transactionsOptions(fundId), retry: false })
+  const fund = fundQuery.data
+  const blockedText = fund ? DEPOSIT_BLOCKED_TEXT[fund.status] : undefined
+  const addressQuery = useQuery({ ...depositAddressOptions(fundId), enabled: fund?.status === 'active' })
+  const txQuery = useQuery({ ...transactionsOptions(fundId), retry: false, enabled: fund !== undefined && fund.status !== 'keygen' })
   const { copied, copy } = useCopyFeedback()
 
   const pending = (txQuery.data?.items ?? []).filter((tx) => tx.status === 'pending' && tx.direction === 'incoming')
@@ -39,9 +42,10 @@ export function DepositPage() {
 
       <div className="stagger no-enter flex flex-wrap items-start gap-6">
         <div className="card min-w-0 flex-[1_1_440px] p-[30px] text-center">
-          <Loadable pending={addressQuery.isPending} skeleton={<Skeleton className="mx-auto h-[252px] w-[252px]" />}>
+          <Loadable pending={fundQuery.isPending || addressQuery.isLoading} skeleton={<Skeleton className="mx-auto h-[252px] w-[252px]" />}>
             {() => (
               <>
+              {blockedText && <Alert>{blockedText}</Alert>}
               {addressQuery.isError && <Alert variant="destructive">{errorText(addressQuery.error)}</Alert>}
               {address && (
                 <>

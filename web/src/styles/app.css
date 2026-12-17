@@ -112,6 +112,10 @@
   h1, h2, h3, p {
     margin: 0;
   }
+  /* Длинные слова и ссылки в названиях, целях и сообщениях переносятся, а не раздвигают страницу */
+  #main {
+    overflow-wrap: anywhere;
+  }
   a {
     color: inherit;
     text-decoration: none;
@@ -142,6 +146,8 @@
     border-radius: 20px;
     padding: 20px;
     box-sizing: border-box;
+    /* В flex и grid карточка сжимается вместе с колонкой, а не раздвигает её под длинное название */
+    min-width: 0;
   }
   .btn {
     display: inline-flex;
@@ -718,6 +724,7 @@
   .presence {
     display: grid;
     grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .presence > .presence-inner {
     min-height: 0;

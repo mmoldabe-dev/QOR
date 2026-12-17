@@ -2,14 +2,17 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Bell, Clock3, Database, Home, Plus, User } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
-import { fundsOptions, meOptions } from '../../api/queries'
+import { fundOptions, fundsOptions, meOptions } from '../../api/queries'
+import { ApiError } from '../../api/errors'
 import { logout } from '../../api/mutations'
 import { queryClient } from '../../app/query-client'
 import { startFundSocket, stopFundSocket } from '../../app/fund-socket'
 import { useFeedCount } from '../../lib/ws/feed'
 import { cn } from '../../lib/utils'
+import { primaryFund } from '../../lib/primary-fund'
 import { FundSectionNav } from './FundSectionNav'
 import { Toaster } from '../ui/Toaster'
+import { FundUnavailable } from '../ui/not-found'
 import { Pulse } from '../ui/motion'
 
 /**
@@ -99,12 +102,19 @@ function PrivacyCard() {
   )
 }
 
+const FUND_PATH = /^\/funds\/([^/]+)/
+
 /** Область содержимого: смена страницы идёт через View Transitions (app.css, .route-view); ключ — путь. */
 function RouteView() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const fundId = FUND_PATH.exec(pathname)?.[1]
+  const gated = fundId !== undefined && fundId !== 'new'
+  const fundQuery = useQuery({ ...fundOptions(fundId ?? ''), enabled: gated })
+  // Чужой или несуществующий фонд: один понятный экран вместо ошибки в каждом разделе
+  const unavailable = gated && fundQuery.error instanceof ApiError && [400, 403, 404].includes(fundQuery.error.status)
   return (
     <div key={pathname} className="route-view">
-      <Outlet />
+      {unavailable ? <FundUnavailable /> : <Outlet />}
     </div>
   )
 }
@@ -128,7 +138,7 @@ function PageShell() {
     if (signedIn) startFundSocket()
   }, [signedIn])
 
-  const firstFund = fundsQuery.data?.items[0]
+  const firstFund = primaryFund(fundsQuery.data?.items)
   const fabTarget = firstFund
     ? { to: '/funds/$fundId/proposals/new' as const, params: { fundId: firstFund.id } }
     : ({ to: '/funds/new' } as const)

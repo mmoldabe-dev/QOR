@@ -11,13 +11,14 @@ import { loadSigner } from '../lib/signer/signer'
 import { getPendingShare, setPendingShare, settlePendingShare } from '../lib/keys/pending-share'
 import { Avatar } from '../lib/avatars'
 import { explorerTxUrl, formatDateTime, formatDayTime, timeLeft } from '../lib/dates'
-import { errorText } from '../api/errors'
+import { errorText, isNotFound } from '../api/errors'
 import { KeyShareGate } from '../components/keys/KeyShare'
 import { ProposalStatusBadge } from '../components/status/StatusBadge'
 import { BarFill } from '../components/money/ProgressBar'
 import { Skeleton } from '../components/ui/feedback'
 import { Pulse, SuccessCheck, Swap } from '../components/ui/motion'
-import { Loadable } from '../components/ui/states'
+import { EntityNotFound } from '../components/ui/not-found'
+import { ErrorState, Loadable } from '../components/ui/states'
 import { useFreshKeys } from '../lib/motion/hooks'
 import { formatRubApprox, formatZec } from '../lib/money'
 import { intentOutputs, kindNeedsSignature, outputsMatch, proposalKindLabel, proposalOutputs } from '../lib/proposals'
@@ -74,15 +75,13 @@ export function ProposalPage() {
   const proposalQuery = useQuery(proposalOptions(proposalId))
   return (
     <Loadable pending={proposalQuery.isPending} skeleton={<ProposalSkeleton />}>
-      {() =>
-        proposalQuery.isSuccess ? (
-          <ProposalView fundId={fundId} proposalId={proposalId} proposal={proposalQuery.data} />
-        ) : (
-          <div role="alert" className="card enter text-destructive">
-            {errorText(proposalQuery.error)}
-          </div>
-        )
-      }
+      {() => {
+        if (proposalQuery.isSuccess && proposalQuery.data.fund_id === fundId) {
+          return <ProposalView fundId={fundId} proposalId={proposalId} proposal={proposalQuery.data} />
+        }
+        if (proposalQuery.isSuccess || isNotFound(proposalQuery.error)) return <EntityNotFound fundId={fundId} title="Заявка не найдена" />
+        return <ErrorState error={proposalQuery.error} onRetry={() => void proposalQuery.refetch()} />
+      }}
     </Loadable>
   )
 }
@@ -111,6 +110,7 @@ function ProposalView({ fundId, proposalId, proposal }: { fundId: string; propos
   const stage = stageOf(proposal.status, signed)
   const myMember = membersQuery.data?.items.find((m) => m.user_id === meQuery.data?.id)
   const isAuthor = myMember !== undefined && proposal.author_member_id === myMember.id
+  const canVote = myMember?.is_signer === true
   const memberVotes = feed.filter((e) => e.type === 'vote.cast' && e.data['proposal_id'] === proposalId)
   const authorMember = membersQuery.data?.items.find((m) => m.id === proposal.author_member_id)
 
@@ -172,7 +172,7 @@ function ProposalView({ fundId, proposalId, proposal }: { fundId: string; propos
           <VotesCard proposalId={proposalId} memberVotes={memberVotes} myMember={myMember} />
         </div>
         <aside className="stagger flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[360px] lg:flex-none">
-          {(proposal.status === 'voting' || (signed && proposal.signing_session_id !== undefined && (proposal.status === 'approved' || proposal.status === 'signing'))) && (
+          {canVote && (proposal.status === 'voting' || (signed && proposal.signing_session_id !== undefined && (proposal.status === 'approved' || proposal.status === 'signing'))) && (
             <KeyShareGate fundId={fundId} />
           )}
           <YourVoteCard
@@ -183,6 +183,7 @@ function ProposalView({ fundId, proposalId, proposal }: { fundId: string; propos
             kind={proposal.kind}
             myDecision={proposal.votes.my_decision}
             isAuthor={isAuthor}
+            canVote={canVote}
           />
           {signed && proposal.status === 'voting' && (
             <div className="card">
@@ -246,7 +247,7 @@ function VotesCard({
         <BarFill percent={progress} />
       </div>
       <div className="mt-2.5">
-        {(membersQuery.data?.items ?? []).map((member) => {
+        {(membersQuery.data?.items ?? []).filter((member) => member.is_signer).map((member) => {
           const decision = decisionByMember.get(member.id)
           return (
             <div key={member.id} className="row sep flex-wrap py-[13px]">
@@ -334,6 +335,7 @@ function YourVoteCardBody({
   kind,
   myDecision,
   isAuthor,
+  canVote,
 }: {
   fundId: string
   proposalId: string
@@ -342,6 +344,7 @@ function YourVoteCardBody({
   kind: Proposal['kind']
   myDecision?: 'approve' | 'reject'
   isAuthor: boolean
+  canVote: boolean
 }) {
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['proposal', proposalId] })
@@ -358,14 +361,17 @@ function YourVoteCardBody({
       return castVote(proposalId, { decision: 'approve', commitment, proposal_version: version }, freshIdempotencyKey())
     },
     onSuccess: invalidate,
+    onError: invalidate,
   })
   const rejectMutation = useMutation({
     mutationFn: () => castVote(proposalId, { decision: 'reject', proposal_version: version }, freshIdempotencyKey()),
     onSuccess: invalidate,
+    onError: invalidate,
   })
   const cancelMutation = useMutation({
     mutationFn: () => cancelProposal(proposalId, version, freshIdempotencyKey()),
     onSuccess: invalidate,
+    onError: invalidate,
   })
 
   if (status !== 'voting') {
@@ -402,9 +408,13 @@ function YourVoteCardBody({
         {myDecision && <SuccessCheck label="Голос принят" />}
       </h2>
       <p className="mt-1.5 text-[14px] leading-[1.5] text-[#5A3A12]">
-        {myDecision ? 'Вы уже голосовали. Решение нельзя изменить.' : 'Вы ещё не голосовали. Решение нельзя изменить.'}
+        {myDecision
+          ? 'Вы уже голосовали. Решение нельзя изменить.'
+          : canVote
+            ? 'Вы ещё не голосовали. Решение нельзя изменить.'
+            : 'Голосуют только подписанты фонда. Вы видите заявку без права голоса.'}
       </p>
-      {!myDecision && (
+      {!myDecision && canVote && (
         <div className="mt-4 flex gap-2.5">
           <button
             type="button"

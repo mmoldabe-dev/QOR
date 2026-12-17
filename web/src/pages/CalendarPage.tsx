@@ -83,7 +83,7 @@ function AgendaRow({
 }) {
   const target = entryTarget(entry, fundId)
   const title = (
-    <span className="min-w-0 truncate text-[15px] font-bold" title={entry.title}>
+    <span className="block min-w-0 truncate text-[15px] font-bold" title={entry.title}>
       {entry.title}
     </span>
   )

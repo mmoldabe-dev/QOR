@@ -153,6 +153,7 @@ export function NewFundPage() {
               placeholder="Только для временного фонда"
               {...form.register('endsAt')}
             />
+            {form.formState.errors.endsAt && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.endsAt.message}</p>}
           </div>
 
           {mutation.isError && (

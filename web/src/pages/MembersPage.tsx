@@ -11,7 +11,7 @@ import { Alert, Skeleton } from '../components/ui/feedback'
 import { ChevronDown } from 'lucide-react'
 import type { components } from '../api/types.gen'
 import { Collapse, CopyGlyph, ExitItem, Swap } from '../components/ui/motion'
-import { Loadable } from '../components/ui/states'
+import { Loadable, Note } from '../components/ui/states'
 import { useExitingItems, useFreshKeys } from '../lib/motion/hooks'
 import { cn } from '../lib/utils'
 
@@ -145,56 +145,59 @@ export function MembersPage() {
           </Loadable>
         </div>
         <aside className="flex w-full min-w-[280px] flex-col lg:w-[380px] lg:flex-none">
-          <div className="card">
-            <div className="row gap-2.5 text-[18px] font-extrabold">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-              </svg>
-              Пригласить по ссылке
-            </div>
-            <p className="mut mt-2 text-[14px] leading-[1.5]">
-              Ссылка одноразовая и действует 7 дней. Её увидит только тот, кому вы её отправите.
-            </p>
-            <label className="l mt-[18px]" htmlFor="role">
-              Роль
-            </label>
-            <select id="role" className="f appearance-none" value={role} onChange={(e) => setRole(e.target.value as 'member' | 'restricted')}>
-              <option value="member">Участник</option>
-              <option value="restricted">Ограниченный</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => inviteMutation.mutate()}
-              disabled={inviteMutation.isPending}
-              className="btn btn-bg mt-4 w-full !min-h-[48px]"
-            >
-              Создать ссылку
-            </button>
-            {inviteMutation.isError && <Alert variant="destructive" className="shake mt-3">{errorText(inviteMutation.error)}</Alert>}
-            {inviteLink && (
-              <div className="enter">
-                <div className="sep my-5" />
-                <span className="l">Новая ссылка</span>
-                <div className="row gap-2">
-                  <div className="f mut overflow-hidden whitespace-nowrap">{inviteLink}</div>
-                  <button
-                    type="button"
-                    aria-label="Скопировать ссылку"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(inviteLink)
-                      setCopied(true)
-                    }}
-                    className="btn btn-bo min-w-[48px] px-[14px]"
-                  >
-                    <CopyGlyph copied={copied} className="size-5" />
-                  </button>
-                </div>
-                <Collapse open={copied}>
-                  <p className="pt-2 text-[13px] text-[#13683A]" role="status">Скопировано</p>
-                </Collapse>
+          {myRole !== undefined && !canEdit && <Note>Приглашать участников могут владелец и администраторы.</Note>}
+          {canEdit && (
+            <div className="card">
+              <div className="row gap-2.5 text-[18px] font-extrabold">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+                </svg>
+                Пригласить по ссылке
               </div>
-            )}
-          </div>
+              <p className="mut mt-2 text-[14px] leading-[1.5]">
+                Ссылка одноразовая и действует 7 дней. Её увидит только тот, кому вы её отправите.
+              </p>
+              <label className="l mt-[18px]" htmlFor="role">
+                Роль
+              </label>
+              <select id="role" className="f appearance-none" value={role} onChange={(e) => setRole(e.target.value as 'member' | 'restricted')}>
+                <option value="member">Участник</option>
+                <option value="restricted">Ограниченный</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => inviteMutation.mutate()}
+                disabled={inviteMutation.isPending}
+                className="btn btn-bg mt-4 w-full !min-h-[48px]"
+              >
+                Создать ссылку
+              </button>
+              {inviteMutation.isError && <Alert variant="destructive" className="shake mt-3">{errorText(inviteMutation.error)}</Alert>}
+              {inviteLink && (
+                <div className="enter">
+                  <div className="sep my-5" />
+                  <span className="l">Новая ссылка</span>
+                  <div className="row gap-2">
+                    <div className="f mut overflow-hidden whitespace-nowrap">{inviteLink}</div>
+                    <button
+                      type="button"
+                      aria-label="Скопировать ссылку"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(inviteLink)
+                        setCopied(true)
+                      }}
+                      className="btn btn-bo min-w-[48px] px-[14px]"
+                    >
+                      <CopyGlyph copied={copied} className="size-5" />
+                    </button>
+                  </div>
+                  <Collapse open={copied}>
+                    <p className="pt-2 text-[13px] text-[#13683A]" role="status">Скопировано</p>
+                  </Collapse>
+                </div>
+              )}
+            </div>
+          )}
         </aside>
       </div>
     </div>

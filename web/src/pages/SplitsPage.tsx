@@ -27,7 +27,7 @@ export function SplitsPage() {
         </Alert>
       )}
 
-      <div className="stagger no-enter grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="stagger no-enter grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <Loadable pending={directory.isPending} skeleton={<Skeleton className="h-72 rounded-[20px]" />}>
             {() => <DebtsCard fundId={fundId} directory={directory} />}

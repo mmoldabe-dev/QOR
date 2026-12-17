@@ -6,6 +6,7 @@ import { Alert, Spinner } from '../components/ui/feedback'
 import { login } from '../api/mutations'
 import { errorText } from '../api/errors'
 import { queryClient } from '../app/query-client'
+import { safeRedirect } from '../lib/safe-redirect'
 import { loginFormSchema, type LoginFormValues } from '../lib/form-schemas'
 import { AuthSidePanel } from '../components/layout/AuthLayout'
 
@@ -13,7 +14,7 @@ import { AuthSidePanel } from '../components/layout/AuthLayout'
 export function LoginPage() {
   const navigate = useNavigate()
   const search = useSearch({ from: '/login' })
-  const redirect = search.redirect?.startsWith('/') ? search.redirect : '/'
+  const redirect = safeRedirect(search.redirect)
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -32,7 +33,7 @@ export function LoginPage() {
       <div className="card w-full max-w-[420px] !p-8">
         <h1 className="text-[28px] font-extrabold tracking-[-0.02em]">Вход</h1>
         <p className="mut mt-1.5 text-[15px]">Введите почту и пароль</p>
-        <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} className="mt-[18px]">
+        <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} noValidate className="mt-[18px]">
           <div>
             <label className="l" htmlFor="email">
               Email

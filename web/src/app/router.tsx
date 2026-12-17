@@ -1,4 +1,7 @@
-import { createRoute, createRouter } from '@tanstack/react-router'
+import { createRoute, createRouter, redirect } from '@tanstack/react-router'
+import { fundsOptions } from '../api/queries'
+import { primaryFund } from '../lib/primary-fund'
+import { queryClient } from './query-client'
 import { LoginPage } from '../pages/LoginPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { HomePage } from '../pages/WelcomePage'
@@ -10,7 +13,7 @@ import { FundPage } from '../pages/FundPage'
 import { NewProposalPage } from '../pages/NewProposalPage'
 import { ProposalPage } from '../pages/ProposalPage'
 import { AcceptInvitePage } from '../pages/AcceptInvitePage'
-import { HistoryPage, HistoryRedirect } from '../pages/HistoryPage'
+import { HistoryPage } from '../pages/HistoryPage'
 import { NotificationsPage } from '../pages/NotificationsPage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { MembersPage } from '../pages/MembersPage'
@@ -18,6 +21,7 @@ import { DepositPage } from '../pages/DepositPage'
 import { KeygenPage } from '../pages/KeygenPage'
 import { moneyRoutes } from './routes/money'
 import { isNewProposalKind, type NewProposalKind } from '../lib/proposal-forms'
+import { NotFoundPage } from '../components/ui/not-found'
 
 import { requireSession, rootRoute, shellRoute } from './routes/root'
 import { socialRoutes } from './routes/social'
@@ -137,11 +141,16 @@ const keygenRoute = createRoute({
   component: KeygenPage,
 })
 
-/** Общая «История»: ведёт в историю первого фонда пользователя. */
+/** Общая «История»: ведёт в историю основного фонда пользователя, ещё до показа экрана. */
 const historyRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/history',
-  component: HistoryRedirect,
+  beforeLoad: async () => {
+    const funds = await queryClient.ensureQueryData(fundsOptions).catch(() => undefined)
+    const fund = primaryFund(funds?.items)
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- так работает redirect TanStack Router
+    throw fund ? redirect({ to: '/funds/$fundId/history', params: { fundId: fund.id }, replace: true }) : redirect({ to: '/funds', replace: true })
+  },
 })
 
 const fundHistoryRoute = createRoute({
@@ -162,6 +171,13 @@ const profileRoute = createRoute({
   component: ProfilePage,
 })
 
+/** Любой другой адрес: «не найдено» внутри оболочки, меню остаётся под рукой. */
+const notFoundRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '$',
+  component: NotFoundPage,
+})
+
 const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     indexRoute,
@@ -180,6 +196,7 @@ const routeTree = rootRoute.addChildren([
     keygenRoute,
     ...moneyRoutes,
     ...socialRoutes,
+    notFoundRoute,
   ]),
   loginRoute,
   registerRoute,

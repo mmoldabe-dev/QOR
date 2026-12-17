@@ -46,7 +46,7 @@ export function FundPage() {
               <>
                 <BalanceCard fundId={fund.id} />
                 <div className="stagger no-enter grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
-                  <DepositCard fundId={fund.id} />
+                  {fund.status === 'active' && <DepositCard fundId={fund.id} />}
                   <MembersCard fundId={fund.id} threshold={fund.threshold} />
                   <ProposalsCard fundId={fund.id} />
                   <TransactionsCard fundId={fund.id} />

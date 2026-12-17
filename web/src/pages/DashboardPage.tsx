@@ -15,6 +15,7 @@ import { formatDateShort, formatDayTime } from '../lib/dates'
 import { formatRubApprox, formatZec, sumZat } from '../lib/money'
 import { FundHeader } from '../components/fund/FundHeader'
 import type { components } from '../api/types.gen'
+import { primaryFund } from '../lib/primary-fund'
 import { cn } from '../lib/utils'
 
 type Fund = components['schemas']['Fund']
@@ -68,7 +69,7 @@ function DashboardContent({ guest, funds, failed }: { guest: boolean; funds: Fun
     return <GuestLanding />
   }
 
-  const fund = funds?.[0]
+  const fund = primaryFund(funds)
   if (!fund) {
     return (
       <div className="card enter mx-auto max-w-xl p-8 text-center">
@@ -95,7 +96,7 @@ function DashboardContent({ guest, funds, failed }: { guest: boolean; funds: Fun
       </Reveal>
       <div className="flex flex-wrap items-start gap-6">
         <div className="stagger min-w-0 flex-[1_1_560px] space-y-[22px]">
-          <BalanceCard fundId={fund.id} guest={guest} />
+          <BalanceCard fundId={fund.id} guest={guest} status={fund.status} canPropose={fund.my_role !== 'restricted'} />
           <ApprovalsCard fundId={fund.id} guest={guest} />
           <RecentCard fundId={fund.id} />
         </div>
@@ -141,9 +142,10 @@ function GuestLanding() {
   )
 }
 
-function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
-  const balanceQuery = useQuery(balanceOptions(fundId))
+function BalanceCard({ fundId, guest, status, canPropose }: { fundId: string; guest: boolean; status: Fund['status']; canPropose: boolean }) {
+  const balanceQuery = useQuery({ ...balanceOptions(fundId), enabled: status !== 'keygen' })
   const b = balanceQuery.data
+  const active = status === 'active'
 
   return (
     <section
@@ -160,7 +162,7 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
           Общий баланс фонда
           <Info className="size-[18px] opacity-80" strokeWidth={1.8} aria-hidden />
         </div>
-        {balanceQuery.isPending ? (
+        {balanceQuery.isLoading ? (
           <Skeleton className="mt-2 h-14 w-72 bg-white/20" />
         ) : balanceQuery.isError || !b ? (
           <p className="mt-2 text-white/85">Кошелёк фонда ещё не создан — пройдите церемонию ключа.</p>
@@ -169,26 +171,30 @@ function BalanceCard({ fundId, guest }: { fundId: string; guest: boolean }) {
         )}
 
         <div className="mt-5 flex gap-2 md:mt-[26px] md:flex-wrap md:gap-[14px]">
-          <Link to="/funds/$fundId/deposit" params={{ fundId }} className="btn btn-bs min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Пополнить
-          </Link>
-          {guest ? (
-            <Link to="/login" search={{ redirect: '/' }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M7 17 17 7M8 7h9v9" />
-              </svg>
-              Отправить
-            </Link>
-          ) : (
-            <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M7 17 17 7M8 7h9v9" />
-              </svg>
-              Отправить
-            </Link>
+          {active && (
+            <>
+              <Link to="/funds/$fundId/deposit" params={{ fundId }} className="btn btn-bs min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Пополнить
+              </Link>
+              {guest ? (
+                <Link to="/login" search={{ redirect: '/' }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M7 17 17 7M8 7h9v9" />
+                  </svg>
+                  Отправить
+                </Link>
+              ) : canPropose ? (
+                <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M7 17 17 7M8 7h9v9" />
+                  </svg>
+                  Отправить
+                </Link>
+              ) : null}
+            </>
           )}
           <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -237,6 +243,8 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
   const fresh = useFreshKeys(voting.map((p) => p.id), 'head', proposalsQuery.isSuccess)
   const rows = useExitingItems(voting, (p) => p.id)
   const nameOf = (memberId: string) => membersQuery.data?.items.find((m) => m.id === memberId)?.name ?? 'Участник'
+  const myUserId = useQuery(meOptions).data?.id
+  const canVote = membersQuery.data?.items.some((m) => m.user_id === myUserId && m.is_signer) === true
 
   return (
     <section className="card !p-[14px_14px_4px] md:!p-[22px_24px_8px]" style={{ background: '#FFF6EF', borderColor: '#F6DFCF' }}>
@@ -288,7 +296,7 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
                   <div className="text-[17px] font-extrabold text-[#14231C] max-md:text-sm">{'\u2212'}{short(p.amount_zat)} ZEC</div>
                   <Rub zat={p.amount_zat} />
                 </div>
-                <VoteButtonsInline fundId={fundId} proposalId={p.id} version={p.version} guest={guest} />
+                {(guest || (canVote && !p.votes.my_decision)) && <VoteButtonsInline fundId={fundId} proposalId={p.id} version={p.version} guest={guest} />}
               </div>
             </ExitItem>
           )

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { Eraser } from 'lucide-react'
+import { isNotFound } from '../api/errors'
 import { loanOptions } from '../api/queries'
 import { BackLabel, PageHeader } from '../components/layout/PageHeader'
 import { GuaranteeCard } from '../components/loans/GuaranteeCard'
@@ -9,6 +10,7 @@ import { Amount } from '../components/money/Amount'
 import { ProgressBar } from '../components/money/ProgressBar'
 import { LoanStatusBadge } from '../components/status/StatusBadge'
 import { DetailSkeleton, ErrorState, Loadable, Note } from '../components/ui/states'
+import { EntityNotFound } from '../components/ui/not-found'
 import { formatDateTime } from '../lib/dates'
 import { isOverdue } from '../lib/loans'
 import { formatBps, shareBps } from '../lib/money-forms'
@@ -37,6 +39,8 @@ export function LoanPage() {
   return (
     <Loadable pending={loanQuery.isPending} skeleton={<DetailSkeleton blocks={[208, 160, 112]} />}>
       {() => {
+        if (loanQuery.isSuccess && loanQuery.data.fund_id !== fundId) return <EntityNotFound fundId={fundId} title="Заём не найден" />
+        if (isNotFound(loanQuery.error)) return <EntityNotFound fundId={fundId} title="Заём не найден" />
         if (!loanQuery.isSuccess) return <ErrorState error={loanQuery.error} onRetry={() => void loanQuery.refetch()} />
         const loan = loanQuery.data
         const isBorrower = myMember?.id === loan.borrower_member_id

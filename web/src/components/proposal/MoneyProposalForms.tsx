@@ -81,7 +81,10 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
     <FormFrame
       title="Новая заявка на расход"
       intro="Перевод на внешний адрес Zcash. Деньги уйдут только после голосования и подписи порогом участников."
-      onSubmit={() => void form.handleSubmit(() => mutation.mutate())()}
+      onSubmit={() => {
+        mutation.reset()
+        void form.handleSubmit(() => mutation.mutate())()
+      }}
       aside={
         <>
           <div className="card">
@@ -178,7 +181,10 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
     <FormFrame
       title="Перенос денег"
       intro="Внутренний перевод между свободным остатком фонда и копилкой. Сетевой транзакции нет: после набора голосов деньги переносятся сразу."
-      onSubmit={() => void form.handleSubmit(() => mutation.mutate())()}
+      onSubmit={() => {
+        mutation.reset()
+        void form.handleSubmit(() => mutation.mutate())()
+      }}
       aside={
         <>
           <div className="card">
@@ -269,7 +275,10 @@ export function LoanForm({ fundId }: { fundId: string }) {
     <FormFrame
       title="Новая заявка на заём"
       intro="Фонд переводит деньги участнику. После подтверждения сетью создаётся заём: долг заёмщика учитывается в фонде, пока он не вернёт деньги."
-      onSubmit={() => void form.handleSubmit(() => mutation.mutate())()}
+      onSubmit={() => {
+        mutation.reset()
+        void form.handleSubmit(() => mutation.mutate())()
+      }}
       aside={
         <>
           <div className="card">
@@ -338,7 +347,10 @@ export function ReimbursementForm({ fundId }: { fundId: string }) {
     <FormFrame
       title="Возмещение"
       intro="Вы заплатили за общее из своих денег и просите фонд вернуть их. Получатель только вы, как автор заявки."
-      onSubmit={() => void form.handleSubmit(() => mutation.mutate())()}
+      onSubmit={() => {
+        mutation.reset()
+        void form.handleSubmit(() => mutation.mutate())()
+      }}
       aside={
         <>
           <div className="card">
@@ -404,7 +416,10 @@ function WriteoffFormBody({ fundId, initialLoanId, activeLoans }: { fundId: stri
     <FormFrame
       title="Списание долга"
       intro="Фонд прощает остаток долга по займу. Сумма равна остатку и не редактируется."
-      onSubmit={() => void form.handleSubmit(() => mutation.mutate())()}
+      onSubmit={() => {
+        mutation.reset()
+        void form.handleSubmit(() => mutation.mutate())()
+      }}
       aside={
         <>
           <div className="card">

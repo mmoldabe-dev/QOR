@@ -29,7 +29,7 @@ export function FundHeader({ fundId, heading = 'h2' }: { fundId: string; heading
         className="flex items-center gap-3.5 rounded-[22px] outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring md:gap-4"
       >
         <FundAvatar type={fund.type} className="size-[76px] rounded-[22px] md:size-[72px] md:rounded-[20px]" />
-        <div className="min-w-0 flex-1 md:flex-none">
+        <div className="min-w-0 flex-1 md:flex-initial">
           <div className="flex items-center gap-2">
             <Heading className="min-w-0 truncate text-2xl font-extrabold leading-tight tracking-[-0.02em] md:text-[30px]">{fund.name}</Heading>
             <ChevronDown className="size-6 flex-none text-[#3A4A41] max-md:hidden" strokeWidth={1.8} aria-hidden />
