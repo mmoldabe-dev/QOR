@@ -28,6 +28,9 @@ tags:
 - name: Wallet
 - name: Proposals
 - name: Signing
+- name: Pots
+- name: Loans
+- name: Splits
 - name: Events
 security:
 - sessionCookie: []
@@ -1534,6 +1537,560 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/pots:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Pots
+      operationId: listPots
+      summary: Получить копилки фонда
+      description: Копилки в порядке создания от новых к старым. Баланс копилки это сумма проводок её счёта pot:{id}.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница результатов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PotPage'
+              example:
+                items:
+                - id: 77777777-7777-4777-8777-777777777777
+                  fund_id: 22222222-2222-4222-8222-222222222222
+                  name: Отпуск
+                  target_zat: '500000000'
+                  balance_zat: '120000000'
+                  status: active
+                  created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+      - Pots
+      operationId: createPot
+      summary: Создать копилку
+      description: |-
+        Owner или admin создают копилку. Деньги в копилку попадают только
+        одобренной заявкой kind=pot_transfer, при создании баланс нулевой.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePotRequest'
+            example:
+              name: Отпуск
+              target_zat: '500000000'
+      responses:
+        '201':
+          description: Создано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pot'
+              example:
+                id: 77777777-7777-4777-8777-777777777777
+                fund_id: 22222222-2222-4222-8222-222222222222
+                name: Отпуск
+                target_zat: '500000000'
+                balance_zat: '120000000'
+                status: active
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/PotConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /pots/{pot_id}:
+    parameters:
+    - $ref: '#/components/parameters/PotId'
+    get:
+      tags:
+      - Pots
+      operationId: getPot
+      summary: Получить копилку
+      responses:
+        '200':
+          description: Копилка с текущим балансом.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pot'
+              example:
+                id: 77777777-7777-4777-8777-777777777777
+                fund_id: 22222222-2222-4222-8222-222222222222
+                name: Отпуск
+                target_zat: '500000000'
+                balance_zat: '120000000'
+                status: active
+                created_at: '2026-12-16T09:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Pots
+      operationId: updatePot
+      summary: Изменить копилку
+      description: Owner или admin меняют название и цель. Закрытую копилку менять нельзя.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePotRequest'
+            example:
+              name: Отпуск 2027
+      responses:
+        '200':
+          description: Изменённая копилка.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pot'
+              example:
+                id: 77777777-7777-4777-8777-777777777777
+                fund_id: 22222222-2222-4222-8222-222222222222
+                name: Отпуск 2027
+                target_zat: '500000000'
+                balance_zat: '120000000'
+                status: active
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/PotConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /pots/{pot_id}/close:
+    parameters:
+    - $ref: '#/components/parameters/PotId'
+    post:
+      tags:
+      - Pots
+      operationId: closePot
+      summary: Закрыть копилку
+      description: |-
+        Owner или admin закрывают пустую копилку. Баланс должен быть нулевым,
+        иначе 409 pot_not_empty. Закрытая копилка не принимает деньги.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosePotRequest'
+            example:
+              {}
+      responses:
+        '200':
+          description: Копилка закрыта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pot'
+              example:
+                id: 77777777-7777-4777-8777-777777777777
+                fund_id: 22222222-2222-4222-8222-222222222222
+                name: Отпуск
+                target_zat: '500000000'
+                balance_zat: '0'
+                status: closed
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/PotConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/loans:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Loans
+      operationId: listLoans
+      summary: Получить займы фонда
+      description: Займы появляются, когда заявка kind=loan подтверждена сетью. Порядок по времени создания и ID от новых к старым.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница результатов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanPage'
+              example:
+                items:
+                - id: 88888888-8888-4888-8888-888888888888
+                  fund_id: 22222222-2222-4222-8222-222222222222
+                  proposal_id: 44444444-4444-4444-8444-444444444444
+                  borrower_member_id: 33333333-3333-4333-8333-333333333334
+                  principal_zat: '50000000'
+                  repaid_zat: '20000000'
+                  outstanding_zat: '30000000'
+                  status: active
+                  created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /loans/{loan_id}:
+    parameters:
+    - $ref: '#/components/parameters/LoanId'
+    get:
+      tags:
+      - Loans
+      operationId: getLoan
+      summary: Получить заём
+      responses:
+        '200':
+          description: Заём с остатком долга.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+              example:
+                id: 88888888-8888-4888-8888-888888888888
+                fund_id: 22222222-2222-4222-8222-222222222222
+                proposal_id: 44444444-4444-4444-8444-444444444444
+                borrower_member_id: 33333333-3333-4333-8333-333333333334
+                principal_zat: '50000000'
+                repaid_zat: '20000000'
+                outstanding_zat: '30000000'
+                status: active
+                created_at: '2026-12-16T09:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /loans/{loan_id}/repayments:
+    parameters:
+    - $ref: '#/components/parameters/LoanId'
+    get:
+      tags:
+      - Loans
+      operationId: listLoanRepayments
+      summary: Получить возвраты по займу
+      description: Возвраты от новых к старым.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница результатов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanRepaymentPage'
+              example:
+                items:
+                - id: 55555555-5555-4555-8555-555555555551
+                  loan_id: 88888888-8888-4888-8888-888888888888
+                  txid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  output_index: 0
+                  amount_zat: '20000000'
+                  created_at: '2026-12-16T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+      - Loans
+      operationId: recordLoanRepayment
+      summary: Засчитать пополнение в возврат займа
+      description: |-
+        Owner, admin или сам заёмщик засчитывают подтверждённое пополнение заёмщика в погашение.
+        Пополнение должно прийти на адрес заёмщика, быть подтверждено и не засчитано ранее
+        (лимит по сумме пополнения). Сумма не больше остатка долга. Деньги уже зачислены в
+        свободный остаток watcher-ом, операция только переносит их из дебиторки займа.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanRepaymentRequest'
+            example:
+              txid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              output_index: 0
+              amount_zat: '20000000'
+      responses:
+        '201':
+          description: Создано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanRepayment'
+              example:
+                id: 55555555-5555-4555-8555-555555555551
+                loan_id: 88888888-8888-4888-8888-888888888888
+                txid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                output_index: 0
+                amount_zat: '20000000'
+                created_at: '2026-12-16T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/LoanConflict'
+        '422':
+          $ref: '#/components/responses/InvalidLoanRepayment'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/splits:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Splits
+      operationId: listSplits
+      summary: Получить разделённые расходы
+      description: Расходы, разделённые между участниками, от новых к старым. Деньги фонда они не двигают.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница результатов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SplitPage'
+              example:
+                items:
+                - id: 99999999-9999-4999-8999-999999999999
+                  fund_id: 22222222-2222-4222-8222-222222222222
+                  title: Ужин
+                  total_zat: '10000000'
+                  paid_by_member_id: 33333333-3333-4333-8333-333333333333
+                  created_by_member_id: 33333333-3333-4333-8333-333333333333
+                  shares:
+                  - member_id: 33333333-3333-4333-8333-333333333333
+                    share_zat: '3333334'
+                  - member_id: 33333333-3333-4333-8333-333333333334
+                    share_zat: '3333333'
+                  - member_id: 33333333-3333-4333-8333-333333333335
+                    share_zat: '3333333'
+                  created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+      - Splits
+      operationId: createSplit
+      summary: Разделить расход между участниками
+      description: |-
+        Member, admin и owner записывают расход, который оплатил один участник за нескольких.
+        Можно указать shares явно (сумма равна total_zat) либо member_ids для равного деления:
+        остаток в zatoshi достаётся первым участникам в порядке member_ids. Не оба сразу.
+        Деньги фонда и ledger не затрагиваются: это учёт долгов между участниками.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSplitRequest'
+            example:
+              title: Ужин
+              total_zat: '10000000'
+              paid_by_member_id: 33333333-3333-4333-8333-333333333333
+              member_ids:
+              - 33333333-3333-4333-8333-333333333333
+              - 33333333-3333-4333-8333-333333333334
+              - 33333333-3333-4333-8333-333333333335
+      responses:
+        '201':
+          description: Создано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Split'
+              example:
+                id: 99999999-9999-4999-8999-999999999999
+                fund_id: 22222222-2222-4222-8222-222222222222
+                title: Ужин
+                total_zat: '10000000'
+                paid_by_member_id: 33333333-3333-4333-8333-333333333333
+                created_by_member_id: 33333333-3333-4333-8333-333333333333
+                shares:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  share_zat: '3333334'
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  share_zat: '3333333'
+                - member_id: 33333333-3333-4333-8333-333333333335
+                  share_zat: '3333333'
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InvalidSplit'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/debts:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Splits
+      operationId: getDebts
+      summary: Получить взаиморасчёты участников
+      description: |-
+        Сальдо по каждому участнику и минимальный список переводов, который гасит долги.
+        Считается по разделённым расходам и записанным расчётам.
+      responses:
+        '200':
+          description: Взаиморасчёты фонда.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebtSummary'
+              example:
+                balances:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  owed_zat: '6666667'
+                  owes_zat: '0'
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  owed_zat: '0'
+                  owes_zat: '3333334'
+                - member_id: 33333333-3333-4333-8333-333333333335
+                  owed_zat: '0'
+                  owes_zat: '3333333'
+                transfers:
+                - from_member_id: 33333333-3333-4333-8333-333333333334
+                  to_member_id: 33333333-3333-4333-8333-333333333333
+                  amount_zat: '3333334'
+                - from_member_id: 33333333-3333-4333-8333-333333333335
+                  to_member_id: 33333333-3333-4333-8333-333333333333
+                  amount_zat: '3333333'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/debts/settlements:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    post:
+      tags:
+      - Splits
+      operationId: recordDebtSettlement
+      summary: Записать расчёт по долгу
+      description: |-
+        Кредитор записывает, что должник вернул ему часть долга вне фонда. Сумма не больше
+        текущего долга этого должника перед кредитором. Запись неизменяема.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DebtSettlementRequest'
+            example:
+              from_member_id: 33333333-3333-4333-8333-333333333334
+              amount_zat: '3333334'
+      responses:
+        '201':
+          description: Создано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebtSettlement'
+              example:
+                id: 66666666-6666-4666-8666-666666666661
+                fund_id: 22222222-2222-4222-8222-222222222222
+                from_member_id: 33333333-3333-4333-8333-333333333334
+                to_member_id: 33333333-3333-4333-8333-333333333333
+                amount_zat: '3333334'
+                created_at: '2026-12-16T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DebtConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     sessionCookie:
@@ -1560,6 +2117,20 @@ components:
       name: proposal_id
       in: path
       description: Идентификатор заявки.
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    PotId:
+      name: pot_id
+      in: path
+      description: Идентификатор копилки.
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    LoanId:
+      name: loan_id
+      in: path
+      description: Идентификатор займа.
       required: true
       schema:
         $ref: '#/components/schemas/Id'
@@ -1918,6 +2489,119 @@ components:
                 title: Unprocessable Content
                 status: 422
                 code: invalid_signature_share
+    PotConflict:
+      description: Состояние копилки не позволяет операцию.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            pot_not_empty:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: pot_not_empty
+            pot_closed:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: pot_closed
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    LoanConflict:
+      description: Заём или пополнение не позволяют зачесть возврат.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            loan_repaid:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: loan_repaid
+            repayment_exceeds_outstanding:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: repayment_exceeds_outstanding
+            deposit_already_attributed:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: deposit_already_attributed
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    InvalidLoanRepayment:
+      description: Пополнение не подходит для возврата.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            deposit_not_found:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: deposit_not_found
+            deposit_not_confirmed:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: deposit_not_confirmed
+            deposit_not_from_borrower:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: deposit_not_from_borrower
+    InvalidSplit:
+      description: Некорректное разделение расхода.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            invalid_split:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: invalid_split
+    DebtConflict:
+      description: Расчёт не соответствует долгу.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            amount_exceeds_debt:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: amount_exceeds_debt
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
     Unavailable:
       description: Сервис временно недоступен.
       content:
@@ -2574,18 +3258,20 @@ components:
     CreateProposalRequest:
       type: object
       additionalProperties: false
+      description: |-
+        Вид заявки задаёт обязательные поля. spend: max_fee_zat и recipient, необязательный
+        source_pot_id (резерв из копилки вместо свободного остатка). pot_transfer: pot_id и
+        direction, без recipient и комиссии, одобрение сразу переносит деньги внутри фонда,
+        подпись не нужна. loan: max_fee_zat, recipient и borrower_member_id, после подтверждения
+        сетью создаётся заём. reimbursement: max_fee_zat и recipient, payee_member_id по
+        умолчанию автор и только автор может быть получателем. Лишние для вида поля дают 400.
       required:
       - amount_zat
-      - max_fee_zat
-      - recipient
       - purpose
       - expires_at
       properties:
         kind:
-          type: string
-          enum:
-          - spend
-          default: spend
+          $ref: '#/components/schemas/ProposalKind'
         amount_zat:
           $ref: '#/components/schemas/PositiveZatoshi'
         max_fee_zat:
@@ -2598,6 +3284,16 @@ components:
           maxLength: 500
         expires_at:
           $ref: '#/components/schemas/Timestamp'
+        pot_id:
+          $ref: '#/components/schemas/Id'
+        direction:
+          $ref: '#/components/schemas/PotDirection'
+        source_pot_id:
+          $ref: '#/components/schemas/Id'
+        borrower_member_id:
+          $ref: '#/components/schemas/Id'
+        payee_member_id:
+          $ref: '#/components/schemas/Id'
     UpdateProposalRequest:
       type: object
       additionalProperties: false
@@ -2665,8 +3361,6 @@ components:
       - version
       - status
       - amount_zat
-      - max_fee_zat
-      - recipient
       - purpose
       - expires_at
       - created_at
@@ -2683,9 +3377,7 @@ components:
         status:
           $ref: '#/components/schemas/ProposalStatus'
         kind:
-          type: string
-          enum:
-          - spend
+          $ref: '#/components/schemas/ProposalKind'
         amount_zat:
           $ref: '#/components/schemas/PositiveZatoshi'
         max_fee_zat:
@@ -2708,6 +3400,18 @@ components:
           $ref: '#/components/schemas/Timestamp'
         txid:
           $ref: '#/components/schemas/Txid'
+        pot_id:
+          $ref: '#/components/schemas/Id'
+        direction:
+          $ref: '#/components/schemas/PotDirection'
+        source_pot_id:
+          $ref: '#/components/schemas/Id'
+        borrower_member_id:
+          $ref: '#/components/schemas/Id'
+        payee_member_id:
+          $ref: '#/components/schemas/Id'
+        loan_id:
+          $ref: '#/components/schemas/Id'
     ApproveVoteRequest:
       type: object
       additionalProperties: false
@@ -2841,3 +3545,346 @@ components:
           $ref: '#/components/schemas/OpaqueBytes'
         package:
           $ref: '#/components/schemas/OpaqueBytes'
+    ProposalKind:
+      type: string
+      enum:
+      - spend
+      - pot_transfer
+      - loan
+      - reimbursement
+      default: spend
+    PotDirection:
+      type: string
+      enum:
+      - to_pot
+      - from_pot
+      description: to_pot переносит свободные деньги в копилку, from_pot возвращает их из копилки.
+    Pot:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fund_id
+      - name
+      - balance_zat
+      - status
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/FundName'
+        target_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        balance_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        status:
+          type: string
+          enum:
+          - active
+          - closed
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    PotPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pot'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    CreatePotRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      properties:
+        name:
+          $ref: '#/components/schemas/FundName'
+        target_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+    UpdatePotRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          $ref: '#/components/schemas/FundName'
+        target_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+    ClosePotRequest:
+      type: object
+      additionalProperties: false
+    Loan:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fund_id
+      - proposal_id
+      - borrower_member_id
+      - principal_zat
+      - repaid_zat
+      - outstanding_zat
+      - status
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        proposal_id:
+          $ref: '#/components/schemas/Id'
+        borrower_member_id:
+          $ref: '#/components/schemas/Id'
+        principal_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        repaid_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        outstanding_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        status:
+          type: string
+          enum:
+          - active
+          - repaid
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    LoanPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Loan'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    LoanRepaymentRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - txid
+      - amount_zat
+      properties:
+        txid:
+          $ref: '#/components/schemas/Txid'
+        output_index:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+    LoanRepayment:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - loan_id
+      - txid
+      - output_index
+      - amount_zat
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        loan_id:
+          $ref: '#/components/schemas/Id'
+        txid:
+          $ref: '#/components/schemas/Txid'
+        output_index:
+          type: integer
+          format: int32
+          minimum: 0
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    LoanRepaymentPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanRepayment'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    SplitShare:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - share_zat
+      properties:
+        member_id:
+          $ref: '#/components/schemas/Id'
+        share_zat:
+          $ref: '#/components/schemas/Zatoshi'
+    Split:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fund_id
+      - title
+      - total_zat
+      - paid_by_member_id
+      - created_by_member_id
+      - shares
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        total_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        paid_by_member_id:
+          $ref: '#/components/schemas/Id'
+        created_by_member_id:
+          $ref: '#/components/schemas/Id'
+        shares:
+          type: array
+          items:
+            $ref: '#/components/schemas/SplitShare'
+          minItems: 1
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    SplitPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Split'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    CreateSplitRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - total_zat
+      - paid_by_member_id
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        total_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        paid_by_member_id:
+          $ref: '#/components/schemas/Id'
+        member_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 1
+          uniqueItems: true
+          description: Равное деление между этими участниками. Взаимоисключимо с shares.
+        shares:
+          type: array
+          items:
+            $ref: '#/components/schemas/SplitShare'
+          minItems: 1
+          description: Явные доли, сумма равна total_zat. Взаимоисключимо с member_ids.
+    MemberDebt:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - owed_zat
+      - owes_zat
+      properties:
+        member_id:
+          $ref: '#/components/schemas/Id'
+        owed_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        owes_zat:
+          $ref: '#/components/schemas/Zatoshi'
+    DebtTransfer:
+      type: object
+      additionalProperties: false
+      required:
+      - from_member_id
+      - to_member_id
+      - amount_zat
+      properties:
+        from_member_id:
+          $ref: '#/components/schemas/Id'
+        to_member_id:
+          $ref: '#/components/schemas/Id'
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+    DebtSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - balances
+      - transfers
+      properties:
+        balances:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberDebt'
+        transfers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DebtTransfer'
+    DebtSettlementRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - from_member_id
+      - amount_zat
+      properties:
+        from_member_id:
+          $ref: '#/components/schemas/Id'
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+    DebtSettlement:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fund_id
+      - from_member_id
+      - to_member_id
+      - amount_zat
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        from_member_id:
+          $ref: '#/components/schemas/Id'
+        to_member_id:
+          $ref: '#/components/schemas/Id'
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'

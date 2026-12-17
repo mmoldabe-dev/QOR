@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pot.created.schema.json",
+  "title": "pot.created",
+  "description": "Создана копилка. Кому: все участники фонда.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pot_id",
+    "name"
+  ],
+  "properties": {
+    "pot_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  },
+  "examples": [
+    {
+      "pot_id": "11111111-1111-4111-8111-111111111111",
+      "name": "Отпуск"
+    }
+  ]
+}

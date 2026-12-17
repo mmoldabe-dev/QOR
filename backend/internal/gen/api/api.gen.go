@@ -113,21 +113,6 @@ func (e CreateFundRequestType) Valid() bool {
 	}
 }
 
-// Defines values for CreateProposalRequestKind.
-const (
-	CreateProposalRequestKindSpend CreateProposalRequestKind = "spend"
-)
-
-// Valid indicates whether the value is a known member of the CreateProposalRequestKind enum.
-func (e CreateProposalRequestKind) Valid() bool {
-	switch e {
-	case CreateProposalRequestKindSpend:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DepositAddressNetwork.
 const (
 	DepositAddressNetworkTestnet DepositAddressNetwork = "testnet"
@@ -145,22 +130,22 @@ func (e DepositAddressNetwork) Valid() bool {
 
 // Defines values for FundStatus.
 const (
-	Active  FundStatus = "active"
-	Closed  FundStatus = "closed"
-	Closing FundStatus = "closing"
-	Keygen  FundStatus = "keygen"
+	FundStatusActive  FundStatus = "active"
+	FundStatusClosed  FundStatus = "closed"
+	FundStatusClosing FundStatus = "closing"
+	FundStatusKeygen  FundStatus = "keygen"
 )
 
 // Valid indicates whether the value is a known member of the FundStatus enum.
 func (e FundStatus) Valid() bool {
 	switch e {
-	case Active:
+	case FundStatusActive:
 		return true
-	case Closed:
+	case FundStatusClosed:
 		return true
-	case Closing:
+	case FundStatusClosing:
 		return true
-	case Keygen:
+	case FundStatusKeygen:
 		return true
 	default:
 		return false
@@ -239,14 +224,77 @@ func (e KeygenStatus) Valid() bool {
 	}
 }
 
+// Defines values for LoanStatus.
+const (
+	LoanStatusActive LoanStatus = "active"
+	LoanStatusRepaid LoanStatus = "repaid"
+)
+
+// Valid indicates whether the value is a known member of the LoanStatus enum.
+func (e LoanStatus) Valid() bool {
+	switch e {
+	case LoanStatusActive:
+		return true
+	case LoanStatusRepaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PotStatus.
+const (
+	PotStatusActive PotStatus = "active"
+	PotStatusClosed PotStatus = "closed"
+)
+
+// Valid indicates whether the value is a known member of the PotStatus enum.
+func (e PotStatus) Valid() bool {
+	switch e {
+	case PotStatusActive:
+		return true
+	case PotStatusClosed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PotDirection.
+const (
+	FromPot PotDirection = "from_pot"
+	ToPot   PotDirection = "to_pot"
+)
+
+// Valid indicates whether the value is a known member of the PotDirection enum.
+func (e PotDirection) Valid() bool {
+	switch e {
+	case FromPot:
+		return true
+	case ToPot:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProposalKind.
 const (
-	ProposalKindSpend ProposalKind = "spend"
+	ProposalKindLoan          ProposalKind = "loan"
+	ProposalKindPotTransfer   ProposalKind = "pot_transfer"
+	ProposalKindReimbursement ProposalKind = "reimbursement"
+	ProposalKindSpend         ProposalKind = "spend"
 )
 
 // Valid indicates whether the value is a known member of the ProposalKind enum.
 func (e ProposalKind) Valid() bool {
 	switch e {
+	case ProposalKindLoan:
+		return true
+	case ProposalKindPotTransfer:
+		return true
+	case ProposalKindReimbursement:
+		return true
 	case ProposalKindSpend:
 		return true
 	default:
@@ -491,6 +539,21 @@ func (e UpdateFundParamsXCSRFProtection) Valid() bool {
 	}
 }
 
+// Defines values for RecordDebtSettlementParamsXCSRFProtection.
+const (
+	RecordDebtSettlementParamsXCSRFProtectionN1 RecordDebtSettlementParamsXCSRFProtection = "1"
+)
+
+// Valid indicates whether the value is a known member of the RecordDebtSettlementParamsXCSRFProtection enum.
+func (e RecordDebtSettlementParamsXCSRFProtection) Valid() bool {
+	switch e {
+	case RecordDebtSettlementParamsXCSRFProtectionN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateInviteParamsXCSRFProtection.
 const (
 	CreateInviteParamsXCSRFProtectionN1 CreateInviteParamsXCSRFProtection = "1"
@@ -536,6 +599,21 @@ func (e UpdateMemberParamsXCSRFProtection) Valid() bool {
 	}
 }
 
+// Defines values for CreatePotParamsXCSRFProtection.
+const (
+	CreatePotParamsXCSRFProtectionN1 CreatePotParamsXCSRFProtection = "1"
+)
+
+// Valid indicates whether the value is a known member of the CreatePotParamsXCSRFProtection enum.
+func (e CreatePotParamsXCSRFProtection) Valid() bool {
+	switch e {
+	case CreatePotParamsXCSRFProtectionN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateProposalParamsXCSRFProtection.
 const (
 	CreateProposalParamsXCSRFProtectionN1 CreateProposalParamsXCSRFProtection = "1"
@@ -545,6 +623,21 @@ const (
 func (e CreateProposalParamsXCSRFProtection) Valid() bool {
 	switch e {
 	case CreateProposalParamsXCSRFProtectionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateSplitParamsXCSRFProtection.
+const (
+	CreateSplitParamsXCSRFProtectionN1 CreateSplitParamsXCSRFProtection = "1"
+)
+
+// Valid indicates whether the value is a known member of the CreateSplitParamsXCSRFProtection enum.
+func (e CreateSplitParamsXCSRFProtection) Valid() bool {
+	switch e {
+	case CreateSplitParamsXCSRFProtectionN1:
 		return true
 	default:
 		return false
@@ -605,6 +698,51 @@ const (
 func (e SubmitKeygenRound2ParamsXCSRFProtection) Valid() bool {
 	switch e {
 	case SubmitKeygenRound2ParamsXCSRFProtectionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordLoanRepaymentParamsXCSRFProtection.
+const (
+	RecordLoanRepaymentParamsXCSRFProtectionN1 RecordLoanRepaymentParamsXCSRFProtection = "1"
+)
+
+// Valid indicates whether the value is a known member of the RecordLoanRepaymentParamsXCSRFProtection enum.
+func (e RecordLoanRepaymentParamsXCSRFProtection) Valid() bool {
+	switch e {
+	case RecordLoanRepaymentParamsXCSRFProtectionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdatePotParamsXCSRFProtection.
+const (
+	UpdatePotParamsXCSRFProtectionN1 UpdatePotParamsXCSRFProtection = "1"
+)
+
+// Valid indicates whether the value is a known member of the UpdatePotParamsXCSRFProtection enum.
+func (e UpdatePotParamsXCSRFProtection) Valid() bool {
+	switch e {
+	case UpdatePotParamsXCSRFProtectionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ClosePotParamsXCSRFProtection.
+const (
+	ClosePotParamsXCSRFProtectionN1 ClosePotParamsXCSRFProtection = "1"
+)
+
+// Valid indicates whether the value is a known member of the ClosePotParamsXCSRFProtection enum.
+func (e ClosePotParamsXCSRFProtection) Valid() bool {
+	switch e {
+	case ClosePotParamsXCSRFProtectionN1:
 		return true
 	default:
 		return false
@@ -776,6 +914,9 @@ type ChainTransactionDirection string
 // ChainTransactionStatus defines model for ChainTransaction.Status.
 type ChainTransactionStatus string
 
+// ClosePotRequest defines model for ClosePotRequest.
+type ClosePotRequest = map[string]any
+
 // CreateFundRequest defines model for CreateFundRequest.
 type CreateFundRequest struct {
 	EndsAt    *Timestamp             `json:"ends_at,omitempty"`
@@ -792,23 +933,86 @@ type CreateInviteRequest struct {
 	Role InviteRole `json:"role"`
 }
 
-// CreateProposalRequest defines model for CreateProposalRequest.
-type CreateProposalRequest struct {
-	// AmountZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
-	AmountZat PositiveZatoshi            `json:"amount_zat"`
-	ExpiresAt Timestamp                  `json:"expires_at"`
-	Kind      *CreateProposalRequestKind `json:"kind,omitempty"`
+// CreatePotRequest defines model for CreatePotRequest.
+type CreatePotRequest struct {
+	Name FundName `json:"name"`
 
-	// MaxFeeZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
-	MaxFeeZat Zatoshi `json:"max_fee_zat"`
-	Purpose   string  `json:"purpose"`
-
-	// Recipient Адрес Zcash testnet.
-	Recipient Address `json:"recipient"`
+	// TargetZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	TargetZat *PositiveZatoshi `json:"target_zat,omitempty"`
 }
 
-// CreateProposalRequestKind defines model for CreateProposalRequest.Kind.
-type CreateProposalRequestKind string
+// CreateProposalRequest Вид заявки задаёт обязательные поля. spend: max_fee_zat и recipient, необязательный
+// source_pot_id (резерв из копилки вместо свободного остатка). pot_transfer: pot_id и
+// direction, без recipient и комиссии, одобрение сразу переносит деньги внутри фонда,
+// подпись не нужна. loan: max_fee_zat, recipient и borrower_member_id, после подтверждения
+// сетью создаётся заём. reimbursement: max_fee_zat и recipient, payee_member_id по
+// умолчанию автор и только автор может быть получателем. Лишние для вида поля дают 400.
+type CreateProposalRequest struct {
+	// AmountZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	AmountZat        PositiveZatoshi `json:"amount_zat"`
+	BorrowerMemberId *Id             `json:"borrower_member_id,omitempty"`
+
+	// Direction to_pot переносит свободные деньги в копилку, from_pot возвращает их из копилки.
+	Direction *PotDirection `json:"direction,omitempty"`
+	ExpiresAt Timestamp     `json:"expires_at"`
+	Kind      *ProposalKind `json:"kind,omitempty"`
+
+	// MaxFeeZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
+	MaxFeeZat     *Zatoshi `json:"max_fee_zat,omitempty"`
+	PayeeMemberId *Id      `json:"payee_member_id,omitempty"`
+	PotId         *Id      `json:"pot_id,omitempty"`
+	Purpose       string   `json:"purpose"`
+
+	// Recipient Адрес Zcash testnet.
+	Recipient   *Address `json:"recipient,omitempty"`
+	SourcePotId *Id      `json:"source_pot_id,omitempty"`
+}
+
+// CreateSplitRequest defines model for CreateSplitRequest.
+type CreateSplitRequest struct {
+	// MemberIds Равное деление между этими участниками. Взаимоисключимо с shares.
+	MemberIds      *[]Id `json:"member_ids,omitempty"`
+	PaidByMemberId Id    `json:"paid_by_member_id"`
+
+	// Shares Явные доли, сумма равна total_zat. Взаимоисключимо с member_ids.
+	Shares *[]SplitShare `json:"shares,omitempty"`
+	Title  string        `json:"title"`
+
+	// TotalZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	TotalZat PositiveZatoshi `json:"total_zat"`
+}
+
+// DebtSettlement defines model for DebtSettlement.
+type DebtSettlement struct {
+	// AmountZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	AmountZat    PositiveZatoshi `json:"amount_zat"`
+	CreatedAt    Timestamp       `json:"created_at"`
+	FromMemberId Id              `json:"from_member_id"`
+	FundId       Id              `json:"fund_id"`
+	Id           Id              `json:"id"`
+	ToMemberId   Id              `json:"to_member_id"`
+}
+
+// DebtSettlementRequest defines model for DebtSettlementRequest.
+type DebtSettlementRequest struct {
+	// AmountZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	AmountZat    PositiveZatoshi `json:"amount_zat"`
+	FromMemberId Id              `json:"from_member_id"`
+}
+
+// DebtSummary defines model for DebtSummary.
+type DebtSummary struct {
+	Balances  []MemberDebt   `json:"balances"`
+	Transfers []DebtTransfer `json:"transfers"`
+}
+
+// DebtTransfer defines model for DebtTransfer.
+type DebtTransfer struct {
+	// AmountZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	AmountZat    PositiveZatoshi `json:"amount_zat"`
+	FromMemberId Id              `json:"from_member_id"`
+	ToMemberId   Id              `json:"to_member_id"`
+}
 
 // DepositAddress defines model for DepositAddress.
 type DepositAddress struct {
@@ -937,6 +1141,63 @@ type KeygenSession struct {
 // KeygenStatus defines model for KeygenStatus.
 type KeygenStatus string
 
+// Loan defines model for Loan.
+type Loan struct {
+	BorrowerMemberId Id        `json:"borrower_member_id"`
+	CreatedAt        Timestamp `json:"created_at"`
+	FundId           Id        `json:"fund_id"`
+	Id               Id        `json:"id"`
+
+	// OutstandingZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
+	OutstandingZat Zatoshi `json:"outstanding_zat"`
+
+	// PrincipalZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	PrincipalZat PositiveZatoshi `json:"principal_zat"`
+	ProposalId   Id              `json:"proposal_id"`
+
+	// RepaidZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
+	RepaidZat Zatoshi    `json:"repaid_zat"`
+	Status    LoanStatus `json:"status"`
+}
+
+// LoanStatus defines model for Loan.Status.
+type LoanStatus string
+
+// LoanPage defines model for LoanPage.
+type LoanPage struct {
+	Items []Loan `json:"items"`
+
+	// NextCursor Отсутствует, если это последняя страница.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// LoanRepayment defines model for LoanRepayment.
+type LoanRepayment struct {
+	// AmountZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	AmountZat   PositiveZatoshi `json:"amount_zat"`
+	CreatedAt   Timestamp       `json:"created_at"`
+	Id          Id              `json:"id"`
+	LoanId      Id              `json:"loan_id"`
+	OutputIndex int32           `json:"output_index"`
+	Txid        Txid            `json:"txid"`
+}
+
+// LoanRepaymentPage defines model for LoanRepaymentPage.
+type LoanRepaymentPage struct {
+	Items []LoanRepayment `json:"items"`
+
+	// NextCursor Отсутствует, если это последняя страница.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// LoanRepaymentRequest defines model for LoanRepaymentRequest.
+type LoanRepaymentRequest struct {
+	// AmountZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	AmountZat   PositiveZatoshi `json:"amount_zat"`
+	OutputIndex *int32          `json:"output_index,omitempty"`
+	Txid        Txid            `json:"txid"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Email    Email   `json:"email"`
@@ -951,6 +1212,17 @@ type Member struct {
 	Name     string    `json:"name"`
 	Role     Role      `json:"role"`
 	UserId   Id        `json:"user_id"`
+}
+
+// MemberDebt defines model for MemberDebt.
+type MemberDebt struct {
+	MemberId Id `json:"member_id"`
+
+	// OwedZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
+	OwedZat Zatoshi `json:"owed_zat"`
+
+	// OwesZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
+	OwesZat Zatoshi `json:"owes_zat"`
 }
 
 // MemberPage defines model for MemberPage.
@@ -970,6 +1242,34 @@ type Password = string
 // PositiveZatoshi Целое число от 1 до 9223372036854775807 в виде десятичной строки.
 type PositiveZatoshi = string
 
+// Pot defines model for Pot.
+type Pot struct {
+	// BalanceZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
+	BalanceZat Zatoshi   `json:"balance_zat"`
+	CreatedAt  Timestamp `json:"created_at"`
+	FundId     Id        `json:"fund_id"`
+	Id         Id        `json:"id"`
+	Name       FundName  `json:"name"`
+	Status     PotStatus `json:"status"`
+
+	// TargetZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	TargetZat *PositiveZatoshi `json:"target_zat,omitempty"`
+}
+
+// PotStatus defines model for Pot.Status.
+type PotStatus string
+
+// PotDirection to_pot переносит свободные деньги в копилку, from_pot возвращает их из копилки.
+type PotDirection string
+
+// PotPage defines model for PotPage.
+type PotPage struct {
+	Items []Pot `json:"items"`
+
+	// NextCursor Отсутствует, если это последняя страница.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
 // Problem Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type Problem struct {
 	Code     string  `json:"code"`
@@ -985,29 +1285,37 @@ type Problem struct {
 // появляется при одобрении и ограничивает сбор подписей. txid появляется после отправки.
 type Proposal struct {
 	// AmountZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
-	AmountZat      PositiveZatoshi `json:"amount_zat"`
-	AuthorMemberId Id              `json:"author_member_id"`
-	CreatedAt      Timestamp       `json:"created_at"`
-	ExpiresAt      Timestamp       `json:"expires_at"`
-	FundId         Id              `json:"fund_id"`
-	Id             Id              `json:"id"`
-	Kind           ProposalKind    `json:"kind"`
+	AmountZat        PositiveZatoshi `json:"amount_zat"`
+	AuthorMemberId   Id              `json:"author_member_id"`
+	BorrowerMemberId *Id             `json:"borrower_member_id,omitempty"`
+	CreatedAt        Timestamp       `json:"created_at"`
+
+	// Direction to_pot переносит свободные деньги в копилку, from_pot возвращает их из копилки.
+	Direction *PotDirection `json:"direction,omitempty"`
+	ExpiresAt Timestamp     `json:"expires_at"`
+	FundId    Id            `json:"fund_id"`
+	Id        Id            `json:"id"`
+	Kind      ProposalKind  `json:"kind"`
+	LoanId    *Id           `json:"loan_id,omitempty"`
 
 	// MaxFeeZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
-	MaxFeeZat Zatoshi `json:"max_fee_zat"`
-	Purpose   string  `json:"purpose"`
+	MaxFeeZat     *Zatoshi `json:"max_fee_zat,omitempty"`
+	PayeeMemberId *Id      `json:"payee_member_id,omitempty"`
+	PotId         *Id      `json:"pot_id,omitempty"`
+	Purpose       string   `json:"purpose"`
 
 	// Recipient Адрес Zcash testnet.
-	Recipient        Address         `json:"recipient"`
+	Recipient        *Address        `json:"recipient,omitempty"`
 	SigningExpiresAt *Timestamp      `json:"signing_expires_at,omitempty"`
 	SigningSessionId *Id             `json:"signing_session_id,omitempty"`
+	SourcePotId      *Id             `json:"source_pot_id,omitempty"`
 	Status           ProposalStatus  `json:"status"`
 	Txid             *Txid           `json:"txid,omitempty"`
 	Version          ProposalVersion `json:"version"`
 	Votes            VoteSummary     `json:"votes"`
 }
 
-// ProposalKind defines model for Proposal.Kind.
+// ProposalKind defines model for ProposalKind.
 type ProposalKind string
 
 // ProposalPage defines model for ProposalPage.
@@ -1109,6 +1417,36 @@ type SigningSession struct {
 // SigningStatus defines model for SigningStatus.
 type SigningStatus string
 
+// Split defines model for Split.
+type Split struct {
+	CreatedAt         Timestamp    `json:"created_at"`
+	CreatedByMemberId Id           `json:"created_by_member_id"`
+	FundId            Id           `json:"fund_id"`
+	Id                Id           `json:"id"`
+	PaidByMemberId    Id           `json:"paid_by_member_id"`
+	Shares            []SplitShare `json:"shares"`
+	Title             string       `json:"title"`
+
+	// TotalZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	TotalZat PositiveZatoshi `json:"total_zat"`
+}
+
+// SplitPage defines model for SplitPage.
+type SplitPage struct {
+	Items []Split `json:"items"`
+
+	// NextCursor Отсутствует, если это последняя страница.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// SplitShare defines model for SplitShare.
+type SplitShare struct {
+	MemberId Id `json:"member_id"`
+
+	// ShareZat Целое число от 0 до 9223372036854775807 в виде десятичной строки.
+	ShareZat Zatoshi `json:"share_zat"`
+}
+
 // StartKeygenRequest defines model for StartKeygenRequest.
 type StartKeygenRequest struct {
 	// MemberIds Явный список участников с правом подписи. Длина должна быть не меньше порога фонда.
@@ -1141,6 +1479,14 @@ type UpdateFundRequest struct {
 // UpdateMemberRequest defines model for UpdateMemberRequest.
 type UpdateMemberRequest struct {
 	Role AssignableRole `json:"role"`
+}
+
+// UpdatePotRequest defines model for UpdatePotRequest.
+type UpdatePotRequest struct {
+	Name *FundName `json:"name,omitempty"`
+
+	// TargetZat Целое число от 1 до 9223372036854775807 в виде десятичной строки.
+	TargetZat *PositiveZatoshi `json:"target_zat,omitempty"`
 }
 
 // UpdateProposalRequest defines model for UpdateProposalRequest.
@@ -1197,8 +1543,14 @@ type KeygenSessionId = Id
 // Limit defines model for Limit.
 type Limit = int32
 
+// LoanId defines model for LoanId.
+type LoanId = Id
+
 // MemberId defines model for MemberId.
 type MemberId = Id
+
+// PotId defines model for PotId.
+type PotId = Id
 
 // ProposalId defines model for ProposalId.
 type ProposalId = Id
@@ -1208,6 +1560,9 @@ type SigningSessionId = Id
 
 // BadRequest Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type BadRequest = Problem
+
+// DebtConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
+type DebtConflict = Problem
 
 // EmailConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type EmailConflict = Problem
@@ -1227,11 +1582,17 @@ type InvalidCredentials = Problem
 // InvalidKeygenInput Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type InvalidKeygenInput = Problem
 
+// InvalidLoanRepayment Problem Details (RFC 9457). Для обработки ошибок используйте code.
+type InvalidLoanRepayment = Problem
+
 // InvalidProposal Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type InvalidProposal = Problem
 
 // InvalidSigningInput Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type InvalidSigningInput = Problem
+
+// InvalidSplit Problem Details (RFC 9457). Для обработки ошибок используйте code.
+type InvalidSplit = Problem
 
 // InviteExpired Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type InviteExpired = Problem
@@ -1239,11 +1600,17 @@ type InviteExpired = Problem
 // KeygenConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type KeygenConflict = Problem
 
+// LoanConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
+type LoanConflict = Problem
+
 // MembershipConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type MembershipConflict = Problem
 
 // NotFound Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type NotFound = Problem
+
+// PotConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
+type PotConflict = Problem
 
 // ProposalConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type ProposalConflict = Problem
@@ -1324,6 +1691,22 @@ type UpdateFundParams struct {
 // UpdateFundParamsXCSRFProtection defines parameters for UpdateFund.
 type UpdateFundParamsXCSRFProtection string
 
+// RecordDebtSettlementParams defines parameters for RecordDebtSettlement.
+type RecordDebtSettlementParams struct {
+	// XCSRFProtection Для запроса с доверенного origin передайте 1.
+	XCSRFProtection RecordDebtSettlementParamsXCSRFProtection `json:"X-CSRF-Protection"`
+
+	// IdempotencyKey Ключ уникален для пользователя и операции, включая целевой ресурс.
+	// Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+	// ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+	// Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+	// Для нового пользовательского действия сгенерируйте новый ключ.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// RecordDebtSettlementParamsXCSRFProtection defines parameters for RecordDebtSettlement.
+type RecordDebtSettlementParamsXCSRFProtection string
+
 // CreateInviteParams defines parameters for CreateInvite.
 type CreateInviteParams struct {
 	// XCSRFProtection Для запроса с доверенного origin передайте 1.
@@ -1356,6 +1739,15 @@ type StartKeygenParams struct {
 // StartKeygenParamsXCSRFProtection defines parameters for StartKeygen.
 type StartKeygenParamsXCSRFProtection string
 
+// ListLoansParams defines parameters for ListLoans.
+type ListLoansParams struct {
+	// Cursor Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Максимум элементов в странице.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	// Cursor Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров.
@@ -1373,6 +1765,31 @@ type UpdateMemberParams struct {
 
 // UpdateMemberParamsXCSRFProtection defines parameters for UpdateMember.
 type UpdateMemberParamsXCSRFProtection string
+
+// ListPotsParams defines parameters for ListPots.
+type ListPotsParams struct {
+	// Cursor Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Максимум элементов в странице.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreatePotParams defines parameters for CreatePot.
+type CreatePotParams struct {
+	// XCSRFProtection Для запроса с доверенного origin передайте 1.
+	XCSRFProtection CreatePotParamsXCSRFProtection `json:"X-CSRF-Protection"`
+
+	// IdempotencyKey Ключ уникален для пользователя и операции, включая целевой ресурс.
+	// Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+	// ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+	// Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+	// Для нового пользовательского действия сгенерируйте новый ключ.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// CreatePotParamsXCSRFProtection defines parameters for CreatePot.
+type CreatePotParamsXCSRFProtection string
 
 // ListProposalsParams defines parameters for ListProposals.
 type ListProposalsParams struct {
@@ -1398,6 +1815,31 @@ type CreateProposalParams struct {
 
 // CreateProposalParamsXCSRFProtection defines parameters for CreateProposal.
 type CreateProposalParamsXCSRFProtection string
+
+// ListSplitsParams defines parameters for ListSplits.
+type ListSplitsParams struct {
+	// Cursor Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Максимум элементов в странице.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateSplitParams defines parameters for CreateSplit.
+type CreateSplitParams struct {
+	// XCSRFProtection Для запроса с доверенного origin передайте 1.
+	XCSRFProtection CreateSplitParamsXCSRFProtection `json:"X-CSRF-Protection"`
+
+	// IdempotencyKey Ключ уникален для пользователя и операции, включая целевой ресурс.
+	// Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+	// ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+	// Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+	// Для нового пользовательского действия сгенерируйте новый ключ.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// CreateSplitParamsXCSRFProtection defines parameters for CreateSplit.
+type CreateSplitParamsXCSRFProtection string
 
 // ListFundTransactionsParams defines parameters for ListFundTransactions.
 type ListFundTransactionsParams struct {
@@ -1464,6 +1906,56 @@ type SubmitKeygenRound2Params struct {
 
 // SubmitKeygenRound2ParamsXCSRFProtection defines parameters for SubmitKeygenRound2.
 type SubmitKeygenRound2ParamsXCSRFProtection string
+
+// ListLoanRepaymentsParams defines parameters for ListLoanRepayments.
+type ListLoanRepaymentsParams struct {
+	// Cursor Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Максимум элементов в странице.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// RecordLoanRepaymentParams defines parameters for RecordLoanRepayment.
+type RecordLoanRepaymentParams struct {
+	// XCSRFProtection Для запроса с доверенного origin передайте 1.
+	XCSRFProtection RecordLoanRepaymentParamsXCSRFProtection `json:"X-CSRF-Protection"`
+
+	// IdempotencyKey Ключ уникален для пользователя и операции, включая целевой ресурс.
+	// Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+	// ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+	// Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+	// Для нового пользовательского действия сгенерируйте новый ключ.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// RecordLoanRepaymentParamsXCSRFProtection defines parameters for RecordLoanRepayment.
+type RecordLoanRepaymentParamsXCSRFProtection string
+
+// UpdatePotParams defines parameters for UpdatePot.
+type UpdatePotParams struct {
+	// XCSRFProtection Для запроса с доверенного origin передайте 1.
+	XCSRFProtection UpdatePotParamsXCSRFProtection `json:"X-CSRF-Protection"`
+}
+
+// UpdatePotParamsXCSRFProtection defines parameters for UpdatePot.
+type UpdatePotParamsXCSRFProtection string
+
+// ClosePotParams defines parameters for ClosePot.
+type ClosePotParams struct {
+	// XCSRFProtection Для запроса с доверенного origin передайте 1.
+	XCSRFProtection ClosePotParamsXCSRFProtection `json:"X-CSRF-Protection"`
+
+	// IdempotencyKey Ключ уникален для пользователя и операции, включая целевой ресурс.
+	// Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+	// ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+	// Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+	// Для нового пользовательского действия сгенерируйте новый ключ.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ClosePotParamsXCSRFProtection defines parameters for ClosePot.
+type ClosePotParamsXCSRFProtection string
 
 // UpdateProposalParams defines parameters for UpdateProposal.
 type UpdateProposalParams struct {
@@ -1550,6 +2042,9 @@ type CreateFundJSONRequestBody = CreateFundRequest
 // UpdateFundJSONRequestBody defines body for UpdateFund for application/json ContentType.
 type UpdateFundJSONRequestBody = UpdateFundRequest
 
+// RecordDebtSettlementJSONRequestBody defines body for RecordDebtSettlement for application/json ContentType.
+type RecordDebtSettlementJSONRequestBody = DebtSettlementRequest
+
 // CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
 type CreateInviteJSONRequestBody = CreateInviteRequest
 
@@ -1559,8 +2054,14 @@ type StartKeygenJSONRequestBody = StartKeygenRequest
 // UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
 type UpdateMemberJSONRequestBody = UpdateMemberRequest
 
+// CreatePotJSONRequestBody defines body for CreatePot for application/json ContentType.
+type CreatePotJSONRequestBody = CreatePotRequest
+
 // CreateProposalJSONRequestBody defines body for CreateProposal for application/json ContentType.
 type CreateProposalJSONRequestBody = CreateProposalRequest
+
+// CreateSplitJSONRequestBody defines body for CreateSplit for application/json ContentType.
+type CreateSplitJSONRequestBody = CreateSplitRequest
 
 // AcceptInviteJSONRequestBody defines body for AcceptInvite for application/json ContentType.
 type AcceptInviteJSONRequestBody = AcceptInviteRequest
@@ -1573,6 +2074,15 @@ type SubmitKeygenRound1JSONRequestBody = KeygenRound1Request
 
 // SubmitKeygenRound2JSONRequestBody defines body for SubmitKeygenRound2 for application/json ContentType.
 type SubmitKeygenRound2JSONRequestBody = KeygenRound2Request
+
+// RecordLoanRepaymentJSONRequestBody defines body for RecordLoanRepayment for application/json ContentType.
+type RecordLoanRepaymentJSONRequestBody = LoanRepaymentRequest
+
+// UpdatePotJSONRequestBody defines body for UpdatePot for application/json ContentType.
+type UpdatePotJSONRequestBody = UpdatePotRequest
+
+// ClosePotJSONRequestBody defines body for ClosePot for application/json ContentType.
+type ClosePotJSONRequestBody = ClosePotRequest
 
 // UpdateProposalJSONRequestBody defines body for UpdateProposal for application/json ContentType.
 type UpdateProposalJSONRequestBody = UpdateProposalRequest
@@ -1680,6 +2190,12 @@ type ServerInterface interface {
 	// GetFundBalance Получить баланс фонда
 	// (GET /funds/{fund_id}/balance)
 	GetFundBalance(w http.ResponseWriter, r *http.Request, fundId FundId)
+	// GetDebts Получить взаиморасчёты участников
+	// (GET /funds/{fund_id}/debts)
+	GetDebts(w http.ResponseWriter, r *http.Request, fundId FundId)
+	// RecordDebtSettlement Записать расчёт по долгу
+	// (POST /funds/{fund_id}/debts/settlements)
+	RecordDebtSettlement(w http.ResponseWriter, r *http.Request, fundId FundId, params RecordDebtSettlementParams)
 	// GetDepositAddress Получить свой адрес пополнения
 	// (GET /funds/{fund_id}/deposit-address)
 	GetDepositAddress(w http.ResponseWriter, r *http.Request, fundId FundId)
@@ -1689,18 +2205,33 @@ type ServerInterface interface {
 	// StartKeygen Запустить DKG
 	// (POST /funds/{fund_id}/keygen)
 	StartKeygen(w http.ResponseWriter, r *http.Request, fundId FundId, params StartKeygenParams)
+	// ListLoans Получить займы фонда
+	// (GET /funds/{fund_id}/loans)
+	ListLoans(w http.ResponseWriter, r *http.Request, fundId FundId, params ListLoansParams)
 	// ListMembers Получить участников фонда
 	// (GET /funds/{fund_id}/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, fundId FundId, params ListMembersParams)
 	// UpdateMember Изменить роль участника
 	// (PATCH /funds/{fund_id}/members/{member_id})
 	UpdateMember(w http.ResponseWriter, r *http.Request, fundId FundId, memberId MemberId, params UpdateMemberParams)
+	// ListPots Получить копилки фонда
+	// (GET /funds/{fund_id}/pots)
+	ListPots(w http.ResponseWriter, r *http.Request, fundId FundId, params ListPotsParams)
+	// CreatePot Создать копилку
+	// (POST /funds/{fund_id}/pots)
+	CreatePot(w http.ResponseWriter, r *http.Request, fundId FundId, params CreatePotParams)
 	// ListProposals Получить заявки фонда
 	// (GET /funds/{fund_id}/proposals)
 	ListProposals(w http.ResponseWriter, r *http.Request, fundId FundId, params ListProposalsParams)
 	// CreateProposal Создать заявку на расход
 	// (POST /funds/{fund_id}/proposals)
 	CreateProposal(w http.ResponseWriter, r *http.Request, fundId FundId, params CreateProposalParams)
+	// ListSplits Получить разделённые расходы
+	// (GET /funds/{fund_id}/splits)
+	ListSplits(w http.ResponseWriter, r *http.Request, fundId FundId, params ListSplitsParams)
+	// CreateSplit Разделить расход между участниками
+	// (POST /funds/{fund_id}/splits)
+	CreateSplit(w http.ResponseWriter, r *http.Request, fundId FundId, params CreateSplitParams)
 	// ListFundTransactions Получить операции кошелька фонда
 	// (GET /funds/{fund_id}/transactions)
 	ListFundTransactions(w http.ResponseWriter, r *http.Request, fundId FundId, params ListFundTransactionsParams)
@@ -1719,9 +2250,27 @@ type ServerInterface interface {
 	// SubmitKeygenRound2 Отправить пакеты второго раунда DKG
 	// (POST /keygen/{keygen_session_id}/round2)
 	SubmitKeygenRound2(w http.ResponseWriter, r *http.Request, keygenSessionId KeygenSessionId, params SubmitKeygenRound2Params)
+	// GetLoan Получить заём
+	// (GET /loans/{loan_id})
+	GetLoan(w http.ResponseWriter, r *http.Request, loanId LoanId)
+	// ListLoanRepayments Получить возвраты по займу
+	// (GET /loans/{loan_id}/repayments)
+	ListLoanRepayments(w http.ResponseWriter, r *http.Request, loanId LoanId, params ListLoanRepaymentsParams)
+	// RecordLoanRepayment Засчитать пополнение в возврат займа
+	// (POST /loans/{loan_id}/repayments)
+	RecordLoanRepayment(w http.ResponseWriter, r *http.Request, loanId LoanId, params RecordLoanRepaymentParams)
 	// GetMe Получить свой профиль
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// GetPot Получить копилку
+	// (GET /pots/{pot_id})
+	GetPot(w http.ResponseWriter, r *http.Request, potId PotId)
+	// UpdatePot Изменить копилку
+	// (PATCH /pots/{pot_id})
+	UpdatePot(w http.ResponseWriter, r *http.Request, potId PotId, params UpdatePotParams)
+	// ClosePot Закрыть копилку
+	// (POST /pots/{pot_id}/close)
+	ClosePot(w http.ResponseWriter, r *http.Request, potId PotId, params ClosePotParams)
 	// GetProposal Получить заявку и прогресс голосования
 	// (GET /proposals/{proposal_id})
 	GetProposal(w http.ResponseWriter, r *http.Request, proposalId ProposalId)
@@ -1808,6 +2357,18 @@ func (_ Unimplemented) GetFundBalance(w http.ResponseWriter, r *http.Request, fu
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetDebts Получить взаиморасчёты участников
+// (GET /funds/{fund_id}/debts)
+func (_ Unimplemented) GetDebts(w http.ResponseWriter, r *http.Request, fundId FundId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordDebtSettlement Записать расчёт по долгу
+// (POST /funds/{fund_id}/debts/settlements)
+func (_ Unimplemented) RecordDebtSettlement(w http.ResponseWriter, r *http.Request, fundId FundId, params RecordDebtSettlementParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetDepositAddress Получить свой адрес пополнения
 // (GET /funds/{fund_id}/deposit-address)
 func (_ Unimplemented) GetDepositAddress(w http.ResponseWriter, r *http.Request, fundId FundId) {
@@ -1826,6 +2387,12 @@ func (_ Unimplemented) StartKeygen(w http.ResponseWriter, r *http.Request, fundI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListLoans Получить займы фонда
+// (GET /funds/{fund_id}/loans)
+func (_ Unimplemented) ListLoans(w http.ResponseWriter, r *http.Request, fundId FundId, params ListLoansParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMembers Получить участников фонда
 // (GET /funds/{fund_id}/members)
 func (_ Unimplemented) ListMembers(w http.ResponseWriter, r *http.Request, fundId FundId, params ListMembersParams) {
@@ -1838,6 +2405,18 @@ func (_ Unimplemented) UpdateMember(w http.ResponseWriter, r *http.Request, fund
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListPots Получить копилки фонда
+// (GET /funds/{fund_id}/pots)
+func (_ Unimplemented) ListPots(w http.ResponseWriter, r *http.Request, fundId FundId, params ListPotsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreatePot Создать копилку
+// (POST /funds/{fund_id}/pots)
+func (_ Unimplemented) CreatePot(w http.ResponseWriter, r *http.Request, fundId FundId, params CreatePotParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListProposals Получить заявки фонда
 // (GET /funds/{fund_id}/proposals)
 func (_ Unimplemented) ListProposals(w http.ResponseWriter, r *http.Request, fundId FundId, params ListProposalsParams) {
@@ -1847,6 +2426,18 @@ func (_ Unimplemented) ListProposals(w http.ResponseWriter, r *http.Request, fun
 // CreateProposal Создать заявку на расход
 // (POST /funds/{fund_id}/proposals)
 func (_ Unimplemented) CreateProposal(w http.ResponseWriter, r *http.Request, fundId FundId, params CreateProposalParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSplits Получить разделённые расходы
+// (GET /funds/{fund_id}/splits)
+func (_ Unimplemented) ListSplits(w http.ResponseWriter, r *http.Request, fundId FundId, params ListSplitsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateSplit Разделить расход между участниками
+// (POST /funds/{fund_id}/splits)
+func (_ Unimplemented) CreateSplit(w http.ResponseWriter, r *http.Request, fundId FundId, params CreateSplitParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1886,9 +2477,45 @@ func (_ Unimplemented) SubmitKeygenRound2(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetLoan Получить заём
+// (GET /loans/{loan_id})
+func (_ Unimplemented) GetLoan(w http.ResponseWriter, r *http.Request, loanId LoanId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLoanRepayments Получить возвраты по займу
+// (GET /loans/{loan_id}/repayments)
+func (_ Unimplemented) ListLoanRepayments(w http.ResponseWriter, r *http.Request, loanId LoanId, params ListLoanRepaymentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordLoanRepayment Засчитать пополнение в возврат займа
+// (POST /loans/{loan_id}/repayments)
+func (_ Unimplemented) RecordLoanRepayment(w http.ResponseWriter, r *http.Request, loanId LoanId, params RecordLoanRepaymentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetMe Получить свой профиль
 // (GET /me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPot Получить копилку
+// (GET /pots/{pot_id})
+func (_ Unimplemented) GetPot(w http.ResponseWriter, r *http.Request, potId PotId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePot Изменить копилку
+// (PATCH /pots/{pot_id})
+func (_ Unimplemented) UpdatePot(w http.ResponseWriter, r *http.Request, potId PotId, params UpdatePotParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClosePot Закрыть копилку
+// (POST /pots/{pot_id}/close)
+func (_ Unimplemented) ClosePot(w http.ResponseWriter, r *http.Request, potId PotId, params ClosePotParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2336,6 +2963,109 @@ func (siw *ServerInterfaceWrapper) GetFundBalance(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetDebts operation middleware
+func (siw *ServerInterfaceWrapper) GetDebts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fund_id" -------------
+	var fundId FundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fund_id", chi.URLParam(r, "fund_id"), &fundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fund_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDebts(w, r, fundId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordDebtSettlement operation middleware
+func (siw *ServerInterfaceWrapper) RecordDebtSettlement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fund_id" -------------
+	var fundId FundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fund_id", chi.URLParam(r, "fund_id"), &fundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fund_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RecordDebtSettlementParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Protection" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Protection")]; found {
+		var XCSRFProtection RecordDebtSettlementParamsXCSRFProtection
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Protection", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Protection", valueList[0], &XCSRFProtection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Protection", Err: err})
+			return
+		}
+
+		params.XCSRFProtection = XCSRFProtection
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Protection is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Protection", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordDebtSettlement(w, r, fundId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDepositAddress operation middleware
 func (siw *ServerInterfaceWrapper) GetDepositAddress(w http.ResponseWriter, r *http.Request) {
 
@@ -2516,6 +3246,61 @@ func (siw *ServerInterfaceWrapper) StartKeygen(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListLoans operation middleware
+func (siw *ServerInterfaceWrapper) ListLoans(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fund_id" -------------
+	var fundId FundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fund_id", chi.URLParam(r, "fund_id"), &fundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fund_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLoansParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLoans(w, r, fundId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMembers operation middleware
 func (siw *ServerInterfaceWrapper) ListMembers(w http.ResponseWriter, r *http.Request) {
 
@@ -2625,6 +3410,138 @@ func (siw *ServerInterfaceWrapper) UpdateMember(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMember(w, r, fundId, memberId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPots operation middleware
+func (siw *ServerInterfaceWrapper) ListPots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fund_id" -------------
+	var fundId FundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fund_id", chi.URLParam(r, "fund_id"), &fundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fund_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPotsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPots(w, r, fundId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePot operation middleware
+func (siw *ServerInterfaceWrapper) CreatePot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fund_id" -------------
+	var fundId FundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fund_id", chi.URLParam(r, "fund_id"), &fundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fund_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreatePotParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Protection" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Protection")]; found {
+		var XCSRFProtection CreatePotParamsXCSRFProtection
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Protection", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Protection", valueList[0], &XCSRFProtection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Protection", Err: err})
+			return
+		}
+
+		params.XCSRFProtection = XCSRFProtection
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Protection is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Protection", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePot(w, r, fundId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2757,6 +3674,138 @@ func (siw *ServerInterfaceWrapper) CreateProposal(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateProposal(w, r, fundId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSplits operation middleware
+func (siw *ServerInterfaceWrapper) ListSplits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fund_id" -------------
+	var fundId FundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fund_id", chi.URLParam(r, "fund_id"), &fundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fund_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSplitsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSplits(w, r, fundId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSplit operation middleware
+func (siw *ServerInterfaceWrapper) CreateSplit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fund_id" -------------
+	var fundId FundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fund_id", chi.URLParam(r, "fund_id"), &fundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fund_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateSplitParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Protection" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Protection")]; found {
+		var XCSRFProtection CreateSplitParamsXCSRFProtection
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Protection", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Protection", valueList[0], &XCSRFProtection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Protection", Err: err})
+			return
+		}
+
+		params.XCSRFProtection = XCSRFProtection
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Protection is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Protection", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSplit(w, r, fundId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3123,11 +4172,326 @@ func (siw *ServerInterfaceWrapper) SubmitKeygenRound2(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetLoan operation middleware
+func (siw *ServerInterfaceWrapper) GetLoan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "loan_id" -------------
+	var loanId LoanId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "loan_id", chi.URLParam(r, "loan_id"), &loanId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "loan_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLoan(w, r, loanId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLoanRepayments operation middleware
+func (siw *ServerInterfaceWrapper) ListLoanRepayments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "loan_id" -------------
+	var loanId LoanId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "loan_id", chi.URLParam(r, "loan_id"), &loanId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "loan_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLoanRepaymentsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLoanRepayments(w, r, loanId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordLoanRepayment operation middleware
+func (siw *ServerInterfaceWrapper) RecordLoanRepayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "loan_id" -------------
+	var loanId LoanId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "loan_id", chi.URLParam(r, "loan_id"), &loanId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "loan_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RecordLoanRepaymentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Protection" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Protection")]; found {
+		var XCSRFProtection RecordLoanRepaymentParamsXCSRFProtection
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Protection", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Protection", valueList[0], &XCSRFProtection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Protection", Err: err})
+			return
+		}
+
+		params.XCSRFProtection = XCSRFProtection
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Protection is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Protection", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordLoanRepayment(w, r, loanId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPot operation middleware
+func (siw *ServerInterfaceWrapper) GetPot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pot_id" -------------
+	var potId PotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pot_id", chi.URLParam(r, "pot_id"), &potId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pot_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPot(w, r, potId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePot operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pot_id" -------------
+	var potId PotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pot_id", chi.URLParam(r, "pot_id"), &potId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pot_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdatePotParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Protection" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Protection")]; found {
+		var XCSRFProtection UpdatePotParamsXCSRFProtection
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Protection", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Protection", valueList[0], &XCSRFProtection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Protection", Err: err})
+			return
+		}
+
+		params.XCSRFProtection = XCSRFProtection
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Protection is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Protection", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePot(w, r, potId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClosePot operation middleware
+func (siw *ServerInterfaceWrapper) ClosePot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pot_id" -------------
+	var potId PotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pot_id", chi.URLParam(r, "pot_id"), &potId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pot_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClosePotParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Protection" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Protection")]; found {
+		var XCSRFProtection ClosePotParamsXCSRFProtection
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Protection", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Protection", valueList[0], &XCSRFProtection, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Protection", Err: err})
+			return
+		}
+
+		params.XCSRFProtection = XCSRFProtection
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Protection is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Protection", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClosePot(w, r, potId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3801,11 +5165,52 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/ws", wrapper.ConnectEvents)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/funds/{fund_id}/pots", wrapper.ListPots)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/funds/{fund_id}/pots", wrapper.CreatePot)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pots/{pot_id}", wrapper.GetPot)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/pots/{pot_id}", wrapper.UpdatePot)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/pots/{pot_id}/close", wrapper.ClosePot)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/funds/{fund_id}/loans", wrapper.ListLoans)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/loans/{loan_id}", wrapper.GetLoan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/loans/{loan_id}/repayments", wrapper.ListLoanRepayments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/loans/{loan_id}/repayments", wrapper.RecordLoanRepayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/funds/{fund_id}/splits", wrapper.ListSplits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/funds/{fund_id}/splits", wrapper.CreateSplit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/funds/{fund_id}/debts", wrapper.GetDebts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/funds/{fund_id}/debts/settlements", wrapper.RecordDebtSettlement)
+	})
 
 	return r
 }
 
 type BadRequestApplicationProblemPlusJSONResponse Problem
+
+type DebtConflictApplicationProblemPlusJSONResponse Problem
 
 type EmailConflictApplicationProblemPlusJSONResponse Problem
 
@@ -3819,17 +5224,25 @@ type InvalidCredentialsApplicationProblemPlusJSONResponse Problem
 
 type InvalidKeygenInputApplicationProblemPlusJSONResponse Problem
 
+type InvalidLoanRepaymentApplicationProblemPlusJSONResponse Problem
+
 type InvalidProposalApplicationProblemPlusJSONResponse Problem
 
 type InvalidSigningInputApplicationProblemPlusJSONResponse Problem
+
+type InvalidSplitApplicationProblemPlusJSONResponse Problem
 
 type InviteExpiredApplicationProblemPlusJSONResponse Problem
 
 type KeygenConflictApplicationProblemPlusJSONResponse Problem
 
+type LoanConflictApplicationProblemPlusJSONResponse Problem
+
 type MembershipConflictApplicationProblemPlusJSONResponse Problem
 
 type NotFoundApplicationProblemPlusJSONResponse Problem
+
+type PotConflictApplicationProblemPlusJSONResponse Problem
 
 type ProposalConflictApplicationProblemPlusJSONResponse Problem
 
@@ -4719,6 +6132,196 @@ func (response GetFundBalance500ApplicationProblemPlusJSONResponse) VisitGetFund
 	return err
 }
 
+type GetDebtsRequestObject struct {
+	FundId FundId `json:"fund_id"`
+}
+
+type GetDebtsResponseObject interface {
+	VisitGetDebtsResponse(w http.ResponseWriter) error
+}
+
+type GetDebts200JSONResponse DebtSummary
+
+func (response GetDebts200JSONResponse) VisitGetDebtsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDebts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetDebts401ApplicationProblemPlusJSONResponse) VisitGetDebtsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDebts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetDebts404ApplicationProblemPlusJSONResponse) VisitGetDebtsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDebts500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetDebts500ApplicationProblemPlusJSONResponse) VisitGetDebtsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordDebtSettlementRequestObject struct {
+	FundId FundId `json:"fund_id"`
+	Params RecordDebtSettlementParams
+	Body   *RecordDebtSettlementJSONRequestBody
+}
+
+type RecordDebtSettlementResponseObject interface {
+	VisitRecordDebtSettlementResponse(w http.ResponseWriter) error
+}
+
+type RecordDebtSettlement201JSONResponse DebtSettlement
+
+func (response RecordDebtSettlement201JSONResponse) VisitRecordDebtSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordDebtSettlement400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RecordDebtSettlement400ApplicationProblemPlusJSONResponse) VisitRecordDebtSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordDebtSettlement401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordDebtSettlement401ApplicationProblemPlusJSONResponse) VisitRecordDebtSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordDebtSettlement403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RecordDebtSettlement403ApplicationProblemPlusJSONResponse) VisitRecordDebtSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordDebtSettlement404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordDebtSettlement404ApplicationProblemPlusJSONResponse) VisitRecordDebtSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordDebtSettlement409ApplicationProblemPlusJSONResponse struct {
+	DebtConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RecordDebtSettlement409ApplicationProblemPlusJSONResponse) VisitRecordDebtSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.DebtConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordDebtSettlement500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response RecordDebtSettlement500ApplicationProblemPlusJSONResponse) VisitRecordDebtSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDepositAddressRequestObject struct {
 	FundId FundId `json:"fund_id"`
 }
@@ -5093,6 +6696,93 @@ func (response StartKeygen500ApplicationProblemPlusJSONResponse) VisitStartKeyge
 	return err
 }
 
+type ListLoansRequestObject struct {
+	FundId FundId `json:"fund_id"`
+	Params ListLoansParams
+}
+
+type ListLoansResponseObject interface {
+	VisitListLoansResponse(w http.ResponseWriter) error
+}
+
+type ListLoans200JSONResponse LoanPage
+
+func (response ListLoans200JSONResponse) VisitListLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoans400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListLoans400ApplicationProblemPlusJSONResponse) VisitListLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoans401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLoans401ApplicationProblemPlusJSONResponse) VisitListLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoans404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListLoans404ApplicationProblemPlusJSONResponse) VisitListLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoans500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ListLoans500ApplicationProblemPlusJSONResponse) VisitListLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMembersRequestObject struct {
 	FundId FundId `json:"fund_id"`
 	Params ListMembersParams
@@ -5290,6 +6980,213 @@ type UpdateMember500ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateMember500ApplicationProblemPlusJSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPotsRequestObject struct {
+	FundId FundId `json:"fund_id"`
+	Params ListPotsParams
+}
+
+type ListPotsResponseObject interface {
+	VisitListPotsResponse(w http.ResponseWriter) error
+}
+
+type ListPots200JSONResponse PotPage
+
+func (response ListPots200JSONResponse) VisitListPotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPots400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListPots400ApplicationProblemPlusJSONResponse) VisitListPotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPots401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPots401ApplicationProblemPlusJSONResponse) VisitListPotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPots404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListPots404ApplicationProblemPlusJSONResponse) VisitListPotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPots500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ListPots500ApplicationProblemPlusJSONResponse) VisitListPotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePotRequestObject struct {
+	FundId FundId `json:"fund_id"`
+	Params CreatePotParams
+	Body   *CreatePotJSONRequestBody
+}
+
+type CreatePotResponseObject interface {
+	VisitCreatePotResponse(w http.ResponseWriter) error
+}
+
+type CreatePot201JSONResponse Pot
+
+func (response CreatePot201JSONResponse) VisitCreatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePot400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePot400ApplicationProblemPlusJSONResponse) VisitCreatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePot401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePot401ApplicationProblemPlusJSONResponse) VisitCreatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePot403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePot403ApplicationProblemPlusJSONResponse) VisitCreatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePot404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePot404ApplicationProblemPlusJSONResponse) VisitCreatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePot409ApplicationProblemPlusJSONResponse struct {
+	PotConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePot409ApplicationProblemPlusJSONResponse) VisitCreatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PotConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePot500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePot500ApplicationProblemPlusJSONResponse) VisitCreatePotResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
@@ -5536,6 +7433,213 @@ func (response CreateProposal503ApplicationProblemPlusJSONResponse) VisitCreateP
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSplitsRequestObject struct {
+	FundId FundId `json:"fund_id"`
+	Params ListSplitsParams
+}
+
+type ListSplitsResponseObject interface {
+	VisitListSplitsResponse(w http.ResponseWriter) error
+}
+
+type ListSplits200JSONResponse SplitPage
+
+func (response ListSplits200JSONResponse) VisitListSplitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSplits400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListSplits400ApplicationProblemPlusJSONResponse) VisitListSplitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSplits401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListSplits401ApplicationProblemPlusJSONResponse) VisitListSplitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSplits404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListSplits404ApplicationProblemPlusJSONResponse) VisitListSplitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSplits500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ListSplits500ApplicationProblemPlusJSONResponse) VisitListSplitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSplitRequestObject struct {
+	FundId FundId `json:"fund_id"`
+	Params CreateSplitParams
+	Body   *CreateSplitJSONRequestBody
+}
+
+type CreateSplitResponseObject interface {
+	VisitCreateSplitResponse(w http.ResponseWriter) error
+}
+
+type CreateSplit201JSONResponse Split
+
+func (response CreateSplit201JSONResponse) VisitCreateSplitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSplit400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSplit400ApplicationProblemPlusJSONResponse) VisitCreateSplitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSplit401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSplit401ApplicationProblemPlusJSONResponse) VisitCreateSplitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSplit403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSplit403ApplicationProblemPlusJSONResponse) VisitCreateSplitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSplit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSplit404ApplicationProblemPlusJSONResponse) VisitCreateSplitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSplit422ApplicationProblemPlusJSONResponse struct {
+	InvalidSplitApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSplit422ApplicationProblemPlusJSONResponse) VisitCreateSplitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidSplitApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSplit500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSplit500ApplicationProblemPlusJSONResponse) VisitCreateSplitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6272,6 +8376,299 @@ func (response SubmitKeygenRound2500ApplicationProblemPlusJSONResponse) VisitSub
 	return err
 }
 
+type GetLoanRequestObject struct {
+	LoanId LoanId `json:"loan_id"`
+}
+
+type GetLoanResponseObject interface {
+	VisitGetLoanResponse(w http.ResponseWriter) error
+}
+
+type GetLoan200JSONResponse Loan
+
+func (response GetLoan200JSONResponse) VisitGetLoanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLoan401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetLoan401ApplicationProblemPlusJSONResponse) VisitGetLoanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLoan404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetLoan404ApplicationProblemPlusJSONResponse) VisitGetLoanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLoan500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetLoan500ApplicationProblemPlusJSONResponse) VisitGetLoanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoanRepaymentsRequestObject struct {
+	LoanId LoanId `json:"loan_id"`
+	Params ListLoanRepaymentsParams
+}
+
+type ListLoanRepaymentsResponseObject interface {
+	VisitListLoanRepaymentsResponse(w http.ResponseWriter) error
+}
+
+type ListLoanRepayments200JSONResponse LoanRepaymentPage
+
+func (response ListLoanRepayments200JSONResponse) VisitListLoanRepaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoanRepayments400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListLoanRepayments400ApplicationProblemPlusJSONResponse) VisitListLoanRepaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoanRepayments401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLoanRepayments401ApplicationProblemPlusJSONResponse) VisitListLoanRepaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoanRepayments404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListLoanRepayments404ApplicationProblemPlusJSONResponse) VisitListLoanRepaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLoanRepayments500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ListLoanRepayments500ApplicationProblemPlusJSONResponse) VisitListLoanRepaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordLoanRepaymentRequestObject struct {
+	LoanId LoanId `json:"loan_id"`
+	Params RecordLoanRepaymentParams
+	Body   *RecordLoanRepaymentJSONRequestBody
+}
+
+type RecordLoanRepaymentResponseObject interface {
+	VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error
+}
+
+type RecordLoanRepayment201JSONResponse LoanRepayment
+
+func (response RecordLoanRepayment201JSONResponse) VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordLoanRepayment400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RecordLoanRepayment400ApplicationProblemPlusJSONResponse) VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordLoanRepayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordLoanRepayment401ApplicationProblemPlusJSONResponse) VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordLoanRepayment403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RecordLoanRepayment403ApplicationProblemPlusJSONResponse) VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordLoanRepayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordLoanRepayment404ApplicationProblemPlusJSONResponse) VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordLoanRepayment409ApplicationProblemPlusJSONResponse struct {
+	LoanConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RecordLoanRepayment409ApplicationProblemPlusJSONResponse) VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.LoanConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordLoanRepayment422ApplicationProblemPlusJSONResponse struct {
+	InvalidLoanRepaymentApplicationProblemPlusJSONResponse
+}
+
+func (response RecordLoanRepayment422ApplicationProblemPlusJSONResponse) VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidLoanRepaymentApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordLoanRepayment500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response RecordLoanRepayment500ApplicationProblemPlusJSONResponse) VisitRecordLoanRepaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -6314,6 +8711,316 @@ type GetMe500ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMe500ApplicationProblemPlusJSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPotRequestObject struct {
+	PotId PotId `json:"pot_id"`
+}
+
+type GetPotResponseObject interface {
+	VisitGetPotResponse(w http.ResponseWriter) error
+}
+
+type GetPot200JSONResponse Pot
+
+func (response GetPot200JSONResponse) VisitGetPotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPot401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPot401ApplicationProblemPlusJSONResponse) VisitGetPotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPot404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPot404ApplicationProblemPlusJSONResponse) VisitGetPotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPot500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetPot500ApplicationProblemPlusJSONResponse) VisitGetPotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePotRequestObject struct {
+	PotId  PotId `json:"pot_id"`
+	Params UpdatePotParams
+	Body   *UpdatePotJSONRequestBody
+}
+
+type UpdatePotResponseObject interface {
+	VisitUpdatePotResponse(w http.ResponseWriter) error
+}
+
+type UpdatePot200JSONResponse Pot
+
+func (response UpdatePot200JSONResponse) VisitUpdatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePot400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePot400ApplicationProblemPlusJSONResponse) VisitUpdatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePot401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePot401ApplicationProblemPlusJSONResponse) VisitUpdatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePot403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePot403ApplicationProblemPlusJSONResponse) VisitUpdatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePot404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePot404ApplicationProblemPlusJSONResponse) VisitUpdatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePot409ApplicationProblemPlusJSONResponse struct {
+	PotConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePot409ApplicationProblemPlusJSONResponse) VisitUpdatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PotConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePot500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePot500ApplicationProblemPlusJSONResponse) VisitUpdatePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClosePotRequestObject struct {
+	PotId  PotId `json:"pot_id"`
+	Params ClosePotParams
+	Body   *ClosePotJSONRequestBody
+}
+
+type ClosePotResponseObject interface {
+	VisitClosePotResponse(w http.ResponseWriter) error
+}
+
+type ClosePot200JSONResponse Pot
+
+func (response ClosePot200JSONResponse) VisitClosePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClosePot400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ClosePot400ApplicationProblemPlusJSONResponse) VisitClosePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClosePot401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ClosePot401ApplicationProblemPlusJSONResponse) VisitClosePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClosePot403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ClosePot403ApplicationProblemPlusJSONResponse) VisitClosePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClosePot404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ClosePot404ApplicationProblemPlusJSONResponse) VisitClosePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClosePot409ApplicationProblemPlusJSONResponse struct {
+	PotConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ClosePot409ApplicationProblemPlusJSONResponse) VisitClosePotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PotConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClosePot500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ClosePot500ApplicationProblemPlusJSONResponse) VisitClosePotResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
@@ -7405,6 +10112,12 @@ type StrictServerInterface interface {
 	// GetFundBalance Получить баланс фонда
 	// (GET /funds/{fund_id}/balance)
 	GetFundBalance(ctx context.Context, request GetFundBalanceRequestObject) (GetFundBalanceResponseObject, error)
+	// GetDebts Получить взаиморасчёты участников
+	// (GET /funds/{fund_id}/debts)
+	GetDebts(ctx context.Context, request GetDebtsRequestObject) (GetDebtsResponseObject, error)
+	// RecordDebtSettlement Записать расчёт по долгу
+	// (POST /funds/{fund_id}/debts/settlements)
+	RecordDebtSettlement(ctx context.Context, request RecordDebtSettlementRequestObject) (RecordDebtSettlementResponseObject, error)
 	// GetDepositAddress Получить свой адрес пополнения
 	// (GET /funds/{fund_id}/deposit-address)
 	GetDepositAddress(ctx context.Context, request GetDepositAddressRequestObject) (GetDepositAddressResponseObject, error)
@@ -7414,18 +10127,33 @@ type StrictServerInterface interface {
 	// StartKeygen Запустить DKG
 	// (POST /funds/{fund_id}/keygen)
 	StartKeygen(ctx context.Context, request StartKeygenRequestObject) (StartKeygenResponseObject, error)
+	// ListLoans Получить займы фонда
+	// (GET /funds/{fund_id}/loans)
+	ListLoans(ctx context.Context, request ListLoansRequestObject) (ListLoansResponseObject, error)
 	// ListMembers Получить участников фонда
 	// (GET /funds/{fund_id}/members)
 	ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error)
 	// UpdateMember Изменить роль участника
 	// (PATCH /funds/{fund_id}/members/{member_id})
 	UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error)
+	// ListPots Получить копилки фонда
+	// (GET /funds/{fund_id}/pots)
+	ListPots(ctx context.Context, request ListPotsRequestObject) (ListPotsResponseObject, error)
+	// CreatePot Создать копилку
+	// (POST /funds/{fund_id}/pots)
+	CreatePot(ctx context.Context, request CreatePotRequestObject) (CreatePotResponseObject, error)
 	// ListProposals Получить заявки фонда
 	// (GET /funds/{fund_id}/proposals)
 	ListProposals(ctx context.Context, request ListProposalsRequestObject) (ListProposalsResponseObject, error)
 	// CreateProposal Создать заявку на расход
 	// (POST /funds/{fund_id}/proposals)
 	CreateProposal(ctx context.Context, request CreateProposalRequestObject) (CreateProposalResponseObject, error)
+	// ListSplits Получить разделённые расходы
+	// (GET /funds/{fund_id}/splits)
+	ListSplits(ctx context.Context, request ListSplitsRequestObject) (ListSplitsResponseObject, error)
+	// CreateSplit Разделить расход между участниками
+	// (POST /funds/{fund_id}/splits)
+	CreateSplit(ctx context.Context, request CreateSplitRequestObject) (CreateSplitResponseObject, error)
 	// ListFundTransactions Получить операции кошелька фонда
 	// (GET /funds/{fund_id}/transactions)
 	ListFundTransactions(ctx context.Context, request ListFundTransactionsRequestObject) (ListFundTransactionsResponseObject, error)
@@ -7444,9 +10172,27 @@ type StrictServerInterface interface {
 	// SubmitKeygenRound2 Отправить пакеты второго раунда DKG
 	// (POST /keygen/{keygen_session_id}/round2)
 	SubmitKeygenRound2(ctx context.Context, request SubmitKeygenRound2RequestObject) (SubmitKeygenRound2ResponseObject, error)
+	// GetLoan Получить заём
+	// (GET /loans/{loan_id})
+	GetLoan(ctx context.Context, request GetLoanRequestObject) (GetLoanResponseObject, error)
+	// ListLoanRepayments Получить возвраты по займу
+	// (GET /loans/{loan_id}/repayments)
+	ListLoanRepayments(ctx context.Context, request ListLoanRepaymentsRequestObject) (ListLoanRepaymentsResponseObject, error)
+	// RecordLoanRepayment Засчитать пополнение в возврат займа
+	// (POST /loans/{loan_id}/repayments)
+	RecordLoanRepayment(ctx context.Context, request RecordLoanRepaymentRequestObject) (RecordLoanRepaymentResponseObject, error)
 	// GetMe Получить свой профиль
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// GetPot Получить копилку
+	// (GET /pots/{pot_id})
+	GetPot(ctx context.Context, request GetPotRequestObject) (GetPotResponseObject, error)
+	// UpdatePot Изменить копилку
+	// (PATCH /pots/{pot_id})
+	UpdatePot(ctx context.Context, request UpdatePotRequestObject) (UpdatePotResponseObject, error)
+	// ClosePot Закрыть копилку
+	// (POST /pots/{pot_id}/close)
+	ClosePot(ctx context.Context, request ClosePotRequestObject) (ClosePotResponseObject, error)
 	// GetProposal Получить заявку и прогресс голосования
 	// (GET /proposals/{proposal_id})
 	GetProposal(ctx context.Context, request GetProposalRequestObject) (GetProposalResponseObject, error)
@@ -7781,6 +10527,66 @@ func (sh *strictHandler) GetFundBalance(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// GetDebts operation middleware
+func (sh *strictHandler) GetDebts(w http.ResponseWriter, r *http.Request, fundId FundId) {
+	var request GetDebtsRequestObject
+
+	request.FundId = fundId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDebts(ctx, request.(GetDebtsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDebts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDebtsResponseObject); ok {
+		if err := validResponse.VisitGetDebtsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordDebtSettlement operation middleware
+func (sh *strictHandler) RecordDebtSettlement(w http.ResponseWriter, r *http.Request, fundId FundId, params RecordDebtSettlementParams) {
+	var request RecordDebtSettlementRequestObject
+
+	request.FundId = fundId
+	request.Params = params
+
+	var body RecordDebtSettlementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordDebtSettlement(ctx, request.(RecordDebtSettlementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordDebtSettlement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordDebtSettlementResponseObject); ok {
+		if err := validResponse.VisitRecordDebtSettlementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDepositAddress operation middleware
 func (sh *strictHandler) GetDepositAddress(w http.ResponseWriter, r *http.Request, fundId FundId) {
 	var request GetDepositAddressRequestObject
@@ -7875,6 +10681,33 @@ func (sh *strictHandler) StartKeygen(w http.ResponseWriter, r *http.Request, fun
 	}
 }
 
+// ListLoans operation middleware
+func (sh *strictHandler) ListLoans(w http.ResponseWriter, r *http.Request, fundId FundId, params ListLoansParams) {
+	var request ListLoansRequestObject
+
+	request.FundId = fundId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLoans(ctx, request.(ListLoansRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLoans")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLoansResponseObject); ok {
+		if err := validResponse.VisitListLoansResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMembers operation middleware
 func (sh *strictHandler) ListMembers(w http.ResponseWriter, r *http.Request, fundId FundId, params ListMembersParams) {
 	var request ListMembersRequestObject
@@ -7937,6 +10770,67 @@ func (sh *strictHandler) UpdateMember(w http.ResponseWriter, r *http.Request, fu
 	}
 }
 
+// ListPots operation middleware
+func (sh *strictHandler) ListPots(w http.ResponseWriter, r *http.Request, fundId FundId, params ListPotsParams) {
+	var request ListPotsRequestObject
+
+	request.FundId = fundId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPots(ctx, request.(ListPotsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPots")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPotsResponseObject); ok {
+		if err := validResponse.VisitListPotsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePot operation middleware
+func (sh *strictHandler) CreatePot(w http.ResponseWriter, r *http.Request, fundId FundId, params CreatePotParams) {
+	var request CreatePotRequestObject
+
+	request.FundId = fundId
+	request.Params = params
+
+	var body CreatePotJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreatePot(ctx, request.(CreatePotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePotResponseObject); ok {
+		if err := validResponse.VisitCreatePotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProposals operation middleware
 func (sh *strictHandler) ListProposals(w http.ResponseWriter, r *http.Request, fundId FundId, params ListProposalsParams) {
 	var request ListProposalsRequestObject
@@ -7991,6 +10885,67 @@ func (sh *strictHandler) CreateProposal(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateProposalResponseObject); ok {
 		if err := validResponse.VisitCreateProposalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSplits operation middleware
+func (sh *strictHandler) ListSplits(w http.ResponseWriter, r *http.Request, fundId FundId, params ListSplitsParams) {
+	var request ListSplitsRequestObject
+
+	request.FundId = fundId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSplits(ctx, request.(ListSplitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSplits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSplitsResponseObject); ok {
+		if err := validResponse.VisitListSplitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSplit operation middleware
+func (sh *strictHandler) CreateSplit(w http.ResponseWriter, r *http.Request, fundId FundId, params CreateSplitParams) {
+	var request CreateSplitRequestObject
+
+	request.FundId = fundId
+	request.Params = params
+
+	var body CreateSplitJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSplit(ctx, request.(CreateSplitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSplit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSplitResponseObject); ok {
+		if err := validResponse.VisitCreateSplitResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8186,6 +11141,93 @@ func (sh *strictHandler) SubmitKeygenRound2(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetLoan operation middleware
+func (sh *strictHandler) GetLoan(w http.ResponseWriter, r *http.Request, loanId LoanId) {
+	var request GetLoanRequestObject
+
+	request.LoanId = loanId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLoan(ctx, request.(GetLoanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLoan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLoanResponseObject); ok {
+		if err := validResponse.VisitGetLoanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLoanRepayments operation middleware
+func (sh *strictHandler) ListLoanRepayments(w http.ResponseWriter, r *http.Request, loanId LoanId, params ListLoanRepaymentsParams) {
+	var request ListLoanRepaymentsRequestObject
+
+	request.LoanId = loanId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLoanRepayments(ctx, request.(ListLoanRepaymentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLoanRepayments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLoanRepaymentsResponseObject); ok {
+		if err := validResponse.VisitListLoanRepaymentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordLoanRepayment operation middleware
+func (sh *strictHandler) RecordLoanRepayment(w http.ResponseWriter, r *http.Request, loanId LoanId, params RecordLoanRepaymentParams) {
+	var request RecordLoanRepaymentRequestObject
+
+	request.LoanId = loanId
+	request.Params = params
+
+	var body RecordLoanRepaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordLoanRepayment(ctx, request.(RecordLoanRepaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordLoanRepayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordLoanRepaymentResponseObject); ok {
+		if err := validResponse.VisitRecordLoanRepaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -8203,6 +11245,100 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPot operation middleware
+func (sh *strictHandler) GetPot(w http.ResponseWriter, r *http.Request, potId PotId) {
+	var request GetPotRequestObject
+
+	request.PotId = potId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPot(ctx, request.(GetPotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPotResponseObject); ok {
+		if err := validResponse.VisitGetPotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePot operation middleware
+func (sh *strictHandler) UpdatePot(w http.ResponseWriter, r *http.Request, potId PotId, params UpdatePotParams) {
+	var request UpdatePotRequestObject
+
+	request.PotId = potId
+	request.Params = params
+
+	var body UpdatePotJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdatePot(ctx, request.(UpdatePotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdatePotResponseObject); ok {
+		if err := validResponse.VisitUpdatePotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClosePot operation middleware
+func (sh *strictHandler) ClosePot(w http.ResponseWriter, r *http.Request, potId PotId, params ClosePotParams) {
+	var request ClosePotRequestObject
+
+	request.PotId = potId
+	request.Params = params
+
+	var body ClosePotJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ClosePot(ctx, request.(ClosePotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClosePot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClosePotResponseObject); ok {
+		if err := validResponse.VisitClosePotResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "debt.settled.schema.json",
+  "title": "debt.settled",
+  "description": "Записан расчёт по долгу между участниками. Кому: все участники фонда.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "settlement_id",
+    "from_member_id",
+    "to_member_id",
+    "amount_zat"
+  ],
+  "properties": {
+    "settlement_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "from_member_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "to_member_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "amount_zat": {
+      "$ref": "common.schema.json#/$defs/PositiveZatoshi"
+    }
+  },
+  "examples": [
+    {
+      "settlement_id": "11111111-1111-4111-8111-111111111111",
+      "from_member_id": "22222222-2222-4222-8222-222222222222",
+      "to_member_id": "33333333-3333-4333-8333-333333333333",
+      "amount_zat": "3333334"
+    }
+  ]
+}

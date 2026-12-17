@@ -25,8 +25,8 @@ func toProposal(p proposals.Proposal) api.Proposal {
 	}
 	return api.Proposal{
 		Id: p.ID, FundId: p.FundID, AuthorMemberId: p.AuthorMemberID, Kind: "spend", Version: p.Version,
-		Status: api.ProposalStatus(p.Status), AmountZat: strconv.FormatInt(p.AmountZat, 10), MaxFeeZat: strconv.FormatInt(p.MaxFeeZat, 10),
-		Recipient: p.Recipient, Purpose: p.Purpose, ExpiresAt: p.ExpiresAt, CreatedAt: p.CreatedAt, Votes: votes,
+		Status: api.ProposalStatus(p.Status), AmountZat: strconv.FormatInt(p.AmountZat, 10), MaxFeeZat: ptr(strconv.FormatInt(p.MaxFeeZat, 10)),
+		Recipient: ptr(p.Recipient), Purpose: p.Purpose, ExpiresAt: p.ExpiresAt, CreatedAt: p.CreatedAt, Votes: votes,
 		SigningSessionId: p.Signing.SessionID, SigningExpiresAt: p.Signing.ExpiresAt, Txid: p.Signing.Txid,
 	}
 }
@@ -92,12 +92,15 @@ func (s *Server) CreateProposal(ctx context.Context, request api.CreateProposalR
 	if err != nil {
 		return nil, err
 	}
-	fee, err := parseZatoshi(body.MaxFeeZat, proposals.ErrInvalidFeeLimit)
+	if body.MaxFeeZat == nil || body.Recipient == nil {
+		return nil, apperr.Invalid("max_fee_zat and recipient are required")
+	}
+	fee, err := parseZatoshi(*body.MaxFeeZat, proposals.ErrInvalidFeeLimit)
 	if err != nil {
 		return nil, err
 	}
 	in := proposalsapp.CreateInput{
-		Terms:     proposals.Terms{AmountZat: amount, MaxFeeZat: fee, Recipient: body.Recipient, Purpose: body.Purpose},
+		Terms:     proposals.Terms{AmountZat: amount, MaxFeeZat: fee, Recipient: *body.Recipient, Purpose: body.Purpose},
 		ExpiresAt: body.ExpiresAt,
 	}
 	authorize := func(ctx context.Context) error {
@@ -239,3 +242,5 @@ func (s *Server) CastVote(ctx context.Context, request api.CastVoteRequestObject
 	}
 	return api.CastVote200JSONResponse(voted), nil
 }
+
+func ptr[T any](v T) *T { return &v }
