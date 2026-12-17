@@ -1,0 +1,74 @@
+import type { components } from '../api/types.gen'
+
+export type ProposalStatus = components['schemas']['ProposalStatus']
+export type FundStatus = components['schemas']['FundStatus']
+export type FundType = components['schemas']['FundType']
+export type KeygenStatus = components['schemas']['KeygenStatus']
+export type SigningStatus = components['schemas']['SigningStatus']
+export type Role = components['schemas']['Role']
+export type VoteDecision = components['schemas']['VoteDecision']
+
+export type Tone = 'info' | 'success' | 'warning' | 'destructive' | 'accent' | 'muted'
+
+export interface StatusMeta {
+  label: string
+  tone: Tone
+}
+
+export const PROPOSAL_STATUS_META: Record<ProposalStatus, StatusMeta> = {
+  voting: { label: 'Голосование', tone: 'info' },
+  approved: { label: 'Одобрена', tone: 'success' },
+  insufficient_funds: { label: 'Недостаточно средств', tone: 'warning' },
+  rejected: { label: 'Отклонена', tone: 'destructive' },
+  cancelled: { label: 'Отменена', tone: 'muted' },
+  expired: { label: 'Истекла', tone: 'muted' },
+  signing: { label: 'Сбор подписей', tone: 'accent' },
+  broadcast: { label: 'Отправлена', tone: 'info' },
+  confirmed: { label: 'Подтверждена', tone: 'success' },
+  failed: { label: 'Не удалась', tone: 'destructive' },
+}
+
+export const FUND_STATUS_META: Record<FundStatus, StatusMeta> = {
+  keygen: { label: 'Создание ключа', tone: 'accent' },
+  active: { label: 'Активен', tone: 'success' },
+  closing: { label: 'Закрывается', tone: 'warning' },
+  closed: { label: 'Закрыт', tone: 'muted' },
+}
+
+export const FUND_TYPE_META: Record<FundType, StatusMeta> = {
+  permanent: { label: 'Постоянный', tone: 'muted' },
+  temporary: { label: 'Временный', tone: 'muted' },
+  family: { label: 'Семейный', tone: 'muted' },
+}
+
+export const KEYGEN_STATUS_META: Record<KeygenStatus, StatusMeta> = {
+  round1: { label: 'Раунд 1', tone: 'info' },
+  round2: { label: 'Раунд 2', tone: 'info' },
+  finalizing: { label: 'Финализация', tone: 'info' },
+  registering_wallet: { label: 'Регистрация кошелька', tone: 'accent' },
+  completed: { label: 'Ключ создан', tone: 'success' },
+  failed: { label: 'Не удалась', tone: 'destructive' },
+  expired: { label: 'Истекла', tone: 'muted' },
+}
+
+export const SIGNING_STATUS_META: Record<SigningStatus, StatusMeta> = {
+  collecting_commitments: { label: 'Сбор commitments', tone: 'info' },
+  preparing_package: { label: 'Подготовка пакета', tone: 'info' },
+  collecting_shares: { label: 'Сбор подписей', tone: 'info' },
+  broadcasting: { label: 'Отправка', tone: 'accent' },
+  broadcast: { label: 'Отправлена', tone: 'success' },
+  expired: { label: 'Истекла', tone: 'warning' },
+  failed: { label: 'Не удалась', tone: 'destructive' },
+}
+
+export const ROLE_META: Record<Role, { label: string }> = {
+  owner: { label: 'Владелец' },
+  admin: { label: 'Админ' },
+  member: { label: 'Участник' },
+  restricted: { label: 'Ограниченный' },
+}
+
+export const VOTE_DECISION_META: Record<VoteDecision, { label: string; tone: Tone }> = {
+  approve: { label: 'За', tone: 'success' },
+  reject: { label: 'Против', tone: 'destructive' },
+}
