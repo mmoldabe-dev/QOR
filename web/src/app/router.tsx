@@ -4,6 +4,7 @@ import { meOptions } from '../api/queries'
 import { queryClient } from './query-client'
 import { LoginPage } from '../pages/LoginPage'
 import { RegisterPage } from '../pages/RegisterPage'
+import { HomePage } from '../pages/WelcomePage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { FundsPage } from '../pages/FundsPage'
 import { NewFundPage } from '../pages/NewFundPage'
@@ -16,7 +17,6 @@ import { NotificationsPage } from '../pages/NotificationsPage'
 import { ProfilePage } from '../pages/ProfilePage'
 
 const rootRoute = createRootRoute({ component: () => <PageShell /> })
-
 /** Мутационные страницы требуют сессии; 401 уводит на /login с возвратом. */
 async function requireSession({ location }: { location: { href: string } }): Promise<void> {
   try {
@@ -28,12 +28,18 @@ async function requireSession({ location }: { location: { href: string } }): Pro
 }
 
 /**
- * Главная — дашборд фонда. Открыта гостям: демо на тестовых данных,
- * мутации внутри всё равно требуют входа.
+ * Первая страница: гостю — приветственный лендинг с описанием проекта и превью,
+ * авторизованному — дашборд. Живое демо для гостей — /demo.
  */
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  component: HomePage,
+})
+
+const demoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/demo',
   component: DashboardPage,
 })
 
@@ -122,6 +128,7 @@ const profileRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  demoRoute,
   loginRoute,
   registerRoute,
   fundsRoute,

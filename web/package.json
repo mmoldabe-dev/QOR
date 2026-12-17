@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "shots": "node scripts/capture-preview.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.22",

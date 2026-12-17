@@ -40,4 +40,9 @@ export default tseslint.config(
     files: ['vite.config.ts', 'playwright.config.ts'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Служебные Node-скрипты (генерация превью для лендинга)
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
 )
