@@ -45,7 +45,7 @@ export function FundPage() {
       ) : (
         <>
           <BalanceCard fundId={fund.id} />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <DepositCard fundId={fund.id} />
             <MembersCard fundId={fund.id} threshold={fund.threshold} />
             <AuditCard fundId={fund.id} />
@@ -59,12 +59,20 @@ export function FundPage() {
   )
 }
 
-function Stat({ label, zat }: { label: string; zat: string }) {
-  return (
-    <div className="rounded-lg bg-muted px-3 py-2">
+type StatTarget = '/funds/$fundId/pots' | '/funds/$fundId/loans' | '/funds/$fundId/proposals'
+
+function Stat({ label, zat, fundId, to }: { label: string; zat: string; fundId: string; to?: StatTarget }) {
+  const body = (
+    <>
       <p className="text-xs text-muted-foreground">{label}</p>
       <Amount zat={zat} size="md" className="font-medium" />
-    </div>
+    </>
+  )
+  if (!to) return <div className="rounded-lg bg-muted px-3 py-2">{body}</div>
+  return (
+    <Link to={to} params={{ fundId }} className="block rounded-lg bg-muted px-3 py-2 transition-colors hover:bg-accent">
+      {body}
+    </Link>
   )
 }
 
@@ -81,10 +89,10 @@ function BalanceCard({ fundId }: { fundId: string }) {
       <CardContent className="space-y-3">
         <Amount zat={b.available_zat} size="lg" />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Stat label="В копилках" zat={b.pots_zat} />
-          <Stat label="Резерв под выплаты" zat={b.outgoing_hold_zat} />
-          <Stat label="Гарантии" zat={b.guarantee_hold_zat} />
-          <Stat label="Ожидает подтверждений" zat={b.pending_incoming_zat} />
+          <Stat label="В копилках" zat={b.pots_zat} fundId={fundId} to="/funds/$fundId/pots" />
+          <Stat label="Резерв под выплаты" zat={b.outgoing_hold_zat} fundId={fundId} to="/funds/$fundId/proposals" />
+          <Stat label="Гарантии" zat={b.guarantee_hold_zat} fundId={fundId} to="/funds/$fundId/loans" />
+          <Stat label="Ожидает подтверждений" zat={b.pending_incoming_zat} fundId={fundId} />
         </div>
       </CardContent>
     </Card>

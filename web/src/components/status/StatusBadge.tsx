@@ -7,6 +7,12 @@ import {
   SIGNING_STATUS_META,
   type FundStatus,
   type FundType,
+  type GuaranteeStatus,
+  type LoanStatus,
+  type PotStatus,
+  GUARANTEE_STATUS_META,
+  LOAN_STATUS_META,
+  POT_STATUS_META,
   type KeygenStatus,
   type ProposalStatus,
   type SigningStatus,
@@ -38,4 +44,16 @@ export function KeygenStatusBadge({ status }: { status: KeygenStatus }) {
 
 export function SigningStatusBadge({ status }: { status: SigningStatus }) {
   return <StatusBadge meta={SIGNING_STATUS_META} status={status} />
+}
+
+export function PotStatusBadge({ status }: { status: PotStatus }) {
+  return <StatusBadge meta={POT_STATUS_META} status={status} />
+}
+
+export function LoanStatusBadge({ status }: { status: LoanStatus }) {
+  return <StatusBadge meta={LOAN_STATUS_META} status={status} />
+}
+
+export function GuaranteeStatusBadge({ status }: { status: GuaranteeStatus }) {
+  return <StatusBadge meta={GUARANTEE_STATUS_META} status={status} />
 }

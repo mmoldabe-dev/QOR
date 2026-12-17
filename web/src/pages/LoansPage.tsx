@@ -1,0 +1,110 @@
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { Link, useParams } from '@tanstack/react-router'
+import { ChevronRight, HandCoins, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { flattenPages, loansInfiniteOptions } from '../api/queries'
+import { PageHeader } from '../components/layout/PageHeader'
+import { Amount } from '../components/money/Amount'
+import { ProgressBar } from '../components/money/ProgressBar'
+import { LoanStatusBadge } from '../components/status/StatusBadge'
+import { Spinner } from '../components/ui/feedback'
+import { EmptyState, ErrorState, ListSkeleton } from '../components/ui/states'
+import { Avatar } from '../lib/avatars'
+import { formatDateShort } from '../lib/dates'
+import { isOverdue } from '../lib/loans'
+import { formatBps, shareBps } from '../lib/money-forms'
+import { sumZat } from '../lib/money'
+import { useFundContext } from '../lib/use-fund-context'
+import { cn } from '../lib/utils'
+
+const FILTERS = [
+  { key: 'active', label: 'Действующие' },
+  { key: 'all', label: 'Все' },
+] as const
+
+/** Займы фонда: прогресс возврата и срок. Заём появляется, когда заявка на заём подтверждена сетью. */
+export function LoansPage() {
+  const { fundId } = useParams({ from: '/funds/$fundId/loans' })
+  const { canTransact, nameOf } = useFundContext(fundId)
+  const query = useInfiniteQuery(loansInfiniteOptions(fundId))
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('active')
+  const all = flattenPages(query.data)
+  const loans = filter === 'active' ? all.filter((l) => l.status === 'active') : all
+  const outstanding = sumZat(all.filter((l) => l.status === 'active').map((l) => l.outstanding_zat))
+
+  return (
+    <div>
+      <PageHeader
+        title="Займы"
+        subtitle="Деньги фонда, выданные участникам, и их возврат"
+        actions={
+          canTransact && (
+            <Link to="/funds/$fundId/proposals/new" params={{ fundId }} search={{ kind: 'loan' }} className="btn btn-bg">
+              <Plus className="size-5" strokeWidth={2.2} />
+              Предложить заём
+            </Link>
+          )
+        }
+      />
+      {all.length > 0 && (
+        <p className="mut mb-4 text-sm">
+          Невозвращено по действующим займам: <Amount zat={outstanding} className="font-extrabold text-[#14231C]" />
+        </p>
+      )}
+      <div role="group" aria-label="Фильтр займов" className="mb-4 flex gap-2">
+        {FILTERS.map((f) => (
+          <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} className={cn('btn !min-h-[38px] !px-4 !text-[14px]', filter === f.key ? 'btn-bg' : 'btn-bo')}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {query.isPending && <ListSkeleton rows={2} className="h-32" />}
+      {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
+      {query.isSuccess && loans.length === 0 && (
+        <EmptyState
+          icon={<HandCoins className="size-6" strokeWidth={1.8} />}
+          title={filter === 'active' && all.length > 0 ? 'Действующих займов нет' : 'Займов пока нет'}
+          text="Заём выдаётся по заявке: участники голосуют, подписывают перевод, и после подтверждения сетью заём появляется здесь."
+        />
+      )}
+      <div className="grid gap-4 md:grid-cols-2">
+        {loans.map((loan) => {
+          const overdue = isOverdue(loan)
+          return (
+            <Link key={loan.id} to="/funds/$fundId/loans/$loanId" params={{ fundId, loanId: loan.id }} className="card block hover:border-[#BFD3C6]">
+              <div className="row">
+                <Avatar name={nameOf(loan.borrower_member_id)} size="md" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-base font-extrabold">{nameOf(loan.borrower_member_id)}</div>
+                  <div className="mut text-[13px]">
+                    {loan.due_at ? `вернуть до ${formatDateShort(loan.due_at)}` : 'срок не задан'}
+                    {overdue && <span className="ml-1.5 font-bold text-[#A5200F]">· просрочен</span>}
+                  </div>
+                </div>
+                <LoanStatusBadge status={loan.status} />
+                <ChevronRight className="size-5 flex-none text-[#5B6B62]" strokeWidth={1.8} />
+              </div>
+              <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+                <Amount zat={loan.outstanding_zat} className="text-[22px] font-extrabold" />
+                <span className="mut text-[13px]">
+                  из <Amount zat={loan.principal_zat} size="sm" />
+                </span>
+              </div>
+              <ProgressBar className="mt-2" part={loan.repaid_zat} total={loan.principal_zat} label={`Возвращено ${formatBps(shareBps(loan.repaid_zat, loan.principal_zat))}`} tone={overdue ? 'amber' : 'green'} />
+              <p className="mut mt-2 text-[13px]">Возвращено {formatBps(shareBps(loan.repaid_zat, loan.principal_zat))}</p>
+            </Link>
+          )
+        })}
+      </div>
+      {query.hasNextPage && (
+        <div className="mt-4 text-center">
+          <button type="button" className="btn btn-bo" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+            {query.isFetchingNextPage && <Spinner />}
+            Показать ещё
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

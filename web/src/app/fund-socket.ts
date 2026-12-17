@@ -4,6 +4,7 @@ import { toFundEvent, queryKeysToInvalidate } from '../lib/ws/events'
 import { eventFeed } from '../lib/ws/feed'
 import { API_BASE } from '../api/client'
 import { queryClient } from './query-client'
+import { handleSocialEvent, resetSocialState } from './social-events'
 
 /**
  * Единый WebSocket на всё приложение. Событие фонда:
@@ -14,7 +15,7 @@ export const fundSocket = new ReconnectingSocket(() => defaultWsUrl(API_BASE))
 fundSocket.onEvent((envelope) => {
   const event = toFundEvent(envelope)
   if (!event) return
-  eventFeed.push(event)
+  if (handleSocialEvent(event)) eventFeed.push(event)
   for (const key of queryKeysToInvalidate(event)) {
     void queryClient.invalidateQueries({ queryKey: [...key] })
   }
@@ -44,6 +45,7 @@ export function stopFundSocket(): void {
   hasBeenOpen = false
   fundSocket.disconnect()
   eventFeed.clear()
+  resetSocialState()
 }
 
 const subscribeStatus = (onChange: () => void) => fundSocket.onStatus(() => onChange())

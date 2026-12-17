@@ -9,6 +9,8 @@ import { queryClient } from '../../app/query-client'
 import { startFundSocket, stopFundSocket } from '../../app/fund-socket'
 import { useFeedCount } from '../../lib/ws/feed'
 import { cn } from '../../lib/utils'
+import { FundSectionNav } from './FundSectionNav'
+import { Toaster } from '../ui/Toaster'
 
 /**
  * Оболочка по макету «Боковое меню»: сайдбар 226px (#FBFCFB, логотип-щит #0F6B45),
@@ -176,7 +178,10 @@ export function PageShell({ children }: { children?: ReactNode }) {
           </span>
         </header>
 
-        <main className="mx-auto min-w-0 max-w-[1180px] px-4 py-5 pb-28 md:px-8 md:py-7 md:pb-12">{children ?? <Outlet />}</main>
+        <main className="mx-auto min-w-0 max-w-[1180px] px-4 py-5 pb-28 md:px-8 md:py-7 md:pb-12">
+          <FundSectionNav />
+          {children ?? <Outlet />}
+        </main>
       </div>
 
       {/* Таб-бар с FAB — мобильные */}
@@ -207,6 +212,7 @@ export function PageShell({ children }: { children?: ReactNode }) {
           </Link>
         </div>
       </nav>
+      <Toaster />
     </div>
   )
 }

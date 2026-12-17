@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Clock3, PlusCircle } from 'lucide-react'
+import { BellRing, Clock3, PlusCircle, Receipt } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { eventFeed } from '../lib/ws/feed'
 import { describeEvent } from '../lib/ws/events'
@@ -13,6 +13,10 @@ function useAllEvents() {
 function iconFor(type: string) {
   if (type === 'deposit.confirmed' || type === 'deposit.detected')
     return { bg: '#DDF3E4', color: '#13683A', icon: <PlusCircle className="size-6" strokeWidth={1.8} /> }
+  if (type === 'split.created' || type === 'debt.settled')
+    return { bg: '#E4EAF8', color: '#2F56A5', icon: <Receipt className="size-6" strokeWidth={1.8} /> }
+  if (type === 'reminder.due')
+    return { bg: '#FDE6D2', color: '#B54708', icon: <BellRing className="size-6" strokeWidth={1.8} /> }
   return { bg: '#FDE6D2', color: '#B54708', icon: <Clock3 className="size-6" strokeWidth={1.8} /> }
 }
 

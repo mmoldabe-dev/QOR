@@ -12,7 +12,7 @@ const badgeVariants = cva(
         muted: 'border-transparent bg-muted text-muted-foreground',
         info: 'border-transparent bg-info/15 text-info',
         success: 'border-transparent bg-success/15 text-success',
-        warning: 'border-transparent bg-warning/20 text-warning-foreground',
+        warning: 'border-transparent bg-warning/15 text-warning',
         destructive: 'border-transparent bg-destructive/12 text-destructive',
         accent: 'border-transparent bg-accent/18 text-accent-foreground',
         solid: 'border-transparent bg-primary text-primary-foreground',

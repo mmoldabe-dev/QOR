@@ -1,0 +1,15 @@
+import { createRootRoute, Outlet, redirect } from '@tanstack/react-router'
+import { meOptions } from '../../api/queries'
+import { queryClient } from '../query-client'
+
+export const rootRoute = createRootRoute({ component: () => <Outlet /> })
+
+/** Мутационные страницы требуют сессии; 401 уводит на /login с возвратом. */
+export async function requireSession({ location }: { location: { href: string } }): Promise<void> {
+  try {
+    await queryClient.ensureQueryData(meOptions)
+  } catch {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- так работает redirect TanStack Router
+    throw redirect({ to: '/login', search: { redirect: location.href } })
+  }
+}

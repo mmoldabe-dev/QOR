@@ -1,0 +1,96 @@
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { Link, useParams } from '@tanstack/react-router'
+import { ClipboardList, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { flattenPages, proposalsInfiniteOptions } from '../api/queries'
+import { PageHeader } from '../components/layout/PageHeader'
+import { Amount } from '../components/money/Amount'
+import { ProposalStatusBadge } from '../components/status/StatusBadge'
+import { EmptyState, ErrorState, ListSkeleton } from '../components/ui/states'
+import { Spinner } from '../components/ui/feedback'
+import { formatDateTime } from '../lib/dates'
+import { isOpenProposal } from '../lib/pots'
+import { proposalKindLabel } from '../lib/proposals'
+import { useFundContext } from '../lib/use-fund-context'
+import { cn } from '../lib/utils'
+
+const FILTERS = [
+  { key: 'all', label: 'Все' },
+  { key: 'voting', label: 'На голосовании' },
+  { key: 'open', label: 'В работе' },
+  { key: 'done', label: 'Завершённые' },
+] as const
+type FilterKey = (typeof FILTERS)[number]['key']
+
+/** Список заявок фонда всех видов. */
+export function ProposalsPage() {
+  const { fundId } = useParams({ from: '/funds/$fundId/proposals' })
+  const { canTransact, nameOf } = useFundContext(fundId)
+  const query = useInfiniteQuery(proposalsInfiniteOptions(fundId))
+  const [filter, setFilter] = useState<FilterKey>('all')
+  const items = flattenPages(query.data).filter((p) => {
+    if (filter === 'voting') return p.status === 'voting'
+    if (filter === 'open') return isOpenProposal(p)
+    if (filter === 'done') return !isOpenProposal(p)
+    return true
+  })
+
+  return (
+    <div>
+      <PageHeader
+        title="Заявки"
+        subtitle="Любое движение денег начинается с заявки и решения участников"
+        actions={
+          canTransact && (
+            <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bg">
+              <Plus className="size-5" strokeWidth={2.2} />
+              Новая заявка
+            </Link>
+          )
+        }
+      />
+      <div role="group" aria-label="Фильтр заявок" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+        {FILTERS.map((f) => (
+          <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} className={cn('btn !min-h-[38px] !px-4 !text-[14px]', filter === f.key ? 'btn-bg' : 'btn-bo')}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {query.isPending && <ListSkeleton />}
+      {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
+      {query.isSuccess && items.length === 0 && (
+        <EmptyState icon={<ClipboardList className="size-6" strokeWidth={1.8} />} title="Заявок нет" text="Расход, перенос в копилку, заём или возмещение появятся здесь, как только кто-то их создаст." />
+      )}
+      <div className="space-y-3">
+        {items.map((p) => (
+          <Link key={p.id} to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: p.id }} className="card row flex-wrap hover:border-[#BFD3C6]">
+            <div className="min-w-0 flex-[1_1_220px]">
+              <div className="truncate text-base font-bold">{p.purpose}</div>
+              <div className="mut mt-[3px] text-[14px]">
+                {proposalKindLabel(p)} · {nameOf(p.author_member_id)} · {formatDateTime(p.created_at)}
+              </div>
+            </div>
+            <Amount zat={p.amount_zat} className="text-[17px] font-extrabold" />
+            <span className="flex items-center gap-2">
+              <ProposalStatusBadge status={p.status} />
+              {p.status === 'voting' && (
+                <span className="pill-soft pill !h-[26px] !text-[12px]">
+                  {p.votes.approvals}/{p.votes.threshold}
+                </span>
+              )}
+            </span>
+          </Link>
+        ))}
+      </div>
+      {query.hasNextPage && (
+        <div className="mt-4 text-center">
+          <button type="button" className="btn btn-bo" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+            {query.isFetchingNextPage && <Spinner />}
+            Показать ещё
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

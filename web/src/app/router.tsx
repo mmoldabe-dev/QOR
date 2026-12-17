@@ -1,7 +1,5 @@
-import { createRootRoute, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router'
+import { createRoute, createRouter } from '@tanstack/react-router'
 import { PageShell } from '../components/layout/shells'
-import { meOptions } from '../api/queries'
-import { queryClient } from './query-client'
 import { LoginPage } from '../pages/LoginPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { HomePage } from '../pages/WelcomePage'
@@ -19,17 +17,11 @@ import { ProfilePage } from '../pages/ProfilePage'
 import { MembersPage } from '../pages/MembersPage'
 import { DepositPage } from '../pages/DepositPage'
 import { KeygenPage } from '../pages/KeygenPage'
+import { moneyRoutes } from './routes/money'
+import { isNewProposalKind, type NewProposalKind } from '../lib/proposal-forms'
 
-const rootRoute = createRootRoute({ component: () => <Outlet /> })
-/** Мутационные страницы требуют сессии; 401 уводит на /login с возвратом. */
-async function requireSession({ location }: { location: { href: string } }): Promise<void> {
-  try {
-    await queryClient.ensureQueryData(meOptions)
-  } catch {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- так работает redirect TanStack Router
-    throw redirect({ to: '/login', search: { redirect: location.href } })
-  }
-}
+import { rootRoute, requireSession } from './routes/root'
+import { socialRoutes } from './routes/social'
 
 /**
  * Первая страница: гостю — лендинг «О программе» (своя шапка, без сайдбара),
@@ -98,9 +90,25 @@ const fundRoute = createRoute({
   ),
 })
 
+/** Предзаполнение формы заявки: вид и связанные копилка/заём. */
+type NewProposalSearch = {
+  kind?: NewProposalKind
+  potId?: string
+  direction?: 'to_pot' | 'from_pot'
+  sourcePotId?: string
+  loanId?: string
+}
+
 const newProposalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/$fundId/proposals/new',
+  validateSearch: (search: Record<string, unknown>): NewProposalSearch => ({
+    kind: isNewProposalKind(search['kind']) ? search['kind'] : undefined,
+    potId: typeof search['potId'] === 'string' ? search['potId'] : undefined,
+    direction: search['direction'] === 'to_pot' || search['direction'] === 'from_pot' ? search['direction'] : undefined,
+    sourcePotId: typeof search['sourcePotId'] === 'string' ? search['sourcePotId'] : undefined,
+    loanId: typeof search['loanId'] === 'string' ? search['loanId'] : undefined,
+  }),
   beforeLoad: requireSession,
   component: () => (
     <PageShell>
@@ -207,6 +215,8 @@ const routeTree = rootRoute.addChildren([
   membersRoute,
   depositRoute,
   keygenRoute,
+  ...moneyRoutes,
+  ...socialRoutes,
 ])
 
 export const router = createRouter({ routeTree })
