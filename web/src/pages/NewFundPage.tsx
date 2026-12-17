@@ -1,37 +1,41 @@
 import { useMutation } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Spinner } from '../components/ui/feedback'
-import { Button } from '../components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
-import { Input, Label, NativeSelect } from '../components/ui/input'
 import { createFund } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { errorText } from '../api/errors'
 import { queryClient } from '../app/query-client'
 import { createFundFormSchema, localToIso } from '../lib/form-schemas'
-import type { z } from 'zod'
+import type { components } from '../api/types.gen'
+import { cn } from '../lib/utils'
 
-const FUND_TYPE_LABELS = { permanent: 'Постоянный', temporary: 'Временный', family: 'Семейный' } as const
+type FundType = components['schemas']['FundType']
 
-type FundFormInput = z.input<typeof createFundFormSchema>
-type FundFormOutput = z.output<typeof createFundFormSchema>
+const FUND_TYPES: { value: FundType; title: string; hint: string }[] = [
+  { value: 'permanent', title: 'Постоянный', hint: 'Без даты окончания' },
+  { value: 'temporary', title: 'Временный', hint: 'Закрывается в указанный день' },
+  { value: 'family', title: 'Семейный', hint: 'Для родных и близких' },
+]
 
+/** Экран «Новый фонд» — разметка по макету: тип-карточки, степпер порога, aside «Что будет дальше». */
 export function NewFundPage() {
   const navigate = useNavigate()
-  const form = useForm<FundFormInput, unknown, FundFormOutput>({
+  const form = useForm({
     resolver: zodResolver(createFundFormSchema),
-    defaultValues: { name: '', type: 'permanent', threshold: 2, endsAt: '' },
+    defaultValues: { name: '', type: 'permanent' as FundType, threshold: 2, endsAt: '' },
   })
+  const type = form.watch('type')
+
   const mutation = useMutation({
-    mutationFn: (values: FundFormOutput) =>
+    mutationFn: (values: { name: string; type: FundType; threshold: number; endsAt: string }) =>
       createFund(
         {
           name: values.name,
           type: values.type,
           threshold: values.threshold,
-          ends_at: localToIso(values.endsAt ?? ''),
+          ends_at: values.type === 'temporary' ? localToIso(values.endsAt ?? '') : undefined,
         },
         freshIdempotencyKey(),
       ),
@@ -41,54 +45,161 @@ export function NewFundPage() {
     },
   })
 
+  const setThreshold = (delta: number) => {
+    const current = Number(form.getValues('threshold')) || 2
+    form.setValue('threshold', Math.max(2, current + delta))
+  }
+
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      <h1 className="text-xl font-semibold">Новый фонд</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Параметры</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="name">Название</Label>
-              <Input id="name" placeholder="Поездка в Бурабай" {...form.register('name')} />
-              {form.formState.errors.name && <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>}
+    <div>
+      <div className="mb-6">
+        <Link to="/funds" className="lnk mb-[14px]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+          Фонды
+        </Link>
+        <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Новый фонд</h1>
+        <p className="mut mt-1.5 text-[15px]">Название, тип и порог подписей</p>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-6">
+        <form
+          onSubmit={form.handleSubmit((values) => mutation.mutate(values as { name: string; type: FundType; threshold: number; endsAt: string }))}
+          className="card min-w-0 flex-[1_1_440px] !p-[30px]"
+        >
+          <h2 className="text-xl font-extrabold">Параметры</h2>
+
+          <div className="mt-5">
+            <label className="l" htmlFor="name">
+              Название
+            </label>
+            <input id="name" className="f" placeholder="Бурабай" {...form.register('name')} />
+            {form.formState.errors.name && <p className="mt-1 text-xs text-destructive">{form.formState.errors.name.message}</p>}
+          </div>
+
+          <div className="mt-5">
+            <span className="l">Тип фонда</span>
+            <div className="flex flex-wrap gap-2.5">
+              {FUND_TYPES.map((option) => {
+                const selected = type === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => form.setValue('type', option.value)}
+                    className={cn(
+                      'min-w-0 flex-[1_1_150px] rounded-2xl p-[14px_16px] text-left transition-colors',
+                      selected ? 'border-2 border-[#13804A] bg-[#F0F9F3]' : 'border border-[#CFD9D2] bg-white',
+                    )}
+                  >
+                    <div className="row gap-2.5 text-[15px] font-extrabold">
+                      <span
+                        className={cn(
+                          'grid size-5 place-items-center rounded-full border-2',
+                          selected ? 'border-[#13804A]' : 'border-[#A9B8AE]',
+                        )}
+                      >
+                        {selected && <span className="size-2.5 rounded-full bg-[#13804A]" />}
+                      </span>
+                      {option.title}
+                    </div>
+                    <p className="mut mt-1.5 text-[13px] leading-[1.4]">{option.hint}</p>
+                  </button>
+                )
+              })}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="type">Тип</Label>
-                <NativeSelect id="type" {...form.register('type')}>
-                  {Object.entries(FUND_TYPE_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="threshold">Порог подписей</Label>
-                <Input id="threshold" type="number" min={2} {...form.register('threshold')} />
-                {form.formState.errors.threshold && (
-                  <p className="text-xs text-destructive">{form.formState.errors.threshold.message}</p>
-                )}
-              </div>
+          </div>
+
+          <div className="mt-5">
+            <span className="l">Порог подписей</span>
+            <div className="row gap-3">
+              <button
+                type="button"
+                aria-label="Меньше"
+                onClick={() => setThreshold(-1)}
+                className="grid size-12 place-items-center rounded-[14px] border border-[#CFD9D2] bg-white"
+              >
+                <b className="mt-[-2px] text-[22px]">−</b>
+              </button>
+              <span className="grid h-12 min-w-[64px] place-items-center rounded-[14px] border border-[#BFE0CB] bg-[#F0F9F3] px-3 text-[22px] font-extrabold">
+                {Number(form.watch('threshold'))}
+              </span>
+              <button
+                type="button"
+                aria-label="Больше"
+                onClick={() => setThreshold(1)}
+                className="grid size-12 place-items-center rounded-[14px] border border-[#CFD9D2] bg-white"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="endsAt">Дата окончания (для временного фонда)</Label>
-              <Input id="endsAt" type="datetime-local" {...form.register('endsAt')} />
+            <p className="mut mt-2 text-[13px]">Минимум 2. Столько подписей нужно для каждого платежа.</p>
+            {form.formState.errors.threshold && <p className="mt-1 text-xs text-destructive">{form.formState.errors.threshold.message}</p>}
+          </div>
+
+          <div className={cn('mt-5', type !== 'temporary' && 'opacity-60')}>
+            <label className="l" htmlFor="endsAt">
+              Дата окончания
+            </label>
+            <input
+              id="endsAt"
+              type="datetime-local"
+              className="f"
+              disabled={type !== 'temporary'}
+              placeholder="Только для временного фонда"
+              {...form.register('endsAt')}
+            />
+          </div>
+
+          {mutation.isError && (
+            <div className="mt-4">
+              <Alert variant="destructive">{errorText(mutation.error)}</Alert>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Точный состав подписантов фиксируется в церемонии создания ключа (2 из 3 по умолчанию).
-            </p>
-            {mutation.isError && <Alert variant="destructive">{errorText(mutation.error)}</Alert>}
-            <Button type="submit" className="w-full" disabled={mutation.isPending}>
+          )}
+          <div className="mt-7 flex flex-wrap gap-3">
+            <button type="submit" className="btn btn-bg min-h-[50px] min-w-[200px]" disabled={mutation.isPending}>
               {mutation.isPending && <Spinner />}
               Создать фонд
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+            </button>
+            <Link to="/funds" className="btn btn-bo min-h-[50px]">
+              Отмена
+            </Link>
+          </div>
+        </form>
+
+        <aside className="flex w-full min-w-[260px] flex-col gap-[18px] lg:w-[340px] lg:flex-none">
+          <div className="card" style={{ background: '#F0F9F3', borderColor: '#CDE6D5' }}>
+            <div className="row gap-2.5 text-[17px] font-extrabold text-[#0F5C3A]">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+              Что будет дальше
+            </div>
+            <ol className="mt-[14px] list-decimal pl-5 text-[14px] leading-[1.7] text-[#35463C]">
+              <li>Фонд создан, вы владелец</li>
+              <li>Приглашаете участников по ссылке</li>
+              <li>Вместе проходите создание ключа</li>
+              <li>Фонд становится активным</li>
+            </ol>
+          </div>
+          <div className="card">
+            <div className="row gap-2.5 text-[17px] font-extrabold">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8v.01" />
+              </svg>
+              Пример
+            </div>
+            <p className="mut mt-2.5 text-[14px] leading-[1.55]">
+              Порог 3 при пяти участниках: любой платёж требует трёх подписей, и двое не смогут потратить деньги без ведома остальных.
+            </p>
+          </div>
+        </aside>
+      </div>
     </div>
   )
 }

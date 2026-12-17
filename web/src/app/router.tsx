@@ -1,5 +1,5 @@
-import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
-import { AuthShell, PageShell } from '../components/layout/shells'
+import { createRootRoute, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router'
+import { PageShell } from '../components/layout/shells'
 import { meOptions } from '../api/queries'
 import { queryClient } from './query-client'
 import { LoginPage } from '../pages/LoginPage'
@@ -16,7 +16,7 @@ import { HistoryPage } from '../pages/HistoryPage'
 import { NotificationsPage } from '../pages/NotificationsPage'
 import { ProfilePage } from '../pages/ProfilePage'
 
-const rootRoute = createRootRoute({ component: () => <PageShell /> })
+const rootRoute = createRootRoute({ component: () => <Outlet /> })
 /** Мутационные страницы требуют сессии; 401 уводит на /login с возвратом. */
 async function requireSession({ location }: { location: { href: string } }): Promise<void> {
   try {
@@ -28,8 +28,8 @@ async function requireSession({ location }: { location: { href: string } }): Pro
 }
 
 /**
- * Первая страница: гостю — приветственный лендинг с описанием проекта и превью,
- * авторизованному — дашборд. Живое демо для гостей — /demo.
+ * Первая страница: гостю — лендинг «О программе» (своя шапка, без сайдбара),
+ * авторизованному — дашборд в оболочке приложения. Живое демо — /demo.
  */
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -40,7 +40,11 @@ const indexRoute = createRoute({
 const demoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/demo',
-  component: DashboardPage,
+  component: () => (
+    <PageShell>
+      <DashboardPage />
+    </PageShell>
+  ),
 })
 
 const loginRoute = createRoute({
@@ -49,27 +53,23 @@ const loginRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
     redirect: typeof search['redirect'] === 'string' ? search['redirect'] : undefined,
   }),
-  component: () => (
-    <AuthShell title="Вход" subtitle="Общий кошелёк группы на Zcash testnet">
-      <LoginPage />
-    </AuthShell>
-  ),
+  component: LoginPage,
 })
 
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/register',
-  component: () => (
-    <AuthShell title="Регистрация" subtitle="Пароли хранятся только в виде argon2id-хеша">
-      <RegisterPage />
-    </AuthShell>
-  ),
+  component: RegisterPage,
 })
 
 const fundsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds',
-  component: FundsPage,
+  component: () => (
+    <PageShell>
+      <FundsPage />
+    </PageShell>
+  ),
 })
 
 const newFundRoute = createRoute({
@@ -82,20 +82,32 @@ const newFundRoute = createRoute({
 const fundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/$fundId',
-  component: FundPage,
+  component: () => (
+    <PageShell>
+      <FundPage />
+    </PageShell>
+  ),
 })
 
 const newProposalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/$fundId/proposals/new',
   beforeLoad: requireSession,
-  component: NewProposalPage,
+  component: () => (
+    <PageShell>
+      <NewProposalPage />
+    </PageShell>
+  ),
 })
 
 const proposalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/funds/$fundId/proposals/$proposalId',
-  component: ProposalPage,
+  component: () => (
+    <PageShell>
+      <ProposalPage />
+    </PageShell>
+  ),
 })
 
 const acceptInviteRoute = createRoute({
@@ -111,19 +123,31 @@ const acceptInviteRoute = createRoute({
 const historyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/history',
-  component: HistoryPage,
+  component: () => (
+    <PageShell>
+      <HistoryPage />
+    </PageShell>
+  ),
 })
 
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/notifications',
-  component: NotificationsPage,
+  component: () => (
+    <PageShell>
+      <NotificationsPage />
+    </PageShell>
+  ),
 })
 
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/profile',
-  component: ProfilePage,
+  component: () => (
+    <PageShell>
+      <ProfilePage />
+    </PageShell>
+  ),
 })
 
 const routeTree = rootRoute.addChildren([
