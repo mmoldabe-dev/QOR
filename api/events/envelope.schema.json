@@ -26,6 +26,7 @@
         "member.joined",
         "member.left",
         "proposal.approved",
+        "proposal.cancelled",
         "proposal.created",
         "proposal.expired",
         "proposal.rejected",
