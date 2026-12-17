@@ -7,6 +7,7 @@ export type FundEventType =
   | 'member.joined'
   | 'member.left'
   | 'proposal.approved'
+  | 'proposal.cancelled'
   | 'proposal.created'
   | 'proposal.expired'
   | 'proposal.rejected'
@@ -25,6 +26,7 @@ export const FUND_EVENT_TYPES: readonly FundEventType[] = [
   'member.joined',
   'member.left',
   'proposal.approved',
+  'proposal.cancelled',
   'proposal.created',
   'proposal.expired',
   'proposal.rejected',
@@ -88,6 +90,8 @@ export function describeEvent(event: FundEvent): string {
       return 'Заявка отклонена'
     case 'proposal.expired':
       return 'Голосование истекло'
+    case 'proposal.cancelled':
+      return 'Заявка отменена автором'
     case 'signing.package_ready':
       return 'Пакет подписи готов, ждём частичные подписи'
     case 'tx.broadcast':
@@ -133,6 +137,8 @@ export function queryKeysToInvalidate(event: FundEvent): QueryKeyFilter[] {
       return [BALANCE, TRANSACTIONS, ['fund', event.fund_id], ['feed', event.fund_id]]
     case 'proposal.created':
       return [PROPOSALS, BALANCE, ['feed', event.fund_id]]
+    case 'proposal.cancelled':
+      return [...(proposalId ? [['proposal', proposalId] as QueryKeyFilter] : []), PROPOSALS, BALANCE, ['feed', event.fund_id]]
     case 'proposal.updated':
       return [PROPOSALS, ...(proposalId ? [['proposal', proposalId] as QueryKeyFilter] : []), ['feed', event.fund_id]]
     case 'vote.cast':

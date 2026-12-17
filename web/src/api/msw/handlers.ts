@@ -369,6 +369,7 @@ const handlers = [
     const body = (await request.json()) as { version?: number }
     if (body.version !== proposal.version) return problem(409, 'proposal_changed', 'Conflict')
     proposal.status = 'cancelled'
+    emit('proposal.cancelled', proposal.fund_id, { proposal_id: proposal.id, amount_zat: proposal.amount_zat, purpose: proposal.purpose })
     return HttpResponse.json(proposal)
   }),
 
