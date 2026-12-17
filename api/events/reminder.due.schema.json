@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reminder.due.schema.json",
+  "title": "reminder.due",
+  "description": "Наступило время напоминания календаря. Кому: все участники фонда или только автор личного события.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "title",
+    "starts_at"
+  ],
+  "properties": {
+    "event_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "starts_at": {
+      "$ref": "common.schema.json#/$defs/Timestamp"
+    }
+  },
+  "examples": [
+    {
+      "event_id": "11111111-1111-4111-8111-111111111111",
+      "title": "Взнос за январь",
+      "starts_at": "2027-01-05T09:00:00Z"
+    }
+  ]
+}

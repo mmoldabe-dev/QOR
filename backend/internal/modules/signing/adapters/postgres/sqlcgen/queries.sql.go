@@ -218,6 +218,31 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (u
 	return id, err
 }
 
+const insertSessionOutput = `-- name: InsertSessionOutput :exec
+INSERT INTO signing_session_outputs (session_id, idx, member_id, address, amount_zat)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertSessionOutputParams struct {
+	SessionID uuid.UUID
+	Idx       int32
+	MemberID  uuid.UUID
+	Address   string
+	AmountZat int64
+}
+
+// Выходы сессии подписи с несколькими получателями.
+func (q *Queries) InsertSessionOutput(ctx context.Context, arg InsertSessionOutputParams) error {
+	_, err := q.db.Exec(ctx, insertSessionOutput,
+		arg.SessionID,
+		arg.Idx,
+		arg.MemberID,
+		arg.Address,
+		arg.AmountZat,
+	)
+	return err
+}
+
 const insertSigner = `-- name: InsertSigner :exec
 INSERT INTO signing_signers (session_id, member_id, commitment, commitment_at)
 VALUES ($1, $2, $3, $4)
@@ -380,6 +405,36 @@ func (q *Queries) ListPreparing(ctx context.Context, pageSize int32) ([]ListPrep
 	for rows.Next() {
 		var i ListPreparingRow
 		if err := rows.Scan(&i.ID, &i.FundID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSessionOutputs = `-- name: ListSessionOutputs :many
+SELECT member_id, address, amount_zat FROM signing_session_outputs WHERE session_id = $1 ORDER BY idx
+`
+
+type ListSessionOutputsRow struct {
+	MemberID  uuid.UUID
+	Address   string
+	AmountZat int64
+}
+
+func (q *Queries) ListSessionOutputs(ctx context.Context, sessionID uuid.UUID) ([]ListSessionOutputsRow, error) {
+	rows, err := q.db.Query(ctx, listSessionOutputs, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSessionOutputsRow
+	for rows.Next() {
+		var i ListSessionOutputsRow
+		if err := rows.Scan(&i.MemberID, &i.Address, &i.AmountZat); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

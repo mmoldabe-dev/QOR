@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pot.updated.schema.json",
+  "title": "pot.updated",
+  "description": "Копилка изменена, закрыта или изменился её баланс (перенос по заявке pot_transfer). Клиент перезапрашивает копилку и баланс. Кому: все участники фонда.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pot_id",
+    "status"
+  ],
+  "properties": {
+    "pot_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "closed"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "pot_id": "11111111-1111-4111-8111-111111111111",
+      "status": "active"
+    }
+  ]
+}

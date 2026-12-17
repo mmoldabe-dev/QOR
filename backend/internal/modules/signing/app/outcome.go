@@ -33,6 +33,37 @@ func (s *Service) settledSession(ctx context.Context, fundID uuid.UUID, txid str
 	return sess, err == nil, err
 }
 
+// settle проводит подтверждённый платёж. Обычный платёж и выплата при закрытии уходят наружу, заём оседает
+// в требовании к заёмщику; неиспользованная комиссия во всех случаях возвращается на счёт, откуда взят резерв.
+func (s *Service) settle(ctx context.Context, sess domain.Session, pay ProposalPayment, amountZat, feeZat int64) error {
+	if pay.Kind == ProposalKindLoan {
+		err := s.loans.Disburse(ctx, Disbursement{
+			FundID: sess.FundID, ProposalID: sess.ProposalID, BorrowerMemberID: pay.BorrowerMemberID, SourceAccount: pay.SourceAccount,
+			ReservedZat: sess.Reserved(), AmountZat: amountZat, FeeZat: feeZat, DueAt: pay.DueAt,
+		})
+		if err != nil {
+			return fmt.Errorf("disburse loan of proposal %s: %w", sess.ProposalID, err)
+		}
+		return nil
+	}
+	if err := s.ledger.Settle(ctx, sess.FundID, settleKey(sess.ProposalID), pay.SourceAccount, sess.Reserved(), amountZat, feeZat); err != nil {
+		return fmt.Errorf("settle proposal %s: %w", sess.ProposalID, err)
+	}
+	return nil
+}
+
+// release возвращает резерв на счёт, откуда он был взят.
+func (s *Service) release(ctx context.Context, fundID, proposalID uuid.UUID, reservedZat int64) error {
+	pay, err := s.proposals.Payment(ctx, proposalID)
+	if err != nil {
+		return fmt.Errorf("load payment of proposal %s: %w", proposalID, err)
+	}
+	if err := s.ledger.Release(ctx, fundID, releaseKey(proposalID), pay.SourceAccount, reservedZat); err != nil {
+		return fmt.Errorf("release reserve of proposal %s: %w", proposalID, err)
+	}
+	return nil
+}
+
 // OnTxConfirmed применяет подтверждение транзакции сетью: платёж и фактическая комиссия
 // списываются из резерва, неиспользованный остаток комиссии возвращается. Вызывается в той же
 // транзакции БД, что сохраняет событие цепочки. Повтор и неизвестный txid ничего не меняют.
@@ -57,14 +88,24 @@ func (s *Service) OnTxConfirmed(ctx context.Context, fundID uuid.UUID, txid stri
 			return fmt.Errorf("%w: proposal %s expects amount %d and fee up to %d, chain reports amount %d and fee %d",
 				domain.ErrOutcomeMismatch, sess.ProposalID, sess.AmountZat, sess.MaxFeeZat, amountZat, feeZat)
 		}
-		if err := s.ledger.Settle(ctx, fundID, settleKey(sess.ProposalID), sess.Reserved(), amountZat, feeZat); err != nil {
-			return fmt.Errorf("settle proposal %s: %w", sess.ProposalID, err)
+		pay, err := s.proposals.Payment(ctx, sess.ProposalID)
+		if err != nil {
+			return fmt.Errorf("load payment of proposal %s: %w", sess.ProposalID, err)
+		}
+		if err := s.settle(ctx, sess, pay, amountZat, feeZat); err != nil {
+			return err
 		}
 		if ok, err := s.repo.SetOutcome(ctx, sess.ID, domain.OutcomeConfirmed, s.now()); err != nil || !ok {
 			return err
 		}
 		if err := s.proposals.Advance(ctx, sess.ProposalID, []ProposalStatus{ProposalBroadcast}, ProposalConfirmed); err != nil {
 			return err
+		}
+		// Выплата подтверждена: фонд закрывается в той же транзакции, что и расчёт.
+		if pay.Kind == ProposalKindClosing {
+			if err := s.closer.MarkClosed(ctx, fundID, sess.ProposalID); err != nil {
+				return fmt.Errorf("close fund %s after payout %s: %w", fundID, sess.ProposalID, err)
+			}
 		}
 		if err := s.audit.Record(ctx, auditChain(fundID), &fundID, nil, "signing.tx_confirmed",
 			map[string]any{"session_id": sess.ID, "proposal_id": sess.ProposalID, "txid": txid,
@@ -86,8 +127,8 @@ func (s *Service) OnTxFailed(ctx context.Context, fundID uuid.UUID, txid string,
 		if err != nil || !found || sess.Outcome != "" {
 			return err
 		}
-		if err := s.ledger.Release(ctx, fundID, releaseKey(sess.ProposalID), sess.Reserved()); err != nil {
-			return fmt.Errorf("release reserve of proposal %s: %w", sess.ProposalID, err)
+		if err := s.release(ctx, fundID, sess.ProposalID, sess.Reserved()); err != nil {
+			return err
 		}
 		if ok, err := s.repo.SetOutcome(ctx, sess.ID, domain.OutcomeFailed, s.now()); err != nil || !ok {
 			return err

@@ -31,12 +31,12 @@ func (a signingMembers) Require(ctx context.Context, fundID, userID uuid.UUID) (
 
 type signingLedger struct{ ledger *ledgerapp.Service }
 
-func (a signingLedger) Release(ctx context.Context, fundID uuid.UUID, key string, reservedZat int64) error {
-	return a.ledger.Release(ctx, fundID, key, ledgerdomain.Zatoshi(reservedZat))
+func (a signingLedger) Release(ctx context.Context, fundID uuid.UUID, key, source string, reservedZat int64) error {
+	return a.ledger.Release(ctx, fundID, key, source, ledgerdomain.Zatoshi(reservedZat))
 }
 
-func (a signingLedger) Settle(ctx context.Context, fundID uuid.UUID, key string, reservedZat, amountZat, feeZat int64) error {
-	return a.ledger.Settle(ctx, fundID, key, ledgerdomain.Zatoshi(reservedZat), ledgerdomain.Zatoshi(amountZat), ledgerdomain.Zatoshi(feeZat))
+func (a signingLedger) Settle(ctx context.Context, fundID uuid.UUID, key, source string, reservedZat, amountZat, feeZat int64) error {
+	return a.ledger.Settle(ctx, fundID, key, source, ledgerdomain.Zatoshi(reservedZat), ledgerdomain.Zatoshi(amountZat), ledgerdomain.Zatoshi(feeZat))
 }
 
 // signingProposals двигает статус заявки. Служба заявок появляется после службы подписи
@@ -65,7 +65,7 @@ func (a proposalSigning) Start(ctx context.Context, in proposalsapp.SigningStart
 	}
 	return a.signing.Start(ctx, signingapp.StartInput{
 		FundID: in.FundID, ProposalID: in.ProposalID, Version: in.Version, Recipient: in.Recipient,
-		AmountZat: in.AmountZat, MaxFeeZat: in.MaxFeeZat, Signers: signers,
+		AmountZat: in.AmountZat, MaxFeeZat: in.MaxFeeZat, Outputs: signingOutputs(in.Outputs), Signers: signers,
 	})
 }
 
@@ -92,7 +92,7 @@ func (a signingProvider) BuildSigningPackage(ctx context.Context, req signingapp
 	}
 	pkg, err := a.provider.BuildSigningPackage(ctx, walletdomain.BuildSigningPackageRequest{
 		RequestID: req.RequestID, FundID: req.FundID,
-		Outputs:     []walletdomain.Output{{Address: req.Recipient, Amount: walletdomain.Zatoshi(req.AmountZat)}},
+		Outputs:     providerOutputs(req.Outputs),
 		Commitments: commitments, MaxFee: walletdomain.Zatoshi(req.MaxFeeZat),
 	})
 	if err != nil {

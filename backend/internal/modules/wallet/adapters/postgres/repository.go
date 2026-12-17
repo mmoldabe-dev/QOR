@@ -117,6 +117,21 @@ func (r *Repository) ChainRow(ctx context.Context, fundID uuid.UUID, txid string
 	return &app.ChainRow{ID: row.ID, Status: row.Status, Confirmations: row.Confirmations}, nil
 }
 
+func (r *Repository) IncomingRow(ctx context.Context, fundID uuid.UUID, txid string, outputIndex int32) (*app.IncomingRow, error) {
+	row, err := r.q(ctx).GetIncomingDeposit(ctx, sqlcgen.GetIncomingDepositParams{FundID: fundID, Txid: txid, OutputIndex: outputIndex})
+	if db.IsNoRows(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get incoming deposit: %w", err)
+	}
+	out := app.IncomingRow{FundID: fundID, TxID: txid, OutputIndex: outputIndex, AmountZat: row.AmountZat, Status: row.Status}
+	if row.MemberID.Valid {
+		out.MemberID = &row.MemberID.UUID
+	}
+	return &out, nil
+}
+
 func (r *Repository) InsertIncoming(ctx context.Context, row app.IncomingRow) error {
 	member := uuid.NullUUID{}
 	if row.MemberID != nil {

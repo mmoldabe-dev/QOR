@@ -379,7 +379,7 @@ func (h *settlingHandler) OnTxConfirmed(ctx context.Context, fundID uuid.UUID, t
 	if fundID == h.refuseFund {
 		reserved = amountZat // меньше суммы с комиссией
 	}
-	return h.ledger.Settle(ctx, fundID, "settle:"+txid, ledgerdomain.Zatoshi(reserved), ledgerdomain.Zatoshi(amountZat), ledgerdomain.Zatoshi(feeZat))
+	return h.ledger.Settle(ctx, fundID, "settle:"+txid, ledgerdomain.AccAvailable, ledgerdomain.Zatoshi(reserved), ledgerdomain.Zatoshi(amountZat), ledgerdomain.Zatoshi(feeZat))
 }
 
 func (h *settlingHandler) OnTxFailed(context.Context, uuid.UUID, string, string) error { return nil }

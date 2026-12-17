@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/domain"
 )
 
@@ -86,5 +88,43 @@ func TestOnlyApprovedBranchIsClosedToEdits(t *testing.T) {
 		if s.Signable() {
 			t.Errorf("%s must not have a signing session", s)
 		}
+	}
+}
+
+// Условия сравниваются по значениям изменяемых полей: два указателя на один и тот же id
+// не должны делать условия «разными» и повышать версию заявки зря.
+func TestSameEditableComparesValuesNotPointers(t *testing.T) {
+	id := uuid.New()
+	a := domain.Terms{Kind: domain.KindPotTransfer, AmountZat: 10, Purpose: "x", PotID: &id, Direction: domain.ToPot}
+	copyOfID := id
+	b := a
+	b.PotID = &copyOfID
+	if !a.SameEditable(b) {
+		t.Error("terms that differ only in pointer identity are reported as changed")
+	}
+	for name, mutate := range map[string]func(*domain.Terms){
+		"amount":    func(t *domain.Terms) { t.AmountZat++ },
+		"fee":       func(t *domain.Terms) { t.MaxFeeZat++ },
+		"recipient": func(t *domain.Terms) { t.Recipient = "other" },
+		"purpose":   func(t *domain.Terms) { t.Purpose = "other" },
+	} {
+		c := a
+		mutate(&c)
+		if a.SameEditable(c) {
+			t.Errorf("a change of %s is not noticed", name)
+		}
+	}
+}
+
+func TestOnlyPotTransferStaysInsideTheFund(t *testing.T) {
+	for kind, signed := range map[domain.Kind]bool{
+		domain.KindSpend: true, domain.KindLoan: true, domain.KindReimbursement: true, domain.KindPotTransfer: false,
+	} {
+		if !kind.Valid() || kind.Signed() != signed {
+			t.Errorf("%s: valid = %t, signed = %t", kind, kind.Valid(), kind.Signed())
+		}
+	}
+	if domain.Kind("").Valid() || domain.Kind("donation").Valid() {
+		t.Error("an unknown kind is valid")
 	}
 }

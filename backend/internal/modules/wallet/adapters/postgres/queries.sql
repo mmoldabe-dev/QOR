@@ -25,13 +25,19 @@ SELECT member_id FROM member_addresses WHERE fund_id = @fund_id AND address = @a
 SELECT id, status, confirmations FROM chain_transactions
 WHERE fund_id = @fund_id AND txid = @txid AND output_index = @output_index;
 
+-- name: GetIncomingDeposit :one
+SELECT amount_zat, member_id, status FROM chain_transactions
+WHERE fund_id = @fund_id AND txid = @txid AND output_index = @output_index AND direction = 'incoming';
+
 -- name: InsertIncoming :exec
-INSERT INTO chain_transactions (fund_id, txid, output_index, direction, amount_zat, address, member_id, status, confirmations)
-VALUES (@fund_id, @txid, @output_index, 'incoming', @amount_zat, @address, sqlc.narg(member_id), @status, @confirmations);
+INSERT INTO chain_transactions (fund_id, txid, output_index, direction, amount_zat, address, member_id, status, confirmations, confirmed_at)
+VALUES (@fund_id, @txid, @output_index, 'incoming', @amount_zat, @address, sqlc.narg(member_id), @status, @confirmations,
+        CASE WHEN @status::text = 'confirmed' THEN now() END);
 
 -- name: ConfirmIncoming :exec
 UPDATE chain_transactions
-SET status = 'confirmed', amount_zat = @amount_zat, confirmations = @confirmations, updated_at = now()
+SET status = 'confirmed', amount_zat = @amount_zat, confirmations = @confirmations, updated_at = now(),
+    confirmed_at = COALESCE(confirmed_at, now())
 WHERE id = @id;
 
 -- name: SetConfirmations :exec
@@ -85,3 +91,18 @@ ON CONFLICT (name) DO UPDATE SET cursor = EXCLUDED.cursor, updated_at = now();
 INSERT INTO parked_events (cursor, fund_id, txid, kind, error_code, payload)
 VALUES (@cursor, @fund_id, @txid, @kind, @error_code, @payload)
 ON CONFLICT (cursor) DO NOTHING;
+
+-- Подтверждённые пополнения по участникам за [from, to); время подтверждения совпадает со временем проводки в ledger.
+-- name: SumMemberDepositsBetween :many
+SELECT member_id, SUM(amount_zat)::bigint AS total
+FROM chain_transactions
+WHERE fund_id = @fund_id AND direction = 'incoming' AND status = 'confirmed' AND member_id IS NOT NULL
+  AND confirmed_at >= @from_at AND confirmed_at < @to_at
+GROUP BY member_id;
+
+-- Подтверждённые пополнения по участникам за всё время: основа чистого вклада.
+-- name: SumMemberDeposits :many
+SELECT member_id, SUM(amount_zat)::bigint AS total
+FROM chain_transactions
+WHERE fund_id = @fund_id AND direction = 'incoming' AND status = 'confirmed' AND member_id IS NOT NULL
+GROUP BY member_id;

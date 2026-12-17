@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "loan.repayment_recorded.schema.json",
+  "title": "loan.repayment_recorded",
+  "description": "По займу засчитан возврат. Кому: все участники фонда.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "loan_id",
+    "amount_zat",
+    "outstanding_zat",
+    "status"
+  ],
+  "properties": {
+    "loan_id": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "amount_zat": {
+      "$ref": "common.schema.json#/$defs/PositiveZatoshi"
+    },
+    "outstanding_zat": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,18})$",
+      "maxLength": 19
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "repaid"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "loan_id": "11111111-1111-4111-8111-111111111111",
+      "amount_zat": "20000000",
+      "outstanding_zat": "30000000",
+      "status": "active"
+    }
+  ]
+}

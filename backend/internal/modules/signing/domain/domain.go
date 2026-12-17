@@ -110,17 +110,26 @@ type Package struct {
 	ExpiryHeight        uint32
 }
 
+// Output это один выход платежа с несколькими получателями (выплата при закрытии фонда).
+type Output struct {
+	MemberID  uuid.UUID
+	Address   string
+	AmountZat int64
+}
+
 type Session struct {
 	ID              uuid.UUID
 	FundID          uuid.UUID
 	ProposalID      uuid.UUID
 	ProposalVersion int32
 	// Attempt: 1 для первой сессии, дальше растёт с каждой заменой.
-	Attempt     int32
-	Status      Status
+	Attempt int32
+	Status  Status
+	// Recipient пуст у платежа с несколькими выходами: тогда адреса и суммы лежат в Outputs, а AmountZat равна их сумме.
 	Recipient   string
 	AmountZat   int64
 	MaxFeeZat   int64
+	Outputs     []Output
 	Deadline    time.Time
 	Package     *Package
 	Txid        string
@@ -130,6 +139,17 @@ type Session struct {
 	RetireFrom Status
 	Signers    []Signer
 }
+
+// PaymentOutputs возвращает выходы платежа: у обычного платежа это один выход на получателя.
+func (s Session) PaymentOutputs() []Output {
+	if s.Multi() {
+		return s.Outputs
+	}
+	return []Output{{Address: s.Recipient, AmountZat: s.AmountZat}}
+}
+
+// Multi сообщает, что сессия подписывает платёж с несколькими выходами.
+func (s Session) Multi() bool { return len(s.Outputs) > 0 }
 
 // Reserved это сумма, которую заявка удерживает в ledger: платёж и предел комиссии.
 func (s Session) Reserved() int64 { return s.AmountZat + s.MaxFeeZat }
