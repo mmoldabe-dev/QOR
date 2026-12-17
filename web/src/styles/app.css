@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+
+/*
+  Токены дизайна. Палитра нейтральная, акцент — янтарный (отсылка к Zcash).
+  Семантические цвета для денег: success — зачислено, warning — ожидает,
+  info — в процессе, destructive — ошибка.
+*/
+:root {
+  --background: oklch(0.985 0.002 90);
+  --foreground: oklch(0.24 0.01 90);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.01 90);
+  --muted: oklch(0.955 0.004 90);
+  --muted-foreground: oklch(0.5 0.01 90);
+  --border: oklch(0.905 0.005 90);
+  --input: oklch(0.88 0.005 90);
+  --ring: oklch(0.62 0.14 70);
+  --primary: oklch(0.28 0.01 90);
+  --primary-foreground: oklch(0.985 0.002 90);
+  --secondary: oklch(0.955 0.004 90);
+  --secondary-foreground: oklch(0.28 0.01 90);
+  --accent: oklch(0.7 0.15 70);
+  --accent-foreground: oklch(0.2 0.02 70);
+  --success: oklch(0.62 0.14 155);
+  --success-foreground: oklch(0.985 0.002 90);
+  --warning: oklch(0.72 0.15 75);
+  --warning-foreground: oklch(0.25 0.03 75);
+  --info: oklch(0.6 0.13 240);
+  --info-foreground: oklch(0.985 0.002 90);
+  --destructive: oklch(0.58 0.2 27);
+  --destructive-foreground: oklch(0.985 0.002 90);
+  --radius: 0.625rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 0.25rem);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      'Inter',
+      sans-serif;
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* tabular-nums для денег, чтобы цифры не прыгали */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .mono {
+    font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
+  }
+}
