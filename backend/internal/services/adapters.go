@@ -52,8 +52,12 @@ func (a proposalFunds) Lock(ctx context.Context, fundID uuid.UUID) (proposalsapp
 
 type proposalLedger struct{ ledger *ledgerapp.Service }
 
-func (a proposalLedger) Reserve(ctx context.Context, fundID uuid.UUID, key string, amountZat int64) error {
-	err := a.ledger.Reserve(ctx, fundID, key, ledgerdomain.Zatoshi(amountZat))
+func (a proposalLedger) Reserve(ctx context.Context, fundID uuid.UUID, key string, potID *uuid.UUID, amountZat int64) error {
+	source := ledgerdomain.AccAvailable
+	if potID != nil {
+		source = ledgerdomain.PotAccount(*potID)
+	}
+	err := a.ledger.Reserve(ctx, fundID, key, source, ledgerdomain.Zatoshi(amountZat))
 	if errors.Is(err, ledgerdomain.ErrInsufficientFunds) {
 		return proposalsapp.ErrInsufficientFunds
 	}

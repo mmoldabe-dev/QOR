@@ -2,7 +2,11 @@
 package domain
 
 import (
+	"errors"
 	"slices"
+	"strings"
+
+	"github.com/google/uuid"
 
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/apperr"
 )
@@ -17,6 +21,40 @@ const (
 	AccFees      = "fees"
 )
 
+// Префиксы счетов, которые открываются по требованию: копилки и займы.
+const (
+	potPrefix  = "pot:"
+	loanPrefix = "receivable:loan:"
+)
+
+// PotAccount это счёт копилки.
+func PotAccount(id uuid.UUID) string { return potPrefix + id.String() }
+
+// LoanAccount это счёт требования по займу.
+func LoanAccount(id uuid.UUID) string { return loanPrefix + id.String() }
+
+// hasID сообщает, что account состоит из prefix и канонической записи UUID: так нельзя подсунуть
+// код с лишними символами или другой формой записи того же идентификатора.
+func hasID(account, prefix string) bool {
+	rest, ok := strings.CutPrefix(account, prefix)
+	if !ok {
+		return false
+	}
+	id, err := uuid.Parse(rest)
+	return err == nil && id.String() == rest
+}
+
+// ValidSource: из этих счетов платят и между ними переводят деньги: свободные деньги и копилка.
+func ValidSource(account string) bool {
+	return account == AccAvailable || hasID(account, potPrefix)
+}
+
+// ValidAsset: счёт требования по займу.
+func ValidAsset(account string) bool { return hasID(account, loanPrefix) }
+
+// Openable: счета, которые открываются по требованию, а не при создании фонда.
+func Openable(account string) bool { return hasID(account, potPrefix) || ValidAsset(account) }
+
 // StandardAccounts: external и fees могут уходить в минус, остальные нет.
 var StandardAccounts = []struct {
 	Code          string
@@ -30,6 +68,10 @@ var (
 	ErrInsufficientFunds   = apperr.New(apperr.Conflict, "insufficient_funds", "not enough available funds")
 	ErrIdempotencyConflict = apperr.New(apperr.Conflict, "idempotency_key_reused", "idempotency key was used for a different operation")
 	ErrFeeExceedsReserve   = apperr.New(apperr.Conflict, "fee_exceeds_reserve", "amount and fee exceed the reserved sum")
+	// ErrInvalidAccount это ошибка вызывающего кода: счёт не подходит для операции.
+	ErrInvalidAccount = errors.New("invalid ledger account")
+	// ErrAccountNotFound: проводка на счёт, который не открыт.
+	ErrAccountNotFound = errors.New("ledger account is not open")
 )
 
 // Posting это изменение одного счёта: плюс прибыло, минус убыло.
@@ -70,37 +112,83 @@ func Deposit(amount Zatoshi) ([]Posting, error) {
 	return []Posting{{AccExternal, -amount}, {AccAvailable, amount}}, nil
 }
 
-// Reserve: резерв под одобренный платёж. Резервируется сумма вместе с максимальной комиссией.
-func Reserve(reserved Zatoshi) ([]Posting, error) {
+// Reserve: резерв под одобренный платёж. Резервируется сумма вместе с максимальной комиссией
+// со счёта source: свободных денег или копилки.
+func Reserve(source string, reserved Zatoshi) ([]Posting, error) {
 	if reserved <= 0 {
 		return nil, ErrInvalidAmount
 	}
-	return []Posting{{AccAvailable, -reserved}, {AccHold, reserved}}, nil
+	if !ValidSource(source) {
+		return nil, ErrInvalidAccount
+	}
+	return []Posting{{source, -reserved}, {AccHold, reserved}}, nil
 }
 
-// Release: возврат резерва, когда платёж не состоялся.
-func Release(reserved Zatoshi) ([]Posting, error) {
+// Release: возврат резерва на счёт source, когда платёж не состоялся.
+func Release(source string, reserved Zatoshi) ([]Posting, error) {
 	if reserved <= 0 {
 		return nil, ErrInvalidAmount
 	}
-	return []Posting{{AccHold, -reserved}, {AccAvailable, reserved}}, nil
+	if !ValidSource(source) {
+		return nil, ErrInvalidAccount
+	}
+	return []Posting{{AccHold, -reserved}, {source, reserved}}, nil
 }
 
 // Settle: окончательное списание после подтверждения сетью. Из резерва уходит платёж и
-// фактическая комиссия, неиспользованный остаток комиссии возвращается в свободные деньги.
-func Settle(reserved, amount, fee Zatoshi) ([]Posting, error) {
+// фактическая комиссия, неиспользованный остаток комиссии возвращается на счёт source.
+func Settle(source string, reserved, amount, fee Zatoshi) ([]Posting, error) {
+	return settle(source, AccExternal, reserved, amount, fee)
+}
+
+// SettleToAsset: то же, что Settle, но платёж не уходит наружу, а становится требованием
+// на счёте asset (заём участнику).
+func SettleToAsset(source, asset string, reserved, amount, fee Zatoshi) ([]Posting, error) {
+	if !ValidAsset(asset) {
+		return nil, ErrInvalidAccount
+	}
+	return settle(source, asset, reserved, amount, fee)
+}
+
+func settle(source, destination string, reserved, amount, fee Zatoshi) ([]Posting, error) {
 	if reserved <= 0 || amount <= 0 || fee < 0 {
 		return nil, ErrInvalidAmount
+	}
+	if !ValidSource(source) {
+		return nil, ErrInvalidAccount
 	}
 	if amount+fee > reserved || amount+fee < amount {
 		return nil, ErrFeeExceedsReserve
 	}
-	postings := []Posting{{AccHold, -reserved}, {AccExternal, amount}}
+	postings := []Posting{{AccHold, -reserved}, {destination, amount}}
 	if fee > 0 {
 		postings = append(postings, Posting{AccFees, fee})
 	}
 	if refund := reserved - amount - fee; refund > 0 {
-		postings = append(postings, Posting{AccAvailable, refund})
+		postings = append(postings, Posting{source, refund})
 	}
 	return postings, nil
+}
+
+// Transfer: перенос денег между свободными деньгами и копилкой либо между двумя копилками.
+func Transfer(from, to string, amount Zatoshi) ([]Posting, error) {
+	if amount <= 0 {
+		return nil, ErrInvalidAmount
+	}
+	if !ValidSource(from) || !ValidSource(to) || from == to {
+		return nil, ErrInvalidAccount
+	}
+	return []Posting{{from, -amount}, {to, amount}}, nil
+}
+
+// Repayment: погашение займа. Деньги уже зачислены как пополнение (external -> available),
+// здесь гасится требование: оно убывает, external возвращается к исходному значению.
+func Repayment(asset string, amount Zatoshi) ([]Posting, error) {
+	if amount <= 0 {
+		return nil, ErrInvalidAmount
+	}
+	if !ValidAsset(asset) {
+		return nil, ErrInvalidAccount
+	}
+	return []Posting{{asset, -amount}, {AccExternal, amount}}, nil
 }

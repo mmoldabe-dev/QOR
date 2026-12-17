@@ -25,6 +25,10 @@ SELECT member_id FROM member_addresses WHERE fund_id = @fund_id AND address = @a
 SELECT id, status, confirmations FROM chain_transactions
 WHERE fund_id = @fund_id AND txid = @txid AND output_index = @output_index;
 
+-- name: GetIncomingDeposit :one
+SELECT amount_zat, member_id, status FROM chain_transactions
+WHERE fund_id = @fund_id AND txid = @txid AND output_index = @output_index AND direction = 'incoming';
+
 -- name: InsertIncoming :exec
 INSERT INTO chain_transactions (fund_id, txid, output_index, direction, amount_zat, address, member_id, status, confirmations)
 VALUES (@fund_id, @txid, @output_index, 'incoming', @amount_zat, @address, sqlc.narg(member_id), @status, @confirmations);

@@ -24,6 +24,8 @@ type Recorded struct {
 
 type Repository interface {
 	OpenAccounts(ctx context.Context, fundID uuid.UUID) error
+	// OpenAccount создаёт счёт, если его ещё нет.
+	OpenAccount(ctx context.Context, fundID uuid.UUID, code string) error
 	Balance(ctx context.Context, fundID uuid.UUID, account string) (domain.Zatoshi, error)
 	Balances(ctx context.Context, fundID uuid.UUID) ([]AccountBalance, error)
 	// Find возвращает nil, если операции с таким ключом ещё не было.
@@ -53,10 +55,13 @@ func NewService(repo Repository, locker FundLocker, tx Tx) *Service {
 }
 
 const (
-	KindDeposit = "deposit"
-	KindReserve = "reserve"
-	KindRelease = "release"
-	KindSettle  = "settle"
+	KindDeposit   = "deposit"
+	KindReserve   = "reserve"
+	KindRelease   = "release"
+	KindSettle    = "settle"
+	KindDisburse  = "disburse"
+	KindTransfer  = "transfer"
+	KindRepayment = "repayment"
 )
 
 // OpenAccounts создаёт стандартные счета фонда. Вызывать при создании фонда.
@@ -64,44 +69,97 @@ func (s *Service) OpenAccounts(ctx context.Context, fundID uuid.UUID) error {
 	return s.repo.OpenAccounts(ctx, fundID)
 }
 
+// OpenAccount открывает счёт копилки (pot:<id>) или займа (receivable:loan:<id>). Повтор безопасен.
+// Такие счета не уходят в минус.
+func (s *Service) OpenAccount(ctx context.Context, fundID uuid.UUID, code string) error {
+	if !domain.Openable(code) {
+		return fmt.Errorf("open account %q: %w", code, domain.ErrInvalidAccount)
+	}
+	return s.repo.OpenAccount(ctx, fundID, code)
+}
+
+// Balance возвращает баланс счёта; у счёта без проводок он нулевой.
+func (s *Service) Balance(ctx context.Context, fundID uuid.UUID, account string) (domain.Zatoshi, error) {
+	return s.repo.Balance(ctx, fundID, account)
+}
+
 func (s *Service) Deposit(ctx context.Context, fundID uuid.UUID, key string, amount domain.Zatoshi) error {
 	postings, err := domain.Deposit(amount)
 	if err != nil {
 		return err
 	}
-	return s.apply(ctx, fundID, key, KindDeposit, postings, 0)
+	return s.apply(ctx, fundID, key, KindDeposit, postings, need{})
 }
 
-func (s *Service) Reserve(ctx context.Context, fundID uuid.UUID, key string, reserved domain.Zatoshi) error {
-	postings, err := domain.Reserve(reserved)
+// Reserve переводит сумму со счёта source (свободные деньги или копилка) в резерв исходящих.
+func (s *Service) Reserve(ctx context.Context, fundID uuid.UUID, key, source string, reserved domain.Zatoshi) error {
+	postings, err := domain.Reserve(source, reserved)
 	if err != nil {
 		return err
 	}
-	return s.apply(ctx, fundID, key, KindReserve, postings, reserved)
+	return s.apply(ctx, fundID, key, KindReserve, postings, need{source, reserved})
 }
 
-func (s *Service) Release(ctx context.Context, fundID uuid.UUID, key string, reserved domain.Zatoshi) error {
-	postings, err := domain.Release(reserved)
+// Release возвращает резерв на счёт source.
+func (s *Service) Release(ctx context.Context, fundID uuid.UUID, key, source string, reserved domain.Zatoshi) error {
+	postings, err := domain.Release(source, reserved)
 	if err != nil {
 		return err
 	}
-	return s.apply(ctx, fundID, key, KindRelease, postings, 0)
+	return s.apply(ctx, fundID, key, KindRelease, postings, need{})
 }
 
-func (s *Service) Settle(ctx context.Context, fundID uuid.UUID, key string, reserved, amount, fee domain.Zatoshi) error {
-	postings, err := domain.Settle(reserved, amount, fee)
+// Settle списывает платёж и комиссию из резерва; неиспользованный остаток возвращается на source.
+func (s *Service) Settle(ctx context.Context, fundID uuid.UUID, key, source string, reserved, amount, fee domain.Zatoshi) error {
+	postings, err := domain.Settle(source, reserved, amount, fee)
 	if err != nil {
 		return err
 	}
-	return s.apply(ctx, fundID, key, KindSettle, postings, 0)
+	return s.apply(ctx, fundID, key, KindSettle, postings, need{})
+}
+
+// SettleToAsset как Settle, но платёж записывается на счёт требования asset, а не наружу.
+func (s *Service) SettleToAsset(ctx context.Context, fundID uuid.UUID, key, source, asset string, reserved, amount, fee domain.Zatoshi) error {
+	postings, err := domain.SettleToAsset(source, asset, reserved, amount, fee)
+	if err != nil {
+		return err
+	}
+	return s.apply(ctx, fundID, key, KindDisburse, postings, need{})
+}
+
+// Transfer переносит деньги между свободным остатком и копилкой. Нехватка на from даёт
+// domain.ErrInsufficientFunds.
+func (s *Service) Transfer(ctx context.Context, fundID uuid.UUID, key, from, to string, amount domain.Zatoshi) error {
+	postings, err := domain.Transfer(from, to, amount)
+	if err != nil {
+		return err
+	}
+	return s.apply(ctx, fundID, key, KindTransfer, postings, need{from, amount})
+}
+
+// ApplyRepayment гасит требование asset на amount. Требование не уходит в минус: превышение
+// остатка даёт domain.ErrInsufficientFunds.
+func (s *Service) ApplyRepayment(ctx context.Context, fundID uuid.UUID, key, asset string, amount domain.Zatoshi) error {
+	postings, err := domain.Repayment(asset, amount)
+	if err != nil {
+		return err
+	}
+	return s.apply(ctx, fundID, key, KindRepayment, postings, need{asset, amount})
 }
 
 func (s *Service) Balances(ctx context.Context, fundID uuid.UUID) ([]AccountBalance, error) {
 	return s.repo.Balances(ctx, fundID)
 }
 
-// apply проводит операцию. needAvailable больше нуля, когда нужно проверить свободные деньги.
-func (s *Service) apply(ctx context.Context, fundID uuid.UUID, key, kind string, postings []domain.Posting, needAvailable domain.Zatoshi) error {
+// need это минимальный баланс счёта, который должен быть до проводки. Нулевое значение
+// проверки не требует.
+type need struct {
+	account string
+	amount  domain.Zatoshi
+}
+
+// apply проводит операцию. Нехватку денег на счёте из need ловим заранее, не доводя до отказа БД.
+func (s *Service) apply(ctx context.Context, fundID uuid.UUID, key, kind string, postings []domain.Posting, required need) error {
 	if key == "" {
 		return fmt.Errorf("idempotency key is required: %w", domain.ErrInvalidAmount)
 	}
@@ -120,12 +178,12 @@ func (s *Service) apply(ctx context.Context, fundID uuid.UUID, key, kind string,
 			}
 			return nil
 		}
-		if needAvailable > 0 {
-			available, err := s.repo.Balance(ctx, fundID, domain.AccAvailable)
+		if required.amount > 0 {
+			balance, err := s.repo.Balance(ctx, fundID, required.account)
 			if err != nil {
 				return err
 			}
-			if available < needAvailable {
+			if balance < required.amount {
 				return domain.ErrInsufficientFunds
 			}
 		}

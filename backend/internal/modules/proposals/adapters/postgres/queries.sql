@@ -1,7 +1,17 @@
 -- name: InsertProposal :one
-INSERT INTO proposals (fund_id, author_member_id, amount_zat, max_fee_zat, recipient, purpose, expires_at)
-VALUES (@fund_id, @author_member_id, @amount_zat, @max_fee_zat, @recipient, @purpose, @expires_at)
+INSERT INTO proposals (fund_id, author_member_id, kind, amount_zat, max_fee_zat, recipient, purpose, expires_at,
+                       pot_id, direction, source_pot_id, borrower_member_id, payee_member_id)
+VALUES (@fund_id, @author_member_id, @kind, @amount_zat, @max_fee_zat, @recipient, @purpose, @expires_at,
+        sqlc.narg(pot_id), sqlc.narg(direction), sqlc.narg(source_pot_id), sqlc.narg(borrower_member_id), sqlc.narg(payee_member_id))
 RETURNING id;
+
+-- Незавершённые заявки, которые ссылаются на копилку: перенос в неё или резерв из неё.
+-- name: HasOpenProposalsForPot :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = @fund_id AND (pot_id = @pot_id OR source_pot_id = @pot_id)
+      AND status IN ('voting', 'insufficient_funds', 'approved', 'signing', 'broadcast')
+) AS open;
 
 -- Заявка с подсчётом голосов текущей версии и голосом запрашивающего участника.
 -- name: GetProposal :one

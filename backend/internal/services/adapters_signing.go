@@ -31,12 +31,12 @@ func (a signingMembers) Require(ctx context.Context, fundID, userID uuid.UUID) (
 
 type signingLedger struct{ ledger *ledgerapp.Service }
 
-func (a signingLedger) Release(ctx context.Context, fundID uuid.UUID, key string, reservedZat int64) error {
-	return a.ledger.Release(ctx, fundID, key, ledgerdomain.Zatoshi(reservedZat))
+func (a signingLedger) Release(ctx context.Context, fundID uuid.UUID, key, source string, reservedZat int64) error {
+	return a.ledger.Release(ctx, fundID, key, source, ledgerdomain.Zatoshi(reservedZat))
 }
 
-func (a signingLedger) Settle(ctx context.Context, fundID uuid.UUID, key string, reservedZat, amountZat, feeZat int64) error {
-	return a.ledger.Settle(ctx, fundID, key, ledgerdomain.Zatoshi(reservedZat), ledgerdomain.Zatoshi(amountZat), ledgerdomain.Zatoshi(feeZat))
+func (a signingLedger) Settle(ctx context.Context, fundID uuid.UUID, key, source string, reservedZat, amountZat, feeZat int64) error {
+	return a.ledger.Settle(ctx, fundID, key, source, ledgerdomain.Zatoshi(reservedZat), ledgerdomain.Zatoshi(amountZat), ledgerdomain.Zatoshi(feeZat))
 }
 
 // signingProposals двигает статус заявки. Служба заявок появляется после службы подписи

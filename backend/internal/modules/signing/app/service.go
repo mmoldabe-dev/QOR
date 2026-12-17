@@ -218,10 +218,10 @@ type Funds interface {
 }
 
 type Ledger interface {
-	// Release возвращает резерв в свободные деньги; идемпотентен по ключу.
-	Release(ctx context.Context, fundID uuid.UUID, key string, reservedZat int64) error
-	// Settle списывает платёж и комиссию из резерва, остаток комиссии возвращается; идемпотентен по ключу.
-	Settle(ctx context.Context, fundID uuid.UUID, key string, reservedZat, amountZat, feeZat int64) error
+	// Release возвращает резерв на счёт source, откуда он взят; идемпотентен по ключу.
+	Release(ctx context.Context, fundID uuid.UUID, key, source string, reservedZat int64) error
+	// Settle списывает платёж и комиссию из резерва, остаток комиссии возвращается на source; идемпотентен по ключу.
+	Settle(ctx context.Context, fundID uuid.UUID, key, source string, reservedZat, amountZat, feeZat int64) error
 }
 
 type ProposalStatus string
@@ -234,12 +234,47 @@ const (
 	ProposalFailed    ProposalStatus = "failed"
 )
 
+// ProposalKind это вид заявки; модулю подписи важно только отличить заём.
+type ProposalKind string
+
+const ProposalKindLoan ProposalKind = "loan"
+
+// ProposalPayment говорит, откуда взят резерв под заявку и чем завершать платёж.
+type ProposalPayment struct {
+	Kind ProposalKind
+	// SourceAccount это счёт ledger, с которого взят резерв: на него возвращаются резерв и
+	// неиспользованная комиссия.
+	SourceAccount string
+	// BorrowerMemberID задан у заявок kind=loan.
+	BorrowerMemberID uuid.UUID
+}
+
 // Proposals переводит заявку по ветке подписи. Вызывается под блокировкой фонда.
 type Proposals interface {
 	// Advance меняет статус заявки с одного из from на to и возвращает ошибку, если статус другой.
 	Advance(ctx context.Context, proposalID uuid.UUID, from []ProposalStatus, to ProposalStatus) error
 	// CommitmentVoted сообщает, использовал ли участник эти байты commitment в каком-либо голосе.
 	CommitmentVoted(ctx context.Context, memberID uuid.UUID, commitment []byte) (bool, error)
+	// Payment возвращает вид заявки и источник резерва.
+	Payment(ctx context.Context, proposalID uuid.UUID) (ProposalPayment, error)
+}
+
+// Disbursement это подтверждённая сетью заявка kind=loan: платёж становится займом.
+type Disbursement struct {
+	FundID           uuid.UUID
+	ProposalID       uuid.UUID
+	BorrowerMemberID uuid.UUID
+	SourceAccount    string
+	ReservedZat      int64
+	AmountZat        int64
+	FeeZat           int64
+}
+
+// Loans оформляет заём. Вызывается в транзакции подтверждения под блокировкой фонда.
+type Loans interface {
+	// Disburse создаёт заём и проводит платёж из резерва в требование по займу вместо внешнего счёта.
+	// Идемпотентен по заявке: повтор ничего не проводит второй раз.
+	Disburse(ctx context.Context, in Disbursement) error
 }
 
 type Auditor interface {
@@ -261,6 +296,7 @@ type Service struct {
 	ledger    Ledger
 	provider  Provider
 	proposals Proposals
+	loans     Loans
 	audit     Auditor
 	events    Events
 	tx        Tx
@@ -271,10 +307,10 @@ type Service struct {
 	OnStuck func(count int)
 }
 
-func NewService(repo Repository, members Members, funds Funds, ledger Ledger, provider Provider, proposals Proposals,
+func NewService(repo Repository, members Members, funds Funds, ledger Ledger, provider Provider, proposals Proposals, loans Loans,
 	audit Auditor, events Events, tx Tx, opts Options) *Service {
 	return &Service{
-		repo: repo, members: members, funds: funds, ledger: ledger, provider: provider, proposals: proposals,
+		repo: repo, members: members, funds: funds, ledger: ledger, provider: provider, proposals: proposals, loans: loans,
 		audit: audit, events: events, tx: tx, opts: opts.withDefaults(), now: time.Now,
 	}
 }

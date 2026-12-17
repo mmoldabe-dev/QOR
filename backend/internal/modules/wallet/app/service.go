@@ -122,6 +122,8 @@ type Repository interface {
 	PendingIncoming(ctx context.Context, fundID uuid.UUID) (int64, error)
 	ListTransactions(ctx context.Context, fundID, viewer uuid.UUID, after *Cursor, limit int32) ([]Transaction, error)
 
+	// IncomingRow возвращает nil, если входящего выхода (txid, индекс) нет.
+	IncomingRow(ctx context.Context, fundID uuid.UUID, txid string, outputIndex int32) (*IncomingRow, error)
 	// ChainRow возвращает nil, если такого выхода транзакции ещё не было.
 	ChainRow(ctx context.Context, fundID uuid.UUID, txid string, outputIndex int32) (*ChainRow, error)
 	InsertIncoming(ctx context.Context, row IncomingRow) error

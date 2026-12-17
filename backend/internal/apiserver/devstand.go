@@ -22,7 +22,8 @@ func devMount(provider *walletfake.Provider) func(chi.Router) {
 		r.Post("/dev/funds/{fund_id}/deposit", func(w http.ResponseWriter, req *http.Request) {
 			fundID, err := uuid.Parse(chi.URLParam(req, "fund_id"))
 			var body struct {
-				AmountZat int64 `json:"amount_zat"`
+				AmountZat int64  `json:"amount_zat"`
+				MemberID  string `json:"member_id"`
 			}
 			if err != nil || json.NewDecoder(http.MaxBytesReader(w, req.Body, 1<<10)).Decode(&body) != nil || body.AmountZat <= 0 {
 				http.Error(w, "fund_id and positive amount_zat are required", http.StatusBadRequest)
@@ -30,7 +31,11 @@ func devMount(provider *walletfake.Provider) func(chi.Router) {
 			}
 			sum := sha256.Sum256([]byte(uuid.NewString()))
 			txid := hex.EncodeToString(sum[:])
-			address, err := provider.MemberAddress(req.Context(), fundID.String(), "stand")
+			holder := "stand"
+			if body.MemberID != "" {
+				holder = body.MemberID // адрес участника: так имитируется его собственный перевод (например, возврат займа)
+			}
+			address, err := provider.MemberAddress(req.Context(), fundID.String(), holder)
 			if err == nil {
 				err = provider.SimulateDeposit(req.Context(), fundID.String(), address, txid, wallet.Zatoshi(body.AmountZat))
 			}

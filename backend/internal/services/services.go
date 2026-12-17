@@ -12,12 +12,18 @@ import (
 	keygenapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/keygen/app"
 	ledgerpg "github.com/mmoldabe-dev/QOR/backend/internal/modules/ledger/adapters/postgres"
 	ledgerapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/ledger/app"
+	loanspg "github.com/mmoldabe-dev/QOR/backend/internal/modules/loans/adapters/postgres"
+	loansapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/loans/app"
 	membershippg "github.com/mmoldabe-dev/QOR/backend/internal/modules/membership/adapters/postgres"
 	membershipapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/membership/app"
+	potspg "github.com/mmoldabe-dev/QOR/backend/internal/modules/pots/adapters/postgres"
+	potsapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/pots/app"
 	proposalspg "github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/adapters/postgres"
 	proposalsapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/app"
 	signingpg "github.com/mmoldabe-dev/QOR/backend/internal/modules/signing/adapters/postgres"
 	signingapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/signing/app"
+	splitspg "github.com/mmoldabe-dev/QOR/backend/internal/modules/splits/adapters/postgres"
+	splitsapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/splits/app"
 	walletpg "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/adapters/postgres"
 	walletapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/app"
 	walletdomain "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/domain"
@@ -38,6 +44,9 @@ type Services struct {
 	Wallet    *walletapp.Service
 	Keygen    *keygenapp.Service
 	Signing   *signingapp.Service
+	Splits    *splitsapp.Service
+	Pots      *potsapp.Service
+	Loans     *loansapp.Service
 	// Watcher применяет события блокчейна к учёту; запускается отдельно (Watcher.Run).
 	Watcher *walletapp.Watcher
 }
@@ -57,10 +66,12 @@ func NewServices(pool *pgxpool.Pool, hasher identityapp.Argon2Params, secret []b
 	}
 	// Заявки запускают сессию подписи, подпись двигает статус заявки: ссылка на заявки заполняется ниже.
 	proposalState := &signingProposals{}
+	// Копилки и займы зависят от заявок, а заявки и подпись от них: ссылки заполняются после создания.
+	potsForProposals, loansForProposals, loansForSigning := &proposalPots{}, &proposalLoans{}, &signingLoans{}
 	signingSvc := signingapp.NewService(signingpg.NewRepository(database), signingMembers{members}, fundRepo, signingLedger{ledgerSvc},
-		signingProvider{provider}, proposalState, auditSvc, events, database, signingapp.Options{})
+		signingProvider{provider}, proposalState, loansForSigning, auditSvc, events, database, signingapp.Options{})
 	proposalsSvc := proposalsapp.NewService(proposalspg.NewRepository(database), proposalMembers{members}, proposalFunds{fundRepo},
-		proposalLedger{ledgerSvc}, proposalWallet{provider}, proposalSigning{signingSvc}, auditSvc, events, database)
+		proposalLedger{ledgerSvc}, proposalWallet{provider}, proposalSigning{signingSvc}, potsForProposals, loansForProposals, auditSvc, events, database)
 	proposalState.svc = proposalsSvc
 	walletDeps := walletapp.Deps{
 		Repo: walletpg.NewRepository(database), Members: walletMembers{members}, Funds: fundRepo, Ledger: walletLedger{ledgerSvc},
@@ -73,5 +84,9 @@ func NewServices(pool *pgxpool.Pool, hasher identityapp.Argon2Params, secret []b
 	svc := &Services{DB: database, Audit: auditSvc, Outbox: events, Identity: identitySvc, Funds: fundsSvc, Members: members, Ledger: ledgerSvc, Proposals: proposalsSvc,
 		Signing: signingSvc, Wallet: walletSvc, Watcher: watcher}
 	svc.Keygen = NewKeygen(svc, keygenWallets{walletSvc})
+	svc.Pots = potsapp.NewService(potspg.NewRepository(database), potsMembers{members}, fundRepo, potsLedger{ledgerSvc}, proposalsSvc, auditSvc, events, database)
+	svc.Splits = splitsapp.NewService(splitspg.NewRepository(database), splitsMembers{members}, auditSvc, events, database)
+	svc.Loans = loansapp.NewService(loanspg.NewRepository(database), loansMembers{members}, fundRepo, loansLedger{ledgerSvc}, loansWallet{walletSvc}, auditSvc, events, database)
+	potsForProposals.svc, loansForProposals.svc, loansForSigning.svc = svc.Pots, svc.Loans, svc.Loans
 	return svc, nil
 }

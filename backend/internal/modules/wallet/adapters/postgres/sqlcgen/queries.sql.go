@@ -53,6 +53,30 @@ func (q *Queries) GetChainTransaction(ctx context.Context, arg GetChainTransacti
 	return i, err
 }
 
+const getIncomingDeposit = `-- name: GetIncomingDeposit :one
+SELECT amount_zat, member_id, status FROM chain_transactions
+WHERE fund_id = $1 AND txid = $2 AND output_index = $3 AND direction = 'incoming'
+`
+
+type GetIncomingDepositParams struct {
+	FundID      uuid.UUID
+	Txid        string
+	OutputIndex int32
+}
+
+type GetIncomingDepositRow struct {
+	AmountZat int64
+	MemberID  uuid.NullUUID
+	Status    string
+}
+
+func (q *Queries) GetIncomingDeposit(ctx context.Context, arg GetIncomingDepositParams) (GetIncomingDepositRow, error) {
+	row := q.db.QueryRow(ctx, getIncomingDeposit, arg.FundID, arg.Txid, arg.OutputIndex)
+	var i GetIncomingDepositRow
+	err := row.Scan(&i.AmountZat, &i.MemberID, &i.Status)
+	return i, err
+}
+
 const getMemberAddress = `-- name: GetMemberAddress :one
 SELECT address FROM member_addresses WHERE fund_id = $1 AND member_id = $2
 `

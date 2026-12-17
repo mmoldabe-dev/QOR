@@ -37,6 +37,34 @@ func (s Status) Signable() bool {
 	return s == Approved || s == Signing || s == Broadcast || s == Confirmed || s == Failed
 }
 
+// Kind это вид заявки. От него зависят набор полей и то, что происходит при одобрении.
+type Kind string
+
+const (
+	KindSpend         Kind = "spend"
+	KindPotTransfer   Kind = "pot_transfer"
+	KindLoan          Kind = "loan"
+	KindReimbursement Kind = "reimbursement"
+)
+
+func (k Kind) Valid() bool {
+	return k == KindSpend || k == KindPotTransfer || k == KindLoan || k == KindReimbursement
+}
+
+// Signed: деньги уходят из фонда в сеть, поэтому нужны резерв и подпись. Перенос в копилку
+// остаётся внутри фонда и проводится сразу при одобрении.
+func (k Kind) Signed() bool { return k != KindPotTransfer }
+
+// Direction это направление переноса pot_transfer.
+type Direction string
+
+const (
+	ToPot   Direction = "to_pot"
+	FromPot Direction = "from_pot"
+)
+
+func (d Direction) Valid() bool { return d == ToPot || d == FromPot }
+
 // CanAdvance перечисляет переходы ветки подписи. Одобрение в approved допустимо и из approved:
 // так объявляется замена сессии подписи, когда заявка при просрочке остаётся одобренной.
 func CanAdvance(from, to Status) bool {
@@ -92,6 +120,7 @@ type Proposal struct {
 	ID             uuid.UUID
 	FundID         uuid.UUID
 	AuthorMemberID uuid.UUID
+	Kind           Kind
 	Version        int32
 	Status         Status
 	AmountZat      int64
@@ -102,6 +131,23 @@ type Proposal struct {
 	CreatedAt      time.Time
 	Votes          VoteSummary
 	Signing        SigningInfo
+	// Поля вида: см. Terms.
+	PotID            *uuid.UUID
+	Direction        Direction
+	SourcePotID      *uuid.UUID
+	BorrowerMemberID *uuid.UUID
+	PayeeMemberID    *uuid.UUID
+	// LoanID это заём, оформленный после подтверждения заявки kind=loan.
+	LoanID *uuid.UUID
+}
+
+// Terms возвращает условия заявки в том виде, в каком они задавались при создании.
+func (p Proposal) Terms() Terms {
+	return Terms{
+		Kind: p.Kind, AmountZat: p.AmountZat, MaxFeeZat: p.MaxFeeZat, Recipient: p.Recipient, Purpose: p.Purpose,
+		PotID: p.PotID, Direction: p.Direction, SourcePotID: p.SourcePotID,
+		BorrowerMemberID: p.BorrowerMemberID, PayeeMemberID: p.PayeeMemberID,
+	}
 }
 
 // Reserved это сумма, которую нужно зарезервировать: платёж вместе с максимальной комиссией.
@@ -119,14 +165,89 @@ var (
 	ErrCommitmentReused = apperr.New(apperr.Unprocessable, "invalid_commitment", "this commitment was already used; create fresh nonces for every vote")
 	ErrNotSigner        = apperr.New(apperr.Forbidden, "forbidden", "only key holders can vote")
 	ErrNotAuthor        = apperr.New(apperr.Forbidden, "forbidden", "only the author can change the proposal")
+	ErrPotClosed        = apperr.New(apperr.Conflict, "pot_closed", "the pot is closed")
 )
 
-// Terms это условия расхода, которые автор задаёт и может менять.
+// Terms это условия заявки, которые автор задаёт при создании. Менять после создания можно только
+// сумму, комиссию, получателя и назначение; остальное определяет вид заявки и неизменно.
 type Terms struct {
+	// Kind пустой считается spend.
+	Kind      Kind
 	AmountZat int64
 	MaxFeeZat int64
 	Recipient string
 	Purpose   string
+	// PotID и Direction только у pot_transfer.
+	PotID     *uuid.UUID
+	Direction Direction
+	// SourcePotID только у spend: резерв берётся из копилки, а не из свободного остатка.
+	SourcePotID *uuid.UUID
+	// BorrowerMemberID только у loan.
+	BorrowerMemberID *uuid.UUID
+	// PayeeMemberID только у reimbursement: получатель это автор.
+	PayeeMemberID *uuid.UUID
+}
+
+// SameEditable сообщает, совпадают ли изменяемые поля условий. Сравнивать Terms целиком нельзя:
+// в нём указатели.
+func (t Terms) SameEditable(o Terms) bool {
+	return t.AmountZat == o.AmountZat && t.MaxFeeZat == o.MaxFeeZat && t.Recipient == o.Recipient && t.Purpose == o.Purpose
+}
+
+// Validate проверяет, что заполнены ровно те поля, которых требует вид заявки.
+func (t Terms) Validate() error {
+	if !t.Kind.Valid() {
+		return apperr.Invalid("unsupported proposal kind")
+	}
+	extra := func(name string, present bool) error {
+		if present {
+			return apperr.Invalid(name + " is not allowed for " + string(t.Kind))
+		}
+		return nil
+	}
+	missing := func(name string, absent bool) error {
+		if absent {
+			return apperr.Invalid(name + " is required for " + string(t.Kind))
+		}
+		return nil
+	}
+	var checks []error
+	switch t.Kind {
+	case KindSpend:
+		checks = []error{
+			missing("recipient", t.Recipient == ""),
+			extra("pot_id", t.PotID != nil), extra("direction", t.Direction != ""),
+			extra("borrower_member_id", t.BorrowerMemberID != nil), extra("payee_member_id", t.PayeeMemberID != nil),
+		}
+	case KindPotTransfer:
+		checks = []error{
+			missing("pot_id", t.PotID == nil), missing("direction", t.Direction == ""),
+			extra("recipient", t.Recipient != ""), extra("max_fee_zat", t.MaxFeeZat != 0),
+			extra("source_pot_id", t.SourcePotID != nil),
+			extra("borrower_member_id", t.BorrowerMemberID != nil), extra("payee_member_id", t.PayeeMemberID != nil),
+		}
+		if t.Direction != "" && !t.Direction.Valid() {
+			checks = append(checks, apperr.Invalid("direction must be to_pot or from_pot"))
+		}
+	case KindLoan:
+		checks = []error{
+			missing("recipient", t.Recipient == ""), missing("borrower_member_id", t.BorrowerMemberID == nil),
+			extra("pot_id", t.PotID != nil), extra("direction", t.Direction != ""),
+			extra("source_pot_id", t.SourcePotID != nil), extra("payee_member_id", t.PayeeMemberID != nil),
+		}
+	case KindReimbursement:
+		checks = []error{
+			missing("recipient", t.Recipient == ""),
+			extra("pot_id", t.PotID != nil), extra("direction", t.Direction != ""),
+			extra("source_pot_id", t.SourcePotID != nil), extra("borrower_member_id", t.BorrowerMemberID != nil),
+		}
+	}
+	for _, err := range checks {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // NormalizePurpose обрезает пробелы и проверяет длину в символах.

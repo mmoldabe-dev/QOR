@@ -40,6 +40,15 @@ type ChainTransaction struct {
 	UpdatedAt     time.Time
 }
 
+type DebtSettlement struct {
+	ID           uuid.UUID
+	FundID       uuid.UUID
+	FromMemberID uuid.UUID
+	ToMemberID   uuid.UUID
+	AmountZat    int64
+	CreatedAt    time.Time
+}
+
 type Fund struct {
 	ID        uuid.UUID
 	Name      string
@@ -151,6 +160,28 @@ type LedgerTransaction struct {
 	CreatedAt      time.Time
 }
 
+type Loan struct {
+	ID               uuid.UUID
+	FundID           uuid.UUID
+	ProposalID       uuid.UUID
+	BorrowerMemberID uuid.UUID
+	PrincipalZat     int64
+	RepaidZat        int64
+	Status           string
+	CreatedAt        time.Time
+}
+
+type LoanRepayment struct {
+	ID                 uuid.UUID
+	LoanID             uuid.UUID
+	FundID             uuid.UUID
+	Txid               string
+	OutputIndex        int32
+	AmountZat          int64
+	RecordedByMemberID uuid.UUID
+	CreatedAt          time.Time
+}
+
 type MemberAddress struct {
 	FundID    uuid.UUID
 	MemberID  uuid.UUID
@@ -180,20 +211,36 @@ type ParkedEvent struct {
 	CreatedAt time.Time
 }
 
+type Pot struct {
+	ID                uuid.UUID
+	FundID            uuid.UUID
+	Name              string
+	TargetZat         pgtype.Int8
+	Status            string
+	CreatedByMemberID uuid.UUID
+	CreatedAt         time.Time
+	ClosedAt          *time.Time
+}
+
 type Proposal struct {
-	ID             uuid.UUID
-	FundID         uuid.UUID
-	AuthorMemberID uuid.UUID
-	Kind           string
-	Version        int32
-	Status         string
-	AmountZat      int64
-	MaxFeeZat      int64
-	Recipient      string
-	Purpose        string
-	ExpiresAt      time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID               uuid.UUID
+	FundID           uuid.UUID
+	AuthorMemberID   uuid.UUID
+	Kind             string
+	Version          int32
+	Status           string
+	AmountZat        int64
+	MaxFeeZat        int64
+	Recipient        string
+	Purpose          string
+	ExpiresAt        time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	PotID            uuid.NullUUID
+	Direction        *string
+	SourcePotID      uuid.NullUUID
+	BorrowerMemberID uuid.NullUUID
+	PayeeMemberID    uuid.NullUUID
 }
 
 type ProposalVote struct {
@@ -260,6 +307,23 @@ type SigningSigner struct {
 	Share            []byte
 	ShareAt          *time.Time
 	CommitmentDigest []byte
+}
+
+type Split struct {
+	ID                uuid.UUID
+	FundID            uuid.UUID
+	Title             string
+	TotalZat          int64
+	PaidByMemberID    uuid.UUID
+	CreatedByMemberID uuid.UUID
+	CreatedAt         time.Time
+}
+
+type SplitShare struct {
+	SplitID  uuid.UUID
+	MemberID uuid.UUID
+	ShareZat int64
+	Ord      int16
 }
 
 type User struct {

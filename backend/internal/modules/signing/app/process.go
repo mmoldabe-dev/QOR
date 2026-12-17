@@ -481,8 +481,8 @@ func (s *Service) replace(ctx context.Context, old domain.Session, proposalFrom 
 
 // giveUp завершает заявку отказом и возвращает резерв. Ключ ledger делает возврат единственным.
 func (s *Service) giveUp(ctx context.Context, cur domain.Session, proposalFrom ProposalStatus, reason string) error {
-	if err := s.ledger.Release(ctx, cur.FundID, releaseKey(cur.ProposalID), cur.Reserved()); err != nil {
-		return fmt.Errorf("release reserve of proposal %s: %w", cur.ProposalID, err)
+	if err := s.release(ctx, cur.FundID, cur.ProposalID, cur.Reserved()); err != nil {
+		return err
 	}
 	if err := s.proposals.Advance(ctx, cur.ProposalID, []ProposalStatus{proposalFrom}, ProposalFailed); err != nil {
 		return err

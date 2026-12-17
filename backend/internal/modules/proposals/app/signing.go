@@ -57,12 +57,31 @@ func (s *Service) startSigning(ctx context.Context, p domain.Proposal) error {
 	return nil
 }
 
+// Payment говорит модулю подписи, откуда платить по заявке и чем завершить платёж.
+type Payment struct {
+	Kind domain.Kind
+	// SourcePotID это копилка, из которой взят резерв; nil для свободного остатка.
+	SourcePotID *uuid.UUID
+	// BorrowerMemberID задан у заявок kind=loan.
+	BorrowerMemberID *uuid.UUID
+}
+
+// Payment возвращает условия исполнения заявки. Модуль подписи вызывает его при исходе платежа
+// в своей транзакции под блокировкой фонда.
+func (s *Service) Payment(ctx context.Context, id uuid.UUID) (Payment, error) {
+	p, err := s.repo.Get(ctx, id, nil)
+	if err != nil {
+		return Payment{}, err
+	}
+	return Payment{Kind: p.Kind, SourcePotID: p.SourcePotID, BorrowerMemberID: p.BorrowerMemberID}, nil
+}
+
 // fillSigning дополняет заявки, дошедшие до подписи, данными сессии. Заявки без сессии
-// (голосование, отмена) не запрашиваются.
+// (голосование, отмена, перенос в копилку) не запрашиваются.
 func (s *Service) fillSigning(ctx context.Context, memberID uuid.UUID, items []domain.Proposal) error {
 	var ids []uuid.UUID
 	for _, p := range items {
-		if p.Status.Signable() {
+		if p.Status.Signable() && p.Kind.Signed() {
 			ids = append(ids, p.ID)
 		}
 	}

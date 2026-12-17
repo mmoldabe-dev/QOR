@@ -32,7 +32,7 @@ func (q *Queries) CommitmentVoted(ctx context.Context, arg CommitmentVotedParams
 }
 
 const getProposal = `-- name: GetProposal :one
-SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
+SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, p.pot_id, p.direction, p.source_pot_id, p.borrower_member_id, p.payee_member_id, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
 FROM proposals p
 CROSS JOIN LATERAL (
     SELECT count(*) FILTER (WHERE v.decision = 'approve') AS approvals,
@@ -73,6 +73,11 @@ func (q *Queries) GetProposal(ctx context.Context, arg GetProposalParams) (GetPr
 		&i.Proposal.ExpiresAt,
 		&i.Proposal.CreatedAt,
 		&i.Proposal.UpdatedAt,
+		&i.Proposal.PotID,
+		&i.Proposal.Direction,
+		&i.Proposal.SourcePotID,
+		&i.Proposal.BorrowerMemberID,
+		&i.Proposal.PayeeMemberID,
 		&i.Approvals,
 		&i.Rejections,
 		&i.MyDecision,
@@ -91,31 +96,66 @@ func (q *Queries) GetProposalFund(ctx context.Context, id uuid.UUID) (uuid.UUID,
 	return fund_id, err
 }
 
+const hasOpenProposalsForPot = `-- name: HasOpenProposalsForPot :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = $1 AND (pot_id = $2 OR source_pot_id = $2)
+      AND status IN ('voting', 'insufficient_funds', 'approved', 'signing', 'broadcast')
+) AS open
+`
+
+type HasOpenProposalsForPotParams struct {
+	FundID uuid.UUID
+	PotID  uuid.NullUUID
+}
+
+// Незавершённые заявки, которые ссылаются на копилку: перенос в неё или резерв из неё.
+func (q *Queries) HasOpenProposalsForPot(ctx context.Context, arg HasOpenProposalsForPotParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenProposalsForPot, arg.FundID, arg.PotID)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
+}
+
 const insertProposal = `-- name: InsertProposal :one
-INSERT INTO proposals (fund_id, author_member_id, amount_zat, max_fee_zat, recipient, purpose, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO proposals (fund_id, author_member_id, kind, amount_zat, max_fee_zat, recipient, purpose, expires_at,
+                       pot_id, direction, source_pot_id, borrower_member_id, payee_member_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10, $11, $12, $13)
 RETURNING id
 `
 
 type InsertProposalParams struct {
-	FundID         uuid.UUID
-	AuthorMemberID uuid.UUID
-	AmountZat      int64
-	MaxFeeZat      int64
-	Recipient      string
-	Purpose        string
-	ExpiresAt      time.Time
+	FundID           uuid.UUID
+	AuthorMemberID   uuid.UUID
+	Kind             string
+	AmountZat        int64
+	MaxFeeZat        int64
+	Recipient        string
+	Purpose          string
+	ExpiresAt        time.Time
+	PotID            uuid.NullUUID
+	Direction        *string
+	SourcePotID      uuid.NullUUID
+	BorrowerMemberID uuid.NullUUID
+	PayeeMemberID    uuid.NullUUID
 }
 
 func (q *Queries) InsertProposal(ctx context.Context, arg InsertProposalParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertProposal,
 		arg.FundID,
 		arg.AuthorMemberID,
+		arg.Kind,
 		arg.AmountZat,
 		arg.MaxFeeZat,
 		arg.Recipient,
 		arg.Purpose,
 		arg.ExpiresAt,
+		arg.PotID,
+		arg.Direction,
+		arg.SourcePotID,
+		arg.BorrowerMemberID,
+		arg.PayeeMemberID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -266,7 +306,7 @@ func (q *Queries) ListInsufficientProposals(ctx context.Context, fundID uuid.UUI
 }
 
 const listProposals = `-- name: ListProposals :many
-SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
+SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, p.pot_id, p.direction, p.source_pot_id, p.borrower_member_id, p.payee_member_id, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
 FROM proposals p
 CROSS JOIN LATERAL (
     SELECT count(*) FILTER (WHERE v.decision = 'approve') AS approvals,
@@ -325,6 +365,11 @@ func (q *Queries) ListProposals(ctx context.Context, arg ListProposalsParams) ([
 			&i.Proposal.ExpiresAt,
 			&i.Proposal.CreatedAt,
 			&i.Proposal.UpdatedAt,
+			&i.Proposal.PotID,
+			&i.Proposal.Direction,
+			&i.Proposal.SourcePotID,
+			&i.Proposal.BorrowerMemberID,
+			&i.Proposal.PayeeMemberID,
 			&i.Approvals,
 			&i.Rejections,
 			&i.MyDecision,
