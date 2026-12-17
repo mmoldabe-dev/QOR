@@ -107,7 +107,9 @@ type Deps struct {
 	MaintainSigning func(ctx context.Context) error
 	// ReconcileWallets сверяет ledger с блокчейном.
 	ReconcileWallets func(ctx context.Context) error
-	RelayInterval    time.Duration
+	// FireReminders рассылает наступившие напоминания календаря.
+	FireReminders func(ctx context.Context) error
+	RelayInterval time.Duration
 }
 
 // New создаёт клиент river. Таблицы river должны быть уже созданы миграцией.
@@ -118,6 +120,7 @@ func New(deps Deps) (*river.Client[pgx.Tx], error) {
 	river.AddWorker(workers, &MaintainProposalsWorker{Maintain: deps.MaintainProposals})
 	river.AddWorker(workers, &MaintainSigningWorker{Maintain: deps.MaintainSigning})
 	river.AddWorker(workers, &ReconcileWalletsWorker{Reconcile: deps.ReconcileWallets})
+	river.AddWorker(workers, &FireRemindersWorker{Fire: deps.FireReminders})
 
 	// river не принимает уникальность короче секунды, поэтому и интервал не короче.
 	interval := max(deps.RelayInterval, time.Second)
@@ -145,6 +148,10 @@ func New(deps Deps) (*river.Client[pgx.Tx], error) {
 			river.NewPeriodicJob(river.PeriodicInterval(reconcileInterval),
 				func() (river.JobArgs, *river.InsertOpts) {
 					return ReconcileWalletsArgs{}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByPeriod: reconcileInterval}}
+				}, nil),
+			river.NewPeriodicJob(river.PeriodicInterval(remindersInterval),
+				func() (river.JobArgs, *river.InsertOpts) {
+					return FireRemindersArgs{}, &river.InsertOpts{MaxAttempts: 1, UniqueOpts: river.UniqueOpts{ByPeriod: remindersInterval}}
 				}, nil),
 		},
 	})

@@ -45,15 +45,26 @@ const (
 	KindPotTransfer   Kind = "pot_transfer"
 	KindLoan          Kind = "loan"
 	KindReimbursement Kind = "reimbursement"
+	KindLoanWriteOff  Kind = "loan_writeoff"
+	// KindClosing это выплата долей при закрытии фонда: один перевод с выходами по участникам. Создаётся
+	// только модулем закрытия.
+	KindClosing Kind = "closing"
 )
 
 func (k Kind) Valid() bool {
-	return k == KindSpend || k == KindPotTransfer || k == KindLoan || k == KindReimbursement
+	return k == KindSpend || k == KindPotTransfer || k == KindLoan || k == KindReimbursement || k == KindLoanWriteOff || k == KindClosing
 }
 
-// Signed: деньги уходят из фонда в сеть, поэтому нужны резерв и подпись. Перенос в копилку
-// остаётся внутри фонда и проводится сразу при одобрении.
-func (k Kind) Signed() bool { return k != KindPotTransfer }
+// Signed: деньги уходят из фонда в сеть, поэтому нужны резерв и подпись. Перенос в копилку и списание
+// долга остаются внутри фонда и проводятся сразу при одобрении.
+func (k Kind) Signed() bool { return k != KindPotTransfer && k != KindLoanWriteOff }
+
+// Output это один выход выплаты при закрытии: доля участника и адрес, на который она уходит.
+type Output struct {
+	MemberID  uuid.UUID
+	Address   string
+	AmountZat int64
+}
 
 // Direction это направление переноса pot_transfer.
 type Direction string
@@ -137,8 +148,12 @@ type Proposal struct {
 	SourcePotID      *uuid.UUID
 	BorrowerMemberID *uuid.UUID
 	PayeeMemberID    *uuid.UUID
-	// LoanID это заём, оформленный после подтверждения заявки kind=loan.
+	// LoanID это заём, оформленный после подтверждения заявки kind=loan, или списываемый заём у loan_writeoff.
 	LoanID *uuid.UUID
+	// DueAt это срок возврата займа; задан только у заявок kind=loan, у которых он указан.
+	DueAt *time.Time
+	// Outputs это выходы заявки kind=closing; AmountZat равна их сумме, Recipient пуст.
+	Outputs []Output
 }
 
 // Terms возвращает условия заявки в том виде, в каком они задавались при создании.
@@ -147,7 +162,16 @@ func (p Proposal) Terms() Terms {
 		Kind: p.Kind, AmountZat: p.AmountZat, MaxFeeZat: p.MaxFeeZat, Recipient: p.Recipient, Purpose: p.Purpose,
 		PotID: p.PotID, Direction: p.Direction, SourcePotID: p.SourcePotID,
 		BorrowerMemberID: p.BorrowerMemberID, PayeeMemberID: p.PayeeMemberID,
+		LoanID: p.writeOffLoanID(), DueAt: p.DueAt,
 	}
+}
+
+// writeOffLoanID возвращает заём только у списания: у займа LoanID это результат, а не условие.
+func (p Proposal) writeOffLoanID() *uuid.UUID {
+	if p.Kind == KindLoanWriteOff {
+		return p.LoanID
+	}
+	return nil
 }
 
 // Reserved это сумма, которую нужно зарезервировать: платёж вместе с максимальной комиссией.
@@ -166,6 +190,13 @@ var (
 	ErrNotSigner        = apperr.New(apperr.Forbidden, "forbidden", "only key holders can vote")
 	ErrNotAuthor        = apperr.New(apperr.Forbidden, "forbidden", "only the author can change the proposal")
 	ErrPotClosed        = apperr.New(apperr.Conflict, "pot_closed", "the pot is closed")
+	// Списать можно только остаток активного займа, и только одним голосованием за раз.
+	ErrLoanNotWritable = apperr.New(apperr.Conflict, "proposal_state_conflict", "the loan has no outstanding debt to write off")
+	ErrWriteOffOpen    = apperr.New(apperr.Conflict, "proposal_state_conflict", "a write-off of this loan is already being voted on")
+	ErrWriteOffAmount  = apperr.New(apperr.Unprocessable, "invalid_amount", "amount_zat must equal the outstanding debt of the loan")
+	// Выплата при закрытии одна за раз; выходы должны быть положительными и давать сумму заявки.
+	ErrPayoutInProgress = apperr.New(apperr.Conflict, "payout_in_progress", "a closing payout is already being voted on or signed")
+	ErrInvalidOutputs   = apperr.New(apperr.Unprocessable, "invalid_amount", "closing outputs must be positive and add up to the proposal amount")
 )
 
 // Terms это условия заявки, которые автор задаёт при создании. Менять после создания можно только
@@ -186,6 +217,10 @@ type Terms struct {
 	BorrowerMemberID *uuid.UUID
 	// PayeeMemberID только у reimbursement: получатель это автор.
 	PayeeMemberID *uuid.UUID
+	// LoanID только у loan_writeoff: заём, остаток долга которого списывается.
+	LoanID *uuid.UUID
+	// DueAt только у loan: срок возврата займа.
+	DueAt *time.Time
 }
 
 // SameEditable сообщает, совпадают ли изменяемые поля условий. Сравнивать Terms целиком нельзя:
@@ -241,6 +276,21 @@ func (t Terms) Validate() error {
 			extra("pot_id", t.PotID != nil), extra("direction", t.Direction != ""),
 			extra("source_pot_id", t.SourcePotID != nil), extra("borrower_member_id", t.BorrowerMemberID != nil),
 		}
+	case KindClosing:
+		return apperr.Invalid("closing proposals are created only through POST /funds/{id}/closing/payout")
+	case KindLoanWriteOff:
+		checks = []error{
+			missing("loan_id", t.LoanID == nil),
+			extra("recipient", t.Recipient != ""), extra("max_fee_zat", t.MaxFeeZat != 0),
+			extra("pot_id", t.PotID != nil), extra("direction", t.Direction != ""), extra("source_pot_id", t.SourcePotID != nil),
+			extra("borrower_member_id", t.BorrowerMemberID != nil), extra("payee_member_id", t.PayeeMemberID != nil),
+		}
+	}
+	if t.Kind != KindLoanWriteOff {
+		checks = append(checks, extra("loan_id", t.LoanID != nil))
+	}
+	if t.Kind != KindLoan {
+		checks = append(checks, extra("due_at", t.DueAt != nil))
 	}
 	for _, err := range checks {
 		if err != nil {
@@ -270,10 +320,40 @@ func ValidateAmounts(amount, maxFee int64) error {
 	return nil
 }
 
+// MaxAddressLength ограничивает адрес в выходе выплаты, как и в получателе заявки.
+const MaxAddressLength = 512
+
+// SumOutputs проверяет выходы выплаты при закрытии и возвращает их сумму: выход минимум один, у каждого
+// заданы участник и адрес, сумма положительна, участник встречается один раз, итог помещается в int64.
+func SumOutputs(outputs []Output) (int64, error) {
+	if len(outputs) == 0 {
+		return 0, ErrInvalidOutputs
+	}
+	seen := make(map[uuid.UUID]struct{}, len(outputs))
+	var total int64
+	for _, o := range outputs {
+		if _, dup := seen[o.MemberID]; dup || o.MemberID == uuid.Nil || o.AmountZat <= 0 ||
+			o.Address == "" || len(o.Address) > MaxAddressLength || total > math.MaxInt64-o.AmountZat {
+			return 0, ErrInvalidOutputs
+		}
+		seen[o.MemberID] = struct{}{}
+		total += o.AmountZat
+	}
+	return total, nil
+}
+
 // ValidateExpiry: срок голосования должен быть в будущем.
 func ValidateExpiry(expiresAt, now time.Time) error {
 	if !expiresAt.After(now) {
 		return apperr.Invalid("expires_at must be in the future")
+	}
+	return nil
+}
+
+// ValidateDueAt: срок возврата займа, если задан, должен быть в будущем.
+func ValidateDueAt(dueAt *time.Time, now time.Time) error {
+	if dueAt != nil && !dueAt.After(now) {
+		return apperr.Invalid("due_at must be in the future")
 	}
 	return nil
 }

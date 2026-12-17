@@ -32,7 +32,7 @@ func (q *Queries) CommitmentVoted(ctx context.Context, arg CommitmentVotedParams
 }
 
 const getProposal = `-- name: GetProposal :one
-SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, p.pot_id, p.direction, p.source_pot_id, p.borrower_member_id, p.payee_member_id, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
+SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, p.pot_id, p.direction, p.source_pot_id, p.borrower_member_id, p.payee_member_id, p.due_at, p.loan_id, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
 FROM proposals p
 CROSS JOIN LATERAL (
     SELECT count(*) FILTER (WHERE v.decision = 'approve') AS approvals,
@@ -78,6 +78,8 @@ func (q *Queries) GetProposal(ctx context.Context, arg GetProposalParams) (GetPr
 		&i.Proposal.SourcePotID,
 		&i.Proposal.BorrowerMemberID,
 		&i.Proposal.PayeeMemberID,
+		&i.Proposal.DueAt,
+		&i.Proposal.LoanID,
 		&i.Approvals,
 		&i.Rejections,
 		&i.MyDecision,
@@ -94,6 +96,73 @@ func (q *Queries) GetProposalFund(ctx context.Context, id uuid.UUID) (uuid.UUID,
 	var fund_id uuid.UUID
 	err := row.Scan(&fund_id)
 	return fund_id, err
+}
+
+const hasInFlightLoanProposals = `-- name: HasInFlightLoanProposals :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = $1 AND kind = 'loan' AND status IN ('approved', 'signing', 'broadcast')
+) AS in_flight
+`
+
+// Заём в полёте: после подтверждения сетью он станет активным, поэтому закрытие фонда его ждёт.
+func (q *Queries) HasInFlightLoanProposals(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasInFlightLoanProposals, fundID)
+	var in_flight bool
+	err := row.Scan(&in_flight)
+	return in_flight, err
+}
+
+const hasInFlightProposals = `-- name: HasInFlightProposals :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = $1 AND kind <> 'closing' AND status IN ('approved', 'signing', 'broadcast')
+) AS in_flight
+`
+
+// Заявки в полёте: деньги уже зарезервированы, подпись или отправка не завершены. Выплата при закрытии
+// не считается: для неё есть свой признак.
+func (q *Queries) HasInFlightProposals(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasInFlightProposals, fundID)
+	var in_flight bool
+	err := row.Scan(&in_flight)
+	return in_flight, err
+}
+
+const hasOpenClosingProposal = `-- name: HasOpenClosingProposal :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = $1 AND kind = 'closing'
+      AND status IN ('voting', 'insufficient_funds', 'approved', 'signing', 'broadcast')
+) AS open
+`
+
+// Выплата при закрытии, которая ещё не завершилась: на голосовании, в ожидании денег или в подписи.
+func (q *Queries) HasOpenClosingProposal(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenClosingProposal, fundID)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
+}
+
+const hasOpenLoanWriteoff = `-- name: HasOpenLoanWriteoff :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = $1 AND kind = 'loan_writeoff' AND loan_id = $2 AND status = 'voting'
+) AS open
+`
+
+type HasOpenLoanWriteoffParams struct {
+	FundID uuid.UUID
+	LoanID uuid.NullUUID
+}
+
+// Незавершённое голосование о списании долга по займу.
+func (q *Queries) HasOpenLoanWriteoff(ctx context.Context, arg HasOpenLoanWriteoffParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenLoanWriteoff, arg.FundID, arg.LoanID)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
 }
 
 const hasOpenProposalsForPot = `-- name: HasOpenProposalsForPot :one
@@ -119,9 +188,10 @@ func (q *Queries) HasOpenProposalsForPot(ctx context.Context, arg HasOpenProposa
 
 const insertProposal = `-- name: InsertProposal :one
 INSERT INTO proposals (fund_id, author_member_id, kind, amount_zat, max_fee_zat, recipient, purpose, expires_at,
-                       pot_id, direction, source_pot_id, borrower_member_id, payee_member_id)
+                       pot_id, direction, source_pot_id, borrower_member_id, payee_member_id, loan_id, due_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-        $9, $10, $11, $12, $13)
+        $9, $10, $11, $12, $13,
+        $14, $15)
 RETURNING id
 `
 
@@ -139,6 +209,8 @@ type InsertProposalParams struct {
 	SourcePotID      uuid.NullUUID
 	BorrowerMemberID uuid.NullUUID
 	PayeeMemberID    uuid.NullUUID
+	LoanID           uuid.NullUUID
+	DueAt            *time.Time
 }
 
 func (q *Queries) InsertProposal(ctx context.Context, arg InsertProposalParams) (uuid.UUID, error) {
@@ -156,10 +228,39 @@ func (q *Queries) InsertProposal(ctx context.Context, arg InsertProposalParams) 
 		arg.SourcePotID,
 		arg.BorrowerMemberID,
 		arg.PayeeMemberID,
+		arg.LoanID,
+		arg.DueAt,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertProposalOutput = `-- name: InsertProposalOutput :exec
+INSERT INTO proposal_outputs (proposal_id, fund_id, idx, member_id, address, amount_zat)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertProposalOutputParams struct {
+	ProposalID uuid.UUID
+	FundID     uuid.UUID
+	Idx        int32
+	MemberID   uuid.UUID
+	Address    string
+	AmountZat  int64
+}
+
+// Выходы заявки kind=closing, в порядке индекса.
+func (q *Queries) InsertProposalOutput(ctx context.Context, arg InsertProposalOutputParams) error {
+	_, err := q.db.Exec(ctx, insertProposalOutput,
+		arg.ProposalID,
+		arg.FundID,
+		arg.Idx,
+		arg.MemberID,
+		arg.Address,
+		arg.AmountZat,
+	)
+	return err
 }
 
 const insertVote = `-- name: InsertVote :exec
@@ -305,8 +406,113 @@ func (q *Queries) ListInsufficientProposals(ctx context.Context, fundID uuid.UUI
 	return items, nil
 }
 
+const listOpenDeadlines = `-- name: ListOpenDeadlines :many
+SELECT id, purpose, expires_at FROM proposals
+WHERE fund_id = $1 AND status IN ('voting', 'insufficient_funds')
+  AND expires_at >= $2 AND expires_at < $3
+ORDER BY expires_at, id
+`
+
+type ListOpenDeadlinesParams struct {
+	FundID uuid.UUID
+	FromAt time.Time
+	ToAt   time.Time
+}
+
+type ListOpenDeadlinesRow struct {
+	ID        uuid.UUID
+	Purpose   string
+	ExpiresAt time.Time
+}
+
+// Сроки голосования открытых заявок фонда в [from_at, to_at) для календаря.
+func (q *Queries) ListOpenDeadlines(ctx context.Context, arg ListOpenDeadlinesParams) ([]ListOpenDeadlinesRow, error) {
+	rows, err := q.db.Query(ctx, listOpenDeadlines, arg.FundID, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenDeadlinesRow
+	for rows.Next() {
+		var i ListOpenDeadlinesRow
+		if err := rows.Scan(&i.ID, &i.Purpose, &i.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenProposalIDs = `-- name: ListOpenProposalIDs :many
+SELECT id FROM proposals
+WHERE fund_id = $1 AND status IN ('voting', 'insufficient_funds')
+ORDER BY created_at, id
+`
+
+// Заявки, которые закрытие отменяет: голосование ещё идёт или заявка ждёт денег.
+func (q *Queries) ListOpenProposalIDs(ctx context.Context, fundID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listOpenProposalIDs, fundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProposalOutputs = `-- name: ListProposalOutputs :many
+SELECT proposal_id, member_id, address, amount_zat FROM proposal_outputs
+WHERE proposal_id = ANY($1::uuid[])
+ORDER BY proposal_id, idx
+`
+
+type ListProposalOutputsRow struct {
+	ProposalID uuid.UUID
+	MemberID   uuid.UUID
+	Address    string
+	AmountZat  int64
+}
+
+func (q *Queries) ListProposalOutputs(ctx context.Context, proposalIds []uuid.UUID) ([]ListProposalOutputsRow, error) {
+	rows, err := q.db.Query(ctx, listProposalOutputs, proposalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProposalOutputsRow
+	for rows.Next() {
+		var i ListProposalOutputsRow
+		if err := rows.Scan(
+			&i.ProposalID,
+			&i.MemberID,
+			&i.Address,
+			&i.AmountZat,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProposals = `-- name: ListProposals :many
-SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, p.pot_id, p.direction, p.source_pot_id, p.borrower_member_id, p.payee_member_id, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
+SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, p.pot_id, p.direction, p.source_pot_id, p.borrower_member_id, p.payee_member_id, p.due_at, p.loan_id, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
 FROM proposals p
 CROSS JOIN LATERAL (
     SELECT count(*) FILTER (WHERE v.decision = 'approve') AS approvals,
@@ -370,6 +576,8 @@ func (q *Queries) ListProposals(ctx context.Context, arg ListProposalsParams) ([
 			&i.Proposal.SourcePotID,
 			&i.Proposal.BorrowerMemberID,
 			&i.Proposal.PayeeMemberID,
+			&i.Proposal.DueAt,
+			&i.Proposal.LoanID,
 			&i.Approvals,
 			&i.Rejections,
 			&i.MyDecision,
@@ -396,6 +604,55 @@ type SetProposalStatusParams struct {
 func (q *Queries) SetProposalStatus(ctx context.Context, arg SetProposalStatusParams) error {
 	_, err := q.db.Exec(ctx, setProposalStatus, arg.Status, arg.ID)
 	return err
+}
+
+const topRecipientsBetween = `-- name: TopRecipientsBetween :many
+SELECT recipient, SUM(amount_zat)::bigint AS total_zat, count(*)::int AS cnt
+FROM proposals
+WHERE fund_id = $1 AND status = 'confirmed' AND kind IN ('spend', 'reimbursement', 'loan')
+  AND updated_at >= $2 AND updated_at < $3
+GROUP BY recipient
+ORDER BY total_zat DESC, cnt DESC, recipient ASC
+LIMIT $4
+`
+
+type TopRecipientsBetweenParams struct {
+	FundID  uuid.UUID
+	FromAt  time.Time
+	ToAt    time.Time
+	MaxRows int32
+}
+
+type TopRecipientsBetweenRow struct {
+	Recipient string
+	TotalZat  int64
+	Cnt       int32
+}
+
+// Подтверждённые расходы, возмещения и займы по получателям за [from, to); время по последнему изменению статуса.
+func (q *Queries) TopRecipientsBetween(ctx context.Context, arg TopRecipientsBetweenParams) ([]TopRecipientsBetweenRow, error) {
+	rows, err := q.db.Query(ctx, topRecipientsBetween,
+		arg.FundID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TopRecipientsBetweenRow
+	for rows.Next() {
+		var i TopRecipientsBetweenRow
+		if err := rows.Scan(&i.Recipient, &i.TotalZat, &i.Cnt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateProposalTerms = `-- name: UpdateProposalTerms :exec

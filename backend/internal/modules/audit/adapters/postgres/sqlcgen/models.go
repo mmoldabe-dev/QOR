@@ -24,6 +24,19 @@ type AuditLog struct {
 	Hash        []byte
 }
 
+type CalendarEvent struct {
+	ID                uuid.UUID
+	FundID            uuid.UUID
+	Title             string
+	StartsAt          time.Time
+	RemindAt          *time.Time
+	Visibility        string
+	CreatedByMemberID uuid.UUID
+	CreatedAt         time.Time
+	RemindedAt        *time.Time
+	DeletedAt         *time.Time
+}
+
 type ChainTransaction struct {
 	ID            int64
 	FundID        uuid.UUID
@@ -38,6 +51,15 @@ type ChainTransaction struct {
 	Confirmations int32
 	DetectedAt    time.Time
 	UpdatedAt     time.Time
+	ConfirmedAt   *time.Time
+}
+
+type ChatMessage struct {
+	ID             uuid.UUID
+	FundID         uuid.UUID
+	AuthorMemberID uuid.UUID
+	Body           string
+	CreatedAt      time.Time
 }
 
 type DebtSettlement struct {
@@ -60,6 +82,13 @@ type Fund struct {
 	CreatedBy uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type FundClosingBlock struct {
+	FundID   uuid.UUID
+	EndsAt   time.Time
+	Blockers []string
+	NotedAt  time.Time
 }
 
 type FundMember struct {
@@ -161,14 +190,29 @@ type LedgerTransaction struct {
 }
 
 type Loan struct {
-	ID               uuid.UUID
-	FundID           uuid.UUID
-	ProposalID       uuid.UUID
-	BorrowerMemberID uuid.UUID
-	PrincipalZat     int64
-	RepaidZat        int64
-	Status           string
-	CreatedAt        time.Time
+	ID                 uuid.UUID
+	FundID             uuid.UUID
+	ProposalID         uuid.UUID
+	BorrowerMemberID   uuid.UUID
+	PrincipalZat       int64
+	RepaidZat          int64
+	Status             string
+	CreatedAt          time.Time
+	DueAt              *time.Time
+	WrittenOffZat      int64
+	WriteoffProposalID uuid.NullUUID
+}
+
+type LoanGuarantee struct {
+	ID                uuid.UUID
+	LoanID            uuid.UUID
+	FundID            uuid.UUID
+	GuarantorMemberID uuid.UUID
+	AmountZat         int64
+	Status            string
+	CoveredZat        int64
+	CreatedAt         time.Time
+	ClosedAt          *time.Time
 }
 
 type LoanRepayment struct {
@@ -187,6 +231,13 @@ type MemberAddress struct {
 	MemberID  uuid.UUID
 	Address   string
 	CreatedAt time.Time
+}
+
+type MemberPayoutAddress struct {
+	MemberID  uuid.UUID
+	FundID    uuid.UUID
+	Address   string
+	UpdatedAt time.Time
 }
 
 type Outbox struct {
@@ -241,6 +292,17 @@ type Proposal struct {
 	SourcePotID      uuid.NullUUID
 	BorrowerMemberID uuid.NullUUID
 	PayeeMemberID    uuid.NullUUID
+	DueAt            *time.Time
+	LoanID           uuid.NullUUID
+}
+
+type ProposalOutput struct {
+	ProposalID uuid.UUID
+	FundID     uuid.UUID
+	Idx        int32
+	MemberID   uuid.UUID
+	Address    string
+	AmountZat  int64
 }
 
 type ProposalVote struct {
@@ -258,6 +320,11 @@ type RateLimit struct {
 	Key         string
 	Hits        int32
 	WindowStart time.Time
+}
+
+type ScheduledClosing struct {
+	FundID    uuid.UUID
+	StartedAt time.Time
 }
 
 type Session struct {
@@ -297,6 +364,14 @@ type SigningSession struct {
 	AttentionReason     *string
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+}
+
+type SigningSessionOutput struct {
+	SessionID uuid.UUID
+	Idx       int32
+	MemberID  uuid.UUID
+	Address   string
+	AmountZat int64
 }
 
 type SigningSigner struct {

@@ -32,6 +32,10 @@ const (
 	accHold            = "hold:outgoing"
 	accPotPrefix       = "pot:"
 	accGuaranteePrefix = "hold:guarantee:"
+
+	// Статусы фонда, в которых новые адреса пополнения не выдаются.
+	fundClosing = "closing"
+	fundClosed  = "closed"
 )
 
 // Wallet это кошелёк фонда в провайдере. UFVK это ключ просмотра: наружу не отдаётся и не логируется.
@@ -121,6 +125,10 @@ type Repository interface {
 
 	PendingIncoming(ctx context.Context, fundID uuid.UUID) (int64, error)
 	ListTransactions(ctx context.Context, fundID, viewer uuid.UUID, after *Cursor, limit int32) ([]Transaction, error)
+	// MemberDepositsBetween суммирует подтверждённые входящие по участникам за [from, to) по времени подтверждения.
+	MemberDepositsBetween(ctx context.Context, fundID uuid.UUID, from, to time.Time) (map[uuid.UUID]int64, error)
+	// MemberDeposits суммирует подтверждённые входящие по участникам за всё время.
+	MemberDeposits(ctx context.Context, fundID uuid.UUID) (map[uuid.UUID]int64, error)
 
 	// IncomingRow возвращает nil, если входящего выхода (txid, индекс) нет.
 	IncomingRow(ctx context.Context, fundID uuid.UUID, txid string, outputIndex int32) (*IncomingRow, error)
@@ -149,6 +157,8 @@ type Members interface {
 // если фонда нет.
 type FundLocker interface {
 	LockFund(ctx context.Context, fundID uuid.UUID) error
+	// Status возвращает статус фонда.
+	Status(ctx context.Context, fundID uuid.UUID) (string, error)
 }
 
 type AccountBalance struct {
@@ -303,6 +313,12 @@ func (s *Service) DepositAddress(ctx context.Context, actor, fundID uuid.UUID) (
 	if err != nil {
 		return "", err
 	}
+	// Пополнения на уже выданные адреса зачисляются и после закрытия, но новые адреса закрывающийся фонд не выдаёт.
+	if status, err := s.Funds.Status(ctx, fundID); err != nil {
+		return "", err
+	} else if status == fundClosing || status == fundClosed {
+		return "", domain.ErrFundClosing
+	}
 	address, err := s.Repo.MemberAddress(ctx, fundID, member.ID)
 	if err != nil || address != "" {
 		return address, err
@@ -329,6 +345,12 @@ type Balance struct {
 	OutgoingHoldZat    int64
 	GuaranteeHoldZat   int64
 	PendingIncomingZat int64
+}
+
+// PendingIncoming возвращает сумму обнаруженных, но не подтверждённых пополнений фонда. Права проверяет вызывающий.
+func (s *Service) PendingIncoming(ctx context.Context, fundID uuid.UUID) (int64, error) {
+	pending, err := s.Repo.PendingIncoming(ctx, fundID)
+	return max(pending, 0), err
 }
 
 // Balance возвращает разложение денег фонда по ledger и ожидаемые пополнения.

@@ -246,7 +246,7 @@ func TestOpenAccountValidatesCodes(t *testing.T) {
 	if got := len(balances(t, svc, fundID)); got != 6 {
 		t.Errorf("accounts = %d, want 4 standard and 2 opened once each", got)
 	}
-	for _, code := range []string{domain.AccAvailable, domain.AccHold, domain.AccExternal, "pot:x", "pot:" + uuid.NewString() + "x", "receivable:loan:", "hold:guarantee:" + uuid.NewString()} {
+	for _, code := range []string{domain.AccAvailable, domain.AccHold, domain.AccExternal, "pot:x", "pot:" + uuid.NewString() + "x", "receivable:loan:", "hold:guarantee:", "hold:guarantee:x", "hold:outgoing:" + uuid.NewString(), "hold:guarantee:" + uuid.NewString() + "x"} {
 		if err := svc.OpenAccount(ctx, fundID, code); !errors.Is(err, domain.ErrInvalidAccount) {
 			t.Errorf("OpenAccount(%q): err = %v, want ErrInvalidAccount", code, err)
 		}
@@ -461,6 +461,96 @@ func TestConcurrentPotOperationsNeverOverdrawPot(t *testing.T) {
 	}
 	if p := balanceOf(t, svc, fundID, pot); p != 0 {
 		t.Errorf("pot = %d, want 0", p)
+	}
+	assertZeroSum(t, svc, fundID)
+}
+
+// Деньги под гарантию остаются в учёте фонда, но не доступны для резерва: блокировка и снятие
+// идут через Transfer, счёт гарантии не уходит в минус.
+func TestGuaranteeHoldLocksAndUnlocksAvailableFunds(t *testing.T) {
+	ctx := context.Background()
+	svc, _, fundID := setup(t)
+	hold := domain.GuaranteeAccount(uuid.New())
+	if err := svc.OpenAccount(ctx, fundID, hold); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Deposit(ctx, fundID, "dep-1", 1_000); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Transfer(ctx, fundID, "lock-1", domain.AccAvailable, hold, 700); err != nil {
+		t.Fatal(err)
+	}
+	if a, h := balanceOf(t, svc, fundID, domain.AccAvailable), balanceOf(t, svc, fundID, hold); a != 300 || h != 700 {
+		t.Errorf("after lock: available = %d, hold = %d, want 300 and 700", a, h)
+	}
+	// Заблокированное нельзя зарезервировать, а блокировать больше свободного нельзя.
+	if err := svc.Reserve(ctx, fundID, "res-1", domain.AccAvailable, 301); !errors.Is(err, domain.ErrInsufficientFunds) {
+		t.Errorf("reserve above the unlocked part: err = %v", err)
+	}
+	if err := svc.Transfer(ctx, fundID, "lock-2", domain.AccAvailable, hold, 301); !errors.Is(err, domain.ErrInsufficientFunds) {
+		t.Errorf("lock above available: err = %v", err)
+	}
+	if err := svc.Reserve(ctx, fundID, "res-2", hold, 1); !errors.Is(err, domain.ErrInvalidAccount) {
+		t.Errorf("reserve from a guarantee hold: err = %v", err)
+	}
+	if err := svc.Transfer(ctx, fundID, "unlock-big", hold, domain.AccAvailable, 701); !errors.Is(err, domain.ErrInsufficientFunds) {
+		t.Errorf("unlock above the hold: err = %v", err)
+	}
+
+	// Повтор блокировки тем же ключом ничего не двигает.
+	if err := svc.Transfer(ctx, fundID, "lock-1", domain.AccAvailable, hold, 700); err != nil {
+		t.Errorf("replay: %v", err)
+	}
+	if err := svc.Transfer(ctx, fundID, "unlock-1", hold, domain.AccAvailable, 700); err != nil {
+		t.Fatal(err)
+	}
+	if a, h := balanceOf(t, svc, fundID, domain.AccAvailable), balanceOf(t, svc, fundID, hold); a != 1_000 || h != 0 {
+		t.Errorf("after unlock: available = %d, hold = %d, want 1000 and 0", a, h)
+	}
+	// Перевод на гарантию, которой нет, не оставляет следа.
+	if err := svc.Transfer(ctx, fundID, "lock-x", domain.AccAvailable, domain.GuaranteeAccount(uuid.New()), 1); !errors.Is(err, domain.ErrAccountNotFound) {
+		t.Errorf("lock to an unopened guarantee: err = %v", err)
+	}
+	assertZeroSum(t, svc, fundID)
+}
+
+// Списание гасит дебиторку без поступления денег и идемпотентно по ключу; свободные деньги не меняются.
+func TestWriteOffPostsOffReceivableOnce(t *testing.T) {
+	ctx := context.Background()
+	svc, _, fundID := setup(t)
+	loan := domain.LoanAccount(uuid.New())
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(svc.OpenAccount(ctx, fundID, loan))
+	must(svc.Deposit(ctx, fundID, "dep-1", 1_000))
+	must(svc.Reserve(ctx, fundID, "res-1", domain.AccAvailable, 600))
+	must(svc.SettleToAsset(ctx, fundID, "set-1", domain.AccAvailable, loan, 600, 600, 0))
+	external, available := balanceOf(t, svc, fundID, domain.AccExternal), balanceOf(t, svc, fundID, domain.AccAvailable)
+
+	must(svc.WriteOff(ctx, fundID, "wo-1", loan, 600))
+	must(svc.WriteOff(ctx, fundID, "wo-1", loan, 600))
+	if got := balanceOf(t, svc, fundID, loan); got != 0 {
+		t.Errorf("receivable after write-off = %d, want 0", got)
+	}
+	if got := balanceOf(t, svc, fundID, domain.AccExternal); got != external+600 {
+		t.Errorf("external = %d, want %d", got, external+600)
+	}
+	if got := balanceOf(t, svc, fundID, domain.AccAvailable); got != available {
+		t.Errorf("available changed by a write-off: %d, want %d", got, available)
+	}
+	if err := svc.ApplyRepayment(ctx, fundID, "wo-1", loan, 600); !errors.Is(err, domain.ErrIdempotencyConflict) {
+		t.Errorf("repayment under a write-off key: err = %v", err)
+	}
+	// Требование не уходит в минус.
+	if err := svc.WriteOff(ctx, fundID, "wo-2", loan, 1); !errors.Is(err, domain.ErrInsufficientFunds) {
+		t.Errorf("write-off above the receivable: err = %v", err)
+	}
+	if err := svc.WriteOff(ctx, fundID, "wo-3", domain.AccAvailable, 1); !errors.Is(err, domain.ErrInvalidAccount) {
+		t.Errorf("write-off of a non-loan account: err = %v", err)
 	}
 	assertZeroSum(t, svc, fundID)
 }

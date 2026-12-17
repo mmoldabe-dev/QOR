@@ -286,8 +286,12 @@ func (s *Service) UpdateRole(ctx context.Context, actor, fundID, memberID uuid.U
 	var updated domain.Member
 	err = s.tx.Do(ctx, func(ctx context.Context) error {
 		// Блокировка фонда ставит смену роли в очередь с шагами церемонии ключа.
-		if _, err := s.funds.Lock(ctx, fundID); err != nil {
+		status, err := s.funds.Lock(ctx, fundID)
+		if err != nil {
 			return err
+		}
+		if status == "closing" || status == "closed" {
+			return domain.ErrFundClosed
 		}
 		target, err := s.repo.MemberByID(ctx, fundID, memberID)
 		if err != nil {

@@ -28,11 +28,22 @@ func toProposal(p proposals.Proposal) api.Proposal {
 		Status: api.ProposalStatus(p.Status), AmountZat: strconv.FormatInt(p.AmountZat, 10),
 		Purpose: p.Purpose, ExpiresAt: p.ExpiresAt, CreatedAt: p.CreatedAt, Votes: votes,
 		SigningSessionId: p.Signing.SessionID, SigningExpiresAt: p.Signing.ExpiresAt, Txid: p.Signing.Txid,
-		PotId: p.PotID, SourcePotId: p.SourcePotID, BorrowerMemberId: p.BorrowerMemberID, PayeeMemberId: p.PayeeMemberID, LoanId: p.LoanID,
+		PotId: p.PotID, SourcePotId: p.SourcePotID, BorrowerMemberId: p.BorrowerMemberID, PayeeMemberId: p.PayeeMemberID, LoanId: p.LoanID, DueAt: p.DueAt,
 	}
-	// У переноса в копилку нет ни получателя, ни комиссии.
+	// У заявок без платежа (перенос в копилку, списание долга) нет ни получателя, ни комиссии. У выплаты
+	// при закрытии получатели лежат в выходах.
 	if p.Kind.Signed() {
-		out.MaxFeeZat, out.Recipient = new(strconv.FormatInt(p.MaxFeeZat, 10)), new(p.Recipient)
+		out.MaxFeeZat = new(strconv.FormatInt(p.MaxFeeZat, 10))
+	}
+	if p.Kind.Signed() && p.Kind != proposals.KindClosing {
+		out.Recipient = new(p.Recipient)
+	}
+	if p.Kind == proposals.KindClosing {
+		outputs := make([]api.ProposalOutput, 0, len(p.Outputs))
+		for _, o := range p.Outputs {
+			outputs = append(outputs, api.ProposalOutput{MemberId: o.MemberID, Address: o.Address, AmountZat: strconv.FormatInt(o.AmountZat, 10)})
+		}
+		out.Outputs = &outputs
 	}
 	if p.Direction != "" {
 		out.Direction = new(api.PotDirection(p.Direction))
@@ -58,6 +69,7 @@ func createInput(body *api.CreateProposalRequest) (proposalsapp.CreateInput, err
 	terms := proposals.Terms{
 		Kind: kind, AmountZat: amount, Purpose: body.Purpose,
 		PotID: body.PotId, SourcePotID: body.SourcePotId, BorrowerMemberID: body.BorrowerMemberId, PayeeMemberID: body.PayeeMemberId,
+		LoanID: body.LoanId, DueAt: body.DueAt,
 	}
 	if body.Direction != nil {
 		terms.Direction = proposals.Direction(*body.Direction)

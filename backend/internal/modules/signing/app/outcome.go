@@ -33,17 +33,13 @@ func (s *Service) settledSession(ctx context.Context, fundID uuid.UUID, txid str
 	return sess, err == nil, err
 }
 
-// settle проводит подтверждённый платёж. Обычный платёж уходит наружу, заём оседает в требовании
-// к заёмщику; неиспользованная комиссия в обоих случаях возвращается на счёт, откуда взят резерв.
-func (s *Service) settle(ctx context.Context, sess domain.Session, amountZat, feeZat int64) error {
-	pay, err := s.proposals.Payment(ctx, sess.ProposalID)
-	if err != nil {
-		return fmt.Errorf("load payment of proposal %s: %w", sess.ProposalID, err)
-	}
+// settle проводит подтверждённый платёж. Обычный платёж и выплата при закрытии уходят наружу, заём оседает
+// в требовании к заёмщику; неиспользованная комиссия во всех случаях возвращается на счёт, откуда взят резерв.
+func (s *Service) settle(ctx context.Context, sess domain.Session, pay ProposalPayment, amountZat, feeZat int64) error {
 	if pay.Kind == ProposalKindLoan {
 		err := s.loans.Disburse(ctx, Disbursement{
 			FundID: sess.FundID, ProposalID: sess.ProposalID, BorrowerMemberID: pay.BorrowerMemberID, SourceAccount: pay.SourceAccount,
-			ReservedZat: sess.Reserved(), AmountZat: amountZat, FeeZat: feeZat,
+			ReservedZat: sess.Reserved(), AmountZat: amountZat, FeeZat: feeZat, DueAt: pay.DueAt,
 		})
 		if err != nil {
 			return fmt.Errorf("disburse loan of proposal %s: %w", sess.ProposalID, err)
@@ -92,7 +88,11 @@ func (s *Service) OnTxConfirmed(ctx context.Context, fundID uuid.UUID, txid stri
 			return fmt.Errorf("%w: proposal %s expects amount %d and fee up to %d, chain reports amount %d and fee %d",
 				domain.ErrOutcomeMismatch, sess.ProposalID, sess.AmountZat, sess.MaxFeeZat, amountZat, feeZat)
 		}
-		if err := s.settle(ctx, sess, amountZat, feeZat); err != nil {
+		pay, err := s.proposals.Payment(ctx, sess.ProposalID)
+		if err != nil {
+			return fmt.Errorf("load payment of proposal %s: %w", sess.ProposalID, err)
+		}
+		if err := s.settle(ctx, sess, pay, amountZat, feeZat); err != nil {
 			return err
 		}
 		if ok, err := s.repo.SetOutcome(ctx, sess.ID, domain.OutcomeConfirmed, s.now()); err != nil || !ok {
@@ -100,6 +100,12 @@ func (s *Service) OnTxConfirmed(ctx context.Context, fundID uuid.UUID, txid stri
 		}
 		if err := s.proposals.Advance(ctx, sess.ProposalID, []ProposalStatus{ProposalBroadcast}, ProposalConfirmed); err != nil {
 			return err
+		}
+		// Выплата подтверждена: фонд закрывается в той же транзакции, что и расчёт.
+		if pay.Kind == ProposalKindClosing {
+			if err := s.closer.MarkClosed(ctx, fundID, sess.ProposalID); err != nil {
+				return fmt.Errorf("close fund %s after payout %s: %w", fundID, sess.ProposalID, err)
+			}
 		}
 		if err := s.audit.Record(ctx, auditChain(fundID), &fundID, nil, "signing.tx_confirmed",
 			map[string]any{"session_id": sess.ID, "proposal_id": sess.ProposalID, "txid": txid,

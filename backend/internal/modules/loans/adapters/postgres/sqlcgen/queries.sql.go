@@ -16,8 +16,8 @@ const addRepaid = `-- name: AddRepaid :one
 UPDATE loans
 SET repaid_zat = repaid_zat + $1,
     status = CASE WHEN repaid_zat + $1 = principal_zat THEN 'repaid' ELSE status END
-WHERE id = $2
-RETURNING id, fund_id, proposal_id, borrower_member_id, principal_zat, repaid_zat, status, created_at
+WHERE id = $2 AND status = 'active'
+RETURNING id, fund_id, proposal_id, borrower_member_id, principal_zat, repaid_zat, status, created_at, due_at, written_off_zat, writeoff_proposal_id
 `
 
 type AddRepaidParams struct {
@@ -38,12 +38,34 @@ func (q *Queries) AddRepaid(ctx context.Context, arg AddRepaidParams) (Loan, err
 		&i.RepaidZat,
 		&i.Status,
 		&i.CreatedAt,
+		&i.DueAt,
+		&i.WrittenOffZat,
+		&i.WriteoffProposalID,
 	)
 	return i, err
 }
 
+const closeGuarantee = `-- name: CloseGuarantee :execrows
+UPDATE loan_guarantees SET status = $1, covered_zat = $2, closed_at = now()
+WHERE id = $3 AND status = 'active'
+`
+
+type CloseGuaranteeParams struct {
+	Status     string
+	CoveredZat int64
+	ID         uuid.UUID
+}
+
+func (q *Queries) CloseGuarantee(ctx context.Context, arg CloseGuaranteeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeGuarantee, arg.Status, arg.CoveredZat, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getLoan = `-- name: GetLoan :one
-SELECT id, fund_id, proposal_id, borrower_member_id, principal_zat, repaid_zat, status, created_at FROM loans WHERE id = $1
+SELECT id, fund_id, proposal_id, borrower_member_id, principal_zat, repaid_zat, status, created_at, due_at, written_off_zat, writeoff_proposal_id FROM loans WHERE id = $1
 `
 
 func (q *Queries) GetLoan(ctx context.Context, id uuid.UUID) (Loan, error) {
@@ -58,13 +80,74 @@ func (q *Queries) GetLoan(ctx context.Context, id uuid.UUID) (Loan, error) {
 		&i.RepaidZat,
 		&i.Status,
 		&i.CreatedAt,
+		&i.DueAt,
+		&i.WrittenOffZat,
+		&i.WriteoffProposalID,
+	)
+	return i, err
+}
+
+const hasActiveGuarantees = `-- name: HasActiveGuarantees :one
+SELECT EXISTS (SELECT 1 FROM loan_guarantees WHERE fund_id = $1 AND status = 'active') AS active
+`
+
+func (q *Queries) HasActiveGuarantees(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasActiveGuarantees, fundID)
+	var active bool
+	err := row.Scan(&active)
+	return active, err
+}
+
+const hasActiveLoans = `-- name: HasActiveLoans :one
+SELECT EXISTS (SELECT 1 FROM loans WHERE fund_id = $1 AND status = 'active') AS active
+`
+
+// Закрытию фонда мешает любой активный заём: остаток долга положителен ровно у активных (CHECK таблицы).
+func (q *Queries) HasActiveLoans(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasActiveLoans, fundID)
+	var active bool
+	err := row.Scan(&active)
+	return active, err
+}
+
+const insertGuarantee = `-- name: InsertGuarantee :one
+INSERT INTO loan_guarantees (loan_id, fund_id, guarantor_member_id, amount_zat)
+VALUES ($1, $2, $3, $4)
+RETURNING id, loan_id, fund_id, guarantor_member_id, amount_zat, status, covered_zat, created_at, closed_at
+`
+
+type InsertGuaranteeParams struct {
+	LoanID            uuid.UUID
+	FundID            uuid.UUID
+	GuarantorMemberID uuid.UUID
+	AmountZat         int64
+}
+
+func (q *Queries) InsertGuarantee(ctx context.Context, arg InsertGuaranteeParams) (LoanGuarantee, error) {
+	row := q.db.QueryRow(ctx, insertGuarantee,
+		arg.LoanID,
+		arg.FundID,
+		arg.GuarantorMemberID,
+		arg.AmountZat,
+	)
+	var i LoanGuarantee
+	err := row.Scan(
+		&i.ID,
+		&i.LoanID,
+		&i.FundID,
+		&i.GuarantorMemberID,
+		&i.AmountZat,
+		&i.Status,
+		&i.CoveredZat,
+		&i.CreatedAt,
+		&i.ClosedAt,
 	)
 	return i, err
 }
 
 const insertLoan = `-- name: InsertLoan :one
-INSERT INTO loans (fund_id, proposal_id, borrower_member_id, principal_zat)
-VALUES ($1, $2, $3, $4)
+INSERT INTO loans (fund_id, proposal_id, borrower_member_id, principal_zat, due_at)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (proposal_id) DO NOTHING
 RETURNING id
 `
@@ -74,6 +157,7 @@ type InsertLoanParams struct {
 	ProposalID       uuid.UUID
 	BorrowerMemberID uuid.UUID
 	PrincipalZat     int64
+	DueAt            *time.Time
 }
 
 // Заём по заявке один: повтор подтверждения ничего не вставляет и не возвращает строк.
@@ -83,6 +167,7 @@ func (q *Queries) InsertLoan(ctx context.Context, arg InsertLoanParams) (uuid.UU
 		arg.ProposalID,
 		arg.BorrowerMemberID,
 		arg.PrincipalZat,
+		arg.DueAt,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -127,6 +212,138 @@ func (q *Queries) InsertRepayment(ctx context.Context, arg InsertRepaymentParams
 	return i, err
 }
 
+const listActiveGuarantees = `-- name: ListActiveGuarantees :many
+SELECT id, loan_id, fund_id, guarantor_member_id, amount_zat, status, covered_zat, created_at, closed_at FROM loan_guarantees WHERE loan_id = $1 AND status = 'active' ORDER BY created_at, id
+`
+
+// Активные гарантии займа в порядке выдачи: в нём они покрывают потерю.
+func (q *Queries) ListActiveGuarantees(ctx context.Context, loanID uuid.UUID) ([]LoanGuarantee, error) {
+	rows, err := q.db.Query(ctx, listActiveGuarantees, loanID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LoanGuarantee
+	for rows.Next() {
+		var i LoanGuarantee
+		if err := rows.Scan(
+			&i.ID,
+			&i.LoanID,
+			&i.FundID,
+			&i.GuarantorMemberID,
+			&i.AmountZat,
+			&i.Status,
+			&i.CoveredZat,
+			&i.CreatedAt,
+			&i.ClosedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDueLoans = `-- name: ListDueLoans :many
+SELECT id, borrower_member_id, due_at, (principal_zat - repaid_zat - written_off_zat)::bigint AS outstanding_zat
+FROM loans
+WHERE fund_id = $1 AND status = 'active' AND due_at >= $2 AND due_at < $3
+ORDER BY due_at, id
+`
+
+type ListDueLoansParams struct {
+	FundID uuid.UUID
+	FromAt *time.Time
+	ToAt   *time.Time
+}
+
+type ListDueLoansRow struct {
+	ID               uuid.UUID
+	BorrowerMemberID uuid.UUID
+	DueAt            *time.Time
+	OutstandingZat   int64
+}
+
+// Активные займы фонда со сроком возврата в [from, to).
+func (q *Queries) ListDueLoans(ctx context.Context, arg ListDueLoansParams) ([]ListDueLoansRow, error) {
+	rows, err := q.db.Query(ctx, listDueLoans, arg.FundID, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDueLoansRow
+	for rows.Next() {
+		var i ListDueLoansRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BorrowerMemberID,
+			&i.DueAt,
+			&i.OutstandingZat,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGuarantees = `-- name: ListGuarantees :many
+SELECT id, loan_id, fund_id, guarantor_member_id, amount_zat, status, covered_zat, created_at, closed_at FROM loan_guarantees
+WHERE loan_id = $1
+  AND ($2::timestamptz IS NULL
+       OR (created_at, id) < ($2::timestamptz, $3::uuid))
+ORDER BY created_at DESC, id DESC
+LIMIT $4
+`
+
+type ListGuaranteesParams struct {
+	LoanID         uuid.UUID
+	AfterCreatedAt *time.Time
+	AfterID        uuid.NullUUID
+	PageSize       int32
+}
+
+func (q *Queries) ListGuarantees(ctx context.Context, arg ListGuaranteesParams) ([]LoanGuarantee, error) {
+	rows, err := q.db.Query(ctx, listGuarantees,
+		arg.LoanID,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LoanGuarantee
+	for rows.Next() {
+		var i LoanGuarantee
+		if err := rows.Scan(
+			&i.ID,
+			&i.LoanID,
+			&i.FundID,
+			&i.GuarantorMemberID,
+			&i.AmountZat,
+			&i.Status,
+			&i.CoveredZat,
+			&i.CreatedAt,
+			&i.ClosedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLoanIDsByProposals = `-- name: ListLoanIDsByProposals :many
 SELECT proposal_id, id FROM loans WHERE proposal_id = ANY($1::uuid[])
 `
@@ -157,7 +374,7 @@ func (q *Queries) ListLoanIDsByProposals(ctx context.Context, proposalIds []uuid
 }
 
 const listLoans = `-- name: ListLoans :many
-SELECT id, fund_id, proposal_id, borrower_member_id, principal_zat, repaid_zat, status, created_at FROM loans
+SELECT id, fund_id, proposal_id, borrower_member_id, principal_zat, repaid_zat, status, created_at, due_at, written_off_zat, writeoff_proposal_id FROM loans
 WHERE fund_id = $1
   AND ($2::timestamptz IS NULL
        OR (created_at, id) < ($2::timestamptz, $3::uuid))
@@ -195,6 +412,9 @@ func (q *Queries) ListLoans(ctx context.Context, arg ListLoansParams) ([]Loan, e
 			&i.RepaidZat,
 			&i.Status,
 			&i.CreatedAt,
+			&i.DueAt,
+			&i.WrittenOffZat,
+			&i.WriteoffProposalID,
 		); err != nil {
 			return nil, err
 		}
@@ -256,6 +476,17 @@ func (q *Queries) ListRepayments(ctx context.Context, arg ListRepaymentsParams) 
 	return items, nil
 }
 
+const sumActiveGuarantees = `-- name: SumActiveGuarantees :one
+SELECT COALESCE(SUM(amount_zat), 0)::bigint AS total FROM loan_guarantees WHERE loan_id = $1 AND status = 'active'
+`
+
+func (q *Queries) SumActiveGuarantees(ctx context.Context, loanID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, sumActiveGuarantees, loanID)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const sumAttributedToDeposit = `-- name: SumAttributedToDeposit :one
 SELECT COALESCE(SUM(amount_zat), 0)::bigint AS total FROM loan_repayments
 WHERE fund_id = $1 AND txid = $2 AND output_index = $3
@@ -272,4 +503,149 @@ func (q *Queries) SumAttributedToDeposit(ctx context.Context, arg SumAttributedT
 	var total int64
 	err := row.Scan(&total)
 	return total, err
+}
+
+const sumBorrowedByMember = `-- name: SumBorrowedByMember :many
+SELECT borrower_member_id AS member_id, SUM(principal_zat)::bigint AS total
+FROM loans WHERE fund_id = $1
+GROUP BY borrower_member_id
+`
+
+type SumBorrowedByMemberRow struct {
+	MemberID uuid.UUID
+	Total    int64
+}
+
+// Составляющие чистого вклада: выданные заёмщикам суммы, покрытие, оплаченное гарантами, и покрытие,
+// полученное заёмщиками по их займам.
+func (q *Queries) SumBorrowedByMember(ctx context.Context, fundID uuid.UUID) ([]SumBorrowedByMemberRow, error) {
+	rows, err := q.db.Query(ctx, sumBorrowedByMember, fundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SumBorrowedByMemberRow
+	for rows.Next() {
+		var i SumBorrowedByMemberRow
+		if err := rows.Scan(&i.MemberID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sumCoverPaidByMember = `-- name: SumCoverPaidByMember :many
+SELECT guarantor_member_id AS member_id, SUM(covered_zat)::bigint AS total
+FROM loan_guarantees WHERE fund_id = $1 AND covered_zat > 0
+GROUP BY guarantor_member_id
+`
+
+type SumCoverPaidByMemberRow struct {
+	MemberID uuid.UUID
+	Total    int64
+}
+
+func (q *Queries) SumCoverPaidByMember(ctx context.Context, fundID uuid.UUID) ([]SumCoverPaidByMemberRow, error) {
+	rows, err := q.db.Query(ctx, sumCoverPaidByMember, fundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SumCoverPaidByMemberRow
+	for rows.Next() {
+		var i SumCoverPaidByMemberRow
+		if err := rows.Scan(&i.MemberID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sumCoverReceivedByMember = `-- name: SumCoverReceivedByMember :many
+SELECT l.borrower_member_id AS member_id, SUM(g.covered_zat)::bigint AS total
+FROM loan_guarantees g JOIN loans l ON l.id = g.loan_id
+WHERE g.fund_id = $1 AND g.covered_zat > 0
+GROUP BY l.borrower_member_id
+`
+
+type SumCoverReceivedByMemberRow struct {
+	MemberID uuid.UUID
+	Total    int64
+}
+
+func (q *Queries) SumCoverReceivedByMember(ctx context.Context, fundID uuid.UUID) ([]SumCoverReceivedByMemberRow, error) {
+	rows, err := q.db.Query(ctx, sumCoverReceivedByMember, fundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SumCoverReceivedByMemberRow
+	for rows.Next() {
+		var i SumCoverReceivedByMemberRow
+		if err := rows.Scan(&i.MemberID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sumPledgedByMember = `-- name: SumPledgedByMember :one
+SELECT COALESCE(SUM(amount_zat), 0)::bigint AS total FROM loan_guarantees
+WHERE fund_id = $1 AND guarantor_member_id = $2 AND status = 'active'
+`
+
+type SumPledgedByMemberParams struct {
+	FundID   uuid.UUID
+	MemberID uuid.UUID
+}
+
+func (q *Queries) SumPledgedByMember(ctx context.Context, arg SumPledgedByMemberParams) (int64, error) {
+	row := q.db.QueryRow(ctx, sumPledgedByMember, arg.FundID, arg.MemberID)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
+const writeOffLoan = `-- name: WriteOffLoan :one
+UPDATE loans
+SET written_off_zat = principal_zat - repaid_zat, status = 'written_off', writeoff_proposal_id = $1
+WHERE id = $2 AND status = 'active'
+RETURNING id, fund_id, proposal_id, borrower_member_id, principal_zat, repaid_zat, status, created_at, due_at, written_off_zat, writeoff_proposal_id
+`
+
+type WriteOffLoanParams struct {
+	ProposalID uuid.NullUUID
+	ID         uuid.UUID
+}
+
+// Списывается весь остаток: сумма и статус меняются вместе, повторно активный заём не списать.
+func (q *Queries) WriteOffLoan(ctx context.Context, arg WriteOffLoanParams) (Loan, error) {
+	row := q.db.QueryRow(ctx, writeOffLoan, arg.ProposalID, arg.ID)
+	var i Loan
+	err := row.Scan(
+		&i.ID,
+		&i.FundID,
+		&i.ProposalID,
+		&i.BorrowerMemberID,
+		&i.PrincipalZat,
+		&i.RepaidZat,
+		&i.Status,
+		&i.CreatedAt,
+		&i.DueAt,
+		&i.WrittenOffZat,
+		&i.WriteoffProposalID,
+	)
+	return i, err
 }

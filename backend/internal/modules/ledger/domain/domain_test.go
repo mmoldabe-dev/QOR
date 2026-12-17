@@ -8,8 +8,9 @@ import (
 )
 
 var (
-	testPot  = PotAccount(uuid.MustParse("11111111-1111-4111-8111-111111111111"))
-	testLoan = LoanAccount(uuid.MustParse("22222222-2222-4222-8222-222222222222"))
+	testPot       = PotAccount(uuid.MustParse("11111111-1111-4111-8111-111111111111"))
+	testLoan      = LoanAccount(uuid.MustParse("22222222-2222-4222-8222-222222222222"))
+	testGuarantee = GuaranteeAccount(uuid.MustParse("33333333-3333-4333-8333-333333333333"))
 )
 
 func TestPostingsAreBalanced(t *testing.T) {
@@ -28,6 +29,9 @@ func TestPostingsAreBalanced(t *testing.T) {
 		"transfer to pot":          func() ([]Posting, error) { return Transfer(AccAvailable, testPot, 100) },
 		"transfer from pot":        func() ([]Posting, error) { return Transfer(testPot, AccAvailable, 100) },
 		"repayment":                func() ([]Posting, error) { return Repayment(testLoan, 100) },
+		"lock guarantee":           func() ([]Posting, error) { return Transfer(AccAvailable, testGuarantee, 100) },
+		"unlock guarantee":         func() ([]Posting, error) { return Transfer(testGuarantee, AccAvailable, 100) },
+		"write off":                func() ([]Posting, error) { return WriteOff(testLoan, 100) },
 	} {
 		postings, err := build()
 		if err != nil {
@@ -86,6 +90,14 @@ func TestRepaymentReducesReceivable(t *testing.T) {
 	wantAccounts(t, "repayment", postings, map[string]Zatoshi{testLoan: -40, AccExternal: 40})
 }
 
+func TestWriteOffReducesReceivableLikeARepayment(t *testing.T) {
+	postings, _ := WriteOff(testLoan, 40)
+	wantAccounts(t, "write off", postings, map[string]Zatoshi{testLoan: -40, AccExternal: 40})
+
+	postings, _ = Transfer(AccAvailable, testGuarantee, 25)
+	wantAccounts(t, "lock", postings, map[string]Zatoshi{AccAvailable: -25, testGuarantee: 25})
+}
+
 func TestInvalidAmounts(t *testing.T) {
 	for _, amount := range []Zatoshi{0, -1} {
 		for name, build := range map[string]func() ([]Posting, error){
@@ -141,6 +153,12 @@ func TestAccountValidation(t *testing.T) {
 	if !ValidAsset(LoanAccount(id)) || ValidAsset(PotAccount(id)) || ValidAsset(AccAvailable) {
 		t.Error("ValidAsset accepts something other than a loan account")
 	}
+	if !ValidGuarantee(GuaranteeAccount(id)) || ValidGuarantee(PotAccount(id)) || ValidGuarantee(AccHold) || ValidGuarantee("hold:guarantee:"+id.URN()) {
+		t.Error("ValidGuarantee accepts something other than a canonical guarantee account")
+	}
+	if !Openable(GuaranteeAccount(id)) || ValidSource(GuaranteeAccount(id)) || ValidAsset(GuaranteeAccount(id)) {
+		t.Error("a guarantee account must be openable but neither a payment source nor an asset")
+	}
 }
 
 func TestOperationsRejectWrongAccounts(t *testing.T) {
@@ -156,6 +174,17 @@ func TestOperationsRejectWrongAccounts(t *testing.T) {
 		"transfer to itself":    func() ([]Posting, error) { return Transfer(testPot, testPot, 10) },
 		"repay a pot":           func() ([]Posting, error) { return Repayment(testPot, 10) },
 		"repay available":       func() ([]Posting, error) { return Repayment(AccAvailable, 10) },
+		"guarantee to pot":      func() ([]Posting, error) { return Transfer(testGuarantee, testPot, 10) },
+		"pot to guarantee":      func() ([]Posting, error) { return Transfer(testPot, testGuarantee, 10) },
+		"guarantee to guarantee": func() ([]Posting, error) {
+			return Transfer(testGuarantee, GuaranteeAccount(uuid.MustParse("44444444-4444-4444-8444-444444444444")), 10)
+		},
+		"guarantee to itself":    func() ([]Posting, error) { return Transfer(testGuarantee, testGuarantee, 10) },
+		"guarantee to loan":      func() ([]Posting, error) { return Transfer(testGuarantee, testLoan, 10) },
+		"reserve from guarantee": func() ([]Posting, error) { return Reserve(testGuarantee, 10) },
+		"release to guarantee":   func() ([]Posting, error) { return Release(testGuarantee, 10) },
+		"settle from guarantee":  func() ([]Posting, error) { return Settle(testGuarantee, 10, 10, 0) },
+		"write off a pot":        func() ([]Posting, error) { return WriteOff(testPot, 10) },
 	} {
 		if _, err := build(); !errors.Is(err, ErrInvalidAccount) {
 			t.Errorf("%s: err = %v, want ErrInvalidAccount", name, err)

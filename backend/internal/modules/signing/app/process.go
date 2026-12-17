@@ -126,8 +126,7 @@ func (s *Service) buildPackage(ctx context.Context, sess domain.Session) (domain
 	ctx, cancel := context.WithTimeout(ctx, s.opts.CallTimeout)
 	defer cancel()
 	return s.provider.BuildSigningPackage(ctx, BuildRequest{
-		RequestID: buildRequestID(sess.ID), FundID: sess.FundID.String(), Recipient: sess.Recipient,
-		AmountZat: sess.AmountZat, MaxFeeZat: sess.MaxFeeZat,
+		RequestID: buildRequestID(sess.ID), FundID: sess.FundID.String(), Outputs: sess.PaymentOutputs(), MaxFeeZat: sess.MaxFeeZat,
 		Commitments: participants(sess, func(g domain.Signer) []byte { return g.Commitment }),
 	})
 }
@@ -467,7 +466,7 @@ func (s *Service) replace(ctx context.Context, old domain.Session, proposalFrom 
 	id, err := s.repo.Insert(ctx, NewSession{
 		FundID: old.FundID, ProposalID: old.ProposalID, ProposalVersion: old.ProposalVersion, Attempt: old.Attempt + 1,
 		Status: domain.CollectingCommitments, Recipient: old.Recipient, AmountZat: old.AmountZat, MaxFeeZat: old.MaxFeeZat,
-		TTL: s.opts.SessionTTL, Signers: signers,
+		Outputs: old.Outputs, TTL: s.opts.SessionTTL, Signers: signers,
 	}, now)
 	if err != nil {
 		return err

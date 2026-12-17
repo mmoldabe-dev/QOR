@@ -33,6 +33,8 @@ type Repository interface {
 	// Update: nil-поля не меняются.
 	Update(ctx context.Context, id uuid.UUID, name *string, target *int64) (domain.Pot, error)
 	Close(ctx context.Context, id uuid.UUID) (domain.Pot, error)
+	// HasOpen сообщает, есть ли в фонде копилка, которая ещё не закрыта.
+	HasOpen(ctx context.Context, fundID uuid.UUID) (bool, error)
 }
 
 type Member struct {

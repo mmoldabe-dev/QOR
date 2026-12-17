@@ -2091,6 +2091,9 @@ type SigningSessionId = Id
 // BadRequest Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type BadRequest = Problem
 
+// CalendarConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
+type CalendarConflict = Problem
+
 // ClosingConflict Problem Details (RFC 9457). Для обработки ошибок используйте code.
 type ClosingConflict = Problem
 
@@ -6868,6 +6871,8 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 
 type BadRequestApplicationProblemPlusJSONResponse Problem
 
+type CalendarConflictApplicationProblemPlusJSONResponse Problem
+
 type ClosingConflictApplicationProblemPlusJSONResponse Problem
 
 type DebtConflictApplicationProblemPlusJSONResponse Problem
@@ -8133,6 +8138,22 @@ func (response CreateCalendarEvent404ApplicationProblemPlusJSONResponse) VisitCr
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCalendarEvent409ApplicationProblemPlusJSONResponse struct {
+	CalendarConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCalendarEvent409ApplicationProblemPlusJSONResponse) VisitCreateCalendarEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.CalendarConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

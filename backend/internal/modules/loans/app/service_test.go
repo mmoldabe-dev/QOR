@@ -242,7 +242,8 @@ func (f *fixture) assertBooks(loanIDs ...uuid.UUID) {
 		if got := f.receivable(id); got != l.Outstanding() {
 			f.t.Errorf("receivable of loan %s = %d, outstanding = %d", id, got, l.Outstanding())
 		}
-		if (l.Status == loans.Repaid) != (l.Outstanding() == 0) {
+		// Заём активен ровно тогда, когда остался долг; закрытый заём либо погашен, либо списан.
+		if (l.Status == loans.Active) != (l.Outstanding() > 0) {
 			f.t.Errorf("loan %s status %s with outstanding %d", id, l.Status, l.Outstanding())
 		}
 	}

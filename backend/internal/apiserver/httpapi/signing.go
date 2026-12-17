@@ -6,21 +6,30 @@ import (
 
 	"github.com/mmoldabe-dev/QOR/backend/internal/gen/api"
 	signingapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/signing/app"
+	signing "github.com/mmoldabe-dev/QOR/backend/internal/modules/signing/domain"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/apperr"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/idempotency"
 )
 
-func toSigningIntent(recipient string, amountZat, maxFeeZat int64) api.SigningIntent {
-	return api.SigningIntent{
-		Network: api.SigningIntentNetworkTestnet, Recipient: ptr(recipient),
-		AmountZat: ptr(strconv.FormatInt(amountZat, 10)), MaxFeeZat: strconv.FormatInt(maxFeeZat, 10),
+// toSigningIntent описывает платёж для подписанта: обычный получателем и суммой, выплата при закрытии выходами.
+func toSigningIntent(recipient string, amountZat, maxFeeZat int64, outputs []signing.Output) api.SigningIntent {
+	intent := api.SigningIntent{Network: api.SigningIntentNetworkTestnet, MaxFeeZat: strconv.FormatInt(maxFeeZat, 10)}
+	if len(outputs) == 0 {
+		intent.Recipient, intent.AmountZat = ptr(recipient), ptr(strconv.FormatInt(amountZat, 10))
+		return intent
 	}
+	list := make([]api.ProposalOutput, 0, len(outputs))
+	for _, o := range outputs {
+		list = append(list, api.ProposalOutput{MemberId: o.MemberID, Address: o.Address, AmountZat: strconv.FormatInt(o.AmountZat, 10)})
+	}
+	intent.Outputs = &list
+	return intent
 }
 
 func toSigningSession(v signingapp.View) api.SigningSession {
 	return api.SigningSession{
 		Id: v.ID, ProposalId: v.ProposalID, ProposalVersion: v.ProposalVersion, Status: api.SigningStatus(v.Status),
-		SignerMemberIds: v.SignerIDs, Deadline: v.Deadline, Intent: toSigningIntent(v.Recipient, v.AmountZat, v.MaxFeeZat),
+		SignerMemberIds: v.SignerIDs, Deadline: v.Deadline, Intent: toSigningIntent(v.Recipient, v.AmountZat, v.MaxFeeZat, v.Outputs),
 		MyCommitmentSubmitted: v.MyCommitmentSubmitted, MyShareSubmitted: v.MyShareSubmitted,
 	}
 }
@@ -48,7 +57,7 @@ func (s *Server) GetSigningPackage(ctx context.Context, request api.GetSigningPa
 	}
 	return api.GetSigningPackage200JSONResponse{
 		SessionId: pkg.SessionID, ProposalId: pkg.ProposalID, ProposalVersion: pkg.ProposalVersion, Deadline: pkg.Deadline,
-		Intent: toSigningIntent(pkg.Recipient, pkg.AmountZat, pkg.MaxFeeZat), FeeZat: strconv.FormatInt(pkg.FeeZat, 10),
+		Intent: toSigningIntent(pkg.Recipient, pkg.AmountZat, pkg.MaxFeeZat, pkg.Outputs), FeeZat: strconv.FormatInt(pkg.FeeZat, 10),
 		VerificationPayload: pkg.VerificationPayload, Package: pkg.Package,
 	}, nil
 }

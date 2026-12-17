@@ -2153,7 +2153,8 @@ paths:
       description: |-
         Событие visibility=personal видит и получает напоминание только автор, visibility=fund все
         участники. Событие для фонда создают owner, admin и member, личное любой участник.
-        remind_at в будущем и не позже starts_at.
+        remind_at в будущем и не позже starts_at. У участника не больше 500 будущих событий в фонде,
+        иначе 409 calendar_limit.
       parameters:
       - $ref: '#/components/parameters/Csrf'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2192,6 +2193,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CalendarConflict'
         '500':
           $ref: '#/components/responses/InternalError'
   /calendar/events/{event_id}:
@@ -2473,6 +2476,9 @@ paths:
         Только owner и только временный фонд. Условия: фонд active, копилки пусты и закрыты, нет займов
         с остатком, нет активных гарантий. Фонд переходит в closing, открытые заявки на голосовании
         отменяются, новые не принимаются. Закрытие начинается автоматически, когда наступает ends_at.
+        Если выплачивать нечего (свободный остаток не больше комиссии выплаты) и нет заявок в полёте,
+        фонд сразу становится closed. Повторный вызов для фонда в closing безопасен: если выплата
+        невозможна, а ничто не мешает, фонд закрывается, иначе возвращается текущее состояние.
       parameters:
       - $ref: '#/components/parameters/Csrf'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3293,6 +3299,25 @@ components:
                 title: Conflict
                 status: 409
                 code: insufficient_funds
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    CalendarConflict:
+      description: Достигнут предел событий календаря.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            calendar_limit:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: calendar_limit
             idempotency_key_reused:
               value:
                 type: about:blank

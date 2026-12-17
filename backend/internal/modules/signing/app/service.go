@@ -96,10 +96,10 @@ type Participant struct {
 }
 
 type BuildRequest struct {
-	RequestID   string
-	FundID      string
-	Recipient   string
-	AmountZat   int64
+	RequestID string
+	FundID    string
+	// Outputs это все выходы транзакции: у обычного платежа один.
+	Outputs     []domain.Output
 	MaxFeeZat   int64
 	Commitments []Participant
 }
@@ -149,6 +149,8 @@ type NewSession struct {
 	Recipient       string
 	AmountZat       int64
 	MaxFeeZat       int64
+	// Outputs задан у платежа с несколькими выходами вместо Recipient.
+	Outputs []domain.Output
 	// TTL это срок сессии; дедлайн считает БД по своим часам.
 	TTL     time.Duration
 	Signers []domain.Signer
@@ -237,7 +239,10 @@ const (
 // ProposalKind это вид заявки; модулю подписи важно только отличить заём.
 type ProposalKind string
 
-const ProposalKindLoan ProposalKind = "loan"
+const (
+	ProposalKindLoan    ProposalKind = "loan"
+	ProposalKindClosing ProposalKind = "closing"
+)
 
 // ProposalPayment говорит, откуда взят резерв под заявку и чем завершать платёж.
 type ProposalPayment struct {
@@ -247,6 +252,8 @@ type ProposalPayment struct {
 	SourceAccount string
 	// BorrowerMemberID задан у заявок kind=loan.
 	BorrowerMemberID uuid.UUID
+	// DueAt это срок возврата займа из заявки kind=loan; nil, если не задан.
+	DueAt *time.Time
 }
 
 // Proposals переводит заявку по ветке подписи. Вызывается под блокировкой фонда.
@@ -268,6 +275,14 @@ type Disbursement struct {
 	ReservedZat      int64
 	AmountZat        int64
 	FeeZat           int64
+	// DueAt это срок возврата займа из заявки; nil, если не задан.
+	DueAt *time.Time
+}
+
+// FundCloser получает подтверждённую выплату при закрытии и решает, закрывать ли фонд: пополнение, пришедшее во время
+// выплаты, оставляет его в closing. Вызывается в транзакции подтверждения под блокировкой фонда.
+type FundCloser interface {
+	MarkClosed(ctx context.Context, fundID, payoutProposalID uuid.UUID) error
 }
 
 // Loans оформляет заём. Вызывается в транзакции подтверждения под блокировкой фонда.
@@ -297,6 +312,7 @@ type Service struct {
 	provider  Provider
 	proposals Proposals
 	loans     Loans
+	closer    FundCloser
 	audit     Auditor
 	events    Events
 	tx        Tx
@@ -308,9 +324,9 @@ type Service struct {
 }
 
 func NewService(repo Repository, members Members, funds Funds, ledger Ledger, provider Provider, proposals Proposals, loans Loans,
-	audit Auditor, events Events, tx Tx, opts Options) *Service {
+	closer FundCloser, audit Auditor, events Events, tx Tx, opts Options) *Service {
 	return &Service{
-		repo: repo, members: members, funds: funds, ledger: ledger, provider: provider, proposals: proposals, loans: loans,
+		repo: repo, members: members, funds: funds, ledger: ledger, provider: provider, proposals: proposals, loans: loans, closer: closer,
 		audit: audit, events: events, tx: tx, opts: opts.withDefaults(), now: time.Now,
 	}
 }

@@ -17,7 +17,8 @@ import (
 )
 
 const (
-	StatusFundActive = "active"
+	StatusFundActive  = "active"
+	StatusFundClosing = "closing"
 	// PotActive это статус копилки, в которую ещё можно переносить деньги и из которой можно платить.
 	PotActive = "active"
 
@@ -63,6 +64,22 @@ type Repository interface {
 	// HasOpenForPot сообщает, есть ли заявка в статусе voting, insufficient_funds, approved, signing
 	// или broadcast, которая переносит деньги в копилку или резервирует их из неё.
 	HasOpenForPot(ctx context.Context, fundID, potID uuid.UUID) (bool, error)
+	// HasOpenLoanWriteOff сообщает, идёт ли голосование о списании долга по займу.
+	HasOpenLoanWriteOff(ctx context.Context, fundID, loanID uuid.UUID) (bool, error)
+	// OpenDeadlines возвращает сроки голосования открытых заявок фонда в [from, to) для календаря.
+	OpenDeadlines(ctx context.Context, fundID uuid.UUID, from, to time.Time) ([]Deadline, error)
+	// InsertOutputs сохраняет выходы заявки kind=closing в порядке слайса.
+	InsertOutputs(ctx context.Context, proposalID, fundID uuid.UUID, outputs []domain.Output) error
+	// Outputs возвращает выходы заявок по их идентификаторам; у заявок без выходов записи в ответе нет.
+	Outputs(ctx context.Context, proposalIDs []uuid.UUID) (map[uuid.UUID][]domain.Output, error)
+	// HasOpenClosing сообщает, есть ли выплата при закрытии на голосовании, в ожидании денег или в подписи.
+	HasOpenClosing(ctx context.Context, fundID uuid.UUID) (bool, error)
+	// HasInFlight сообщает, есть ли заявка (кроме выплаты при закрытии) в статусе approved, signing или broadcast.
+	HasInFlight(ctx context.Context, fundID uuid.UUID) (bool, error)
+	// OpenIDs возвращает заявки фонда в статусах voting и insufficient_funds от старых к новым.
+	OpenIDs(ctx context.Context, fundID uuid.UUID) ([]uuid.UUID, error)
+	// HasInFlightLoan сообщает, есть ли заявка kind=loan в статусе approved, signing или broadcast.
+	HasInFlightLoan(ctx context.Context, fundID uuid.UUID) (bool, error)
 }
 
 type Member struct {
@@ -115,6 +132,16 @@ type Pots interface {
 type Loans interface {
 	// LoanIDs возвращает id займа по id заявки; заявок без займа в результате нет.
 	LoanIDs(ctx context.Context, proposalIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	// Info возвращает состояние займа фонда или apperr.ErrNotFound, если такого займа в фонде нет.
+	Info(ctx context.Context, fundID, loanID uuid.UUID) (LoanInfo, error)
+	// WriteOff списывает остаток долга займа по решению заявки proposalID. Идемпотентен по заявке.
+	WriteOff(ctx context.Context, fundID, proposalID, loanID uuid.UUID) error
+}
+
+// LoanInfo это то, что нужно знать о займе, чтобы голосовать за списание его долга.
+type LoanInfo struct {
+	Active         bool
+	OutstandingZat int64
 }
 
 // Wallet проверяет адрес получателя. Неверный адрес это domain.ErrInvalidRecipient,
@@ -213,6 +240,9 @@ func (s *Service) Create(ctx context.Context, actor, fundID uuid.UUID, in Create
 	if err := domain.ValidateExpiry(in.ExpiresAt, s.now()); err != nil {
 		return domain.Proposal{}, err
 	}
+	if err := domain.ValidateDueAt(terms.DueAt, s.now()); err != nil {
+		return domain.Proposal{}, err
+	}
 	// Адрес проверяется до транзакции: внешний вызов не должен держать блокировку фонда.
 	if terms.Kind.Signed() {
 		if err := s.checkRecipient(ctx, terms.Recipient); err != nil {
@@ -226,7 +256,7 @@ func (s *Service) Create(ctx context.Context, actor, fundID uuid.UUID, in Create
 		if err != nil {
 			return err
 		}
-		if fund.Status != StatusFundActive {
+		if !acceptsKind(fund.Status, terms.Kind) {
 			return domain.ErrFundState
 		}
 		// Автор мог выйти из фонда, пока шла проверка.
@@ -281,6 +311,8 @@ func (s *Service) bindKind(ctx context.Context, fundID uuid.UUID, author Member,
 		if !active {
 			return apperr.Invalid("borrower_member_id is not an active member of the fund")
 		}
+	case domain.KindLoanWriteOff:
+		return s.checkWriteOff(ctx, fundID, *t)
 	case domain.KindReimbursement:
 		if t.PayeeMemberID != nil && *t.PayeeMemberID != author.ID {
 			return apperr.Invalid("payee_member_id must be the author of the proposal")
@@ -326,6 +358,9 @@ func (s *Service) Get(ctx context.Context, actor, id uuid.UUID) (domain.Proposal
 	if err := s.fillLoans(ctx, items); err != nil {
 		return domain.Proposal{}, err
 	}
+	if err := s.fillOutputs(ctx, items); err != nil {
+		return domain.Proposal{}, err
+	}
 	return items[0], nil
 }
 
@@ -364,6 +399,9 @@ func (s *Service) List(ctx context.Context, actor, fundID uuid.UUID, after *Curs
 	if err := s.fillLoans(ctx, page.Items); err != nil {
 		return Page{}, err
 	}
+	if err := s.fillOutputs(ctx, page.Items); err != nil {
+		return Page{}, err
+	}
 	return page, nil
 }
 
@@ -386,9 +424,17 @@ func (s *Service) Update(ctx context.Context, actor, id uuid.UUID, in UpdateInpu
 		return domain.Proposal{}, err
 	}
 	fundID := current.FundID
-	// У переноса в копилку нет ни получателя, ни комиссии: их нечего менять.
+	// Выходы выплаты при закрытии заморожены: вместо правки создаётся новая выплата.
+	if current.Kind == domain.KindClosing {
+		return domain.Proposal{}, apperr.Invalid("a closing payout cannot be edited")
+	}
+	// У заявок без платежа нет ни получателя, ни комиссии: их нечего менять.
 	if !current.Kind.Signed() && (in.MaxFeeZat != nil || in.Recipient != nil) {
 		return domain.Proposal{}, apperr.Invalid("max_fee_zat and recipient are not allowed for " + string(current.Kind))
+	}
+	// Сумма списания равна остатку долга на момент создания и не редактируется: нужна новая заявка.
+	if current.Kind == domain.KindLoanWriteOff && in.AmountZat != nil {
+		return domain.Proposal{}, apperr.Invalid("amount_zat is not allowed for " + string(current.Kind))
 	}
 	if in.Recipient != nil {
 		if err := s.checkRecipient(ctx, *in.Recipient); err != nil {
@@ -538,7 +584,7 @@ func (s *Service) Vote(ctx context.Context, actor, id uuid.UUID, in VoteInput) (
 		if p.Status != domain.Voting || !p.ExpiresAt.After(s.now()) {
 			return domain.ErrProposalState
 		}
-		if fund.Status != StatusFundActive {
+		if !acceptsKind(fund.Status, p.Kind) {
 			return domain.ErrFundState
 		}
 		var commitment []byte
@@ -591,9 +637,12 @@ func (s *Service) Vote(ctx context.Context, actor, id uuid.UUID, in VoteInput) (
 }
 
 // approve исполняет одобренную заявку: платёжные виды резервируют деньги под подпись, перенос в
-// копилку проводится сразу.
+// копилку и списание долга проводятся сразу.
 func (s *Service) approve(ctx context.Context, p domain.Proposal, actor *uuid.UUID) (domain.Status, error) {
-	if !p.Kind.Signed() {
+	switch {
+	case p.Kind == domain.KindLoanWriteOff:
+		return s.writeOff(ctx, p, actor)
+	case !p.Kind.Signed():
 		return s.transferToPot(ctx, p, actor)
 	}
 	return s.reserve(ctx, p, actor)
@@ -837,10 +886,21 @@ func auditTerms(p domain.Proposal) map[string]any {
 	}
 	if p.Kind.Signed() {
 		terms["max_fee_zat"] = strconv.FormatInt(p.MaxFeeZat, 10)
+	}
+	if p.Kind.Signed() && p.Kind != domain.KindClosing {
 		terms["recipient"] = p.Recipient
+	}
+	if p.Kind == domain.KindClosing {
+		// Адреса выплат в журнал не пишем: достаточно участника и суммы.
+		outputs := make([]map[string]string, 0, len(p.Outputs))
+		for _, o := range p.Outputs {
+			outputs = append(outputs, map[string]string{"member_id": o.MemberID.String(), "amount_zat": strconv.FormatInt(o.AmountZat, 10)})
+		}
+		terms["outputs"] = outputs
 	}
 	for name, id := range map[string]*uuid.UUID{
 		"pot_id": p.PotID, "source_pot_id": p.SourcePotID, "borrower_member_id": p.BorrowerMemberID, "payee_member_id": p.PayeeMemberID,
+		"loan_id": p.LoanID,
 	} {
 		if id != nil {
 			terms[name] = *id
@@ -848,6 +908,9 @@ func auditTerms(p domain.Proposal) map[string]any {
 	}
 	if p.Direction != "" {
 		terms["direction"] = p.Direction
+	}
+	if p.DueAt != nil {
+		terms["due_at"] = p.DueAt.UTC().Format(time.RFC3339)
 	}
 	return terms
 }
