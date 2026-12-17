@@ -158,6 +158,21 @@ func toFund(f fundsdomain.Fund) api.Fund {
 	return out
 }
 
+// withKeygen добавляет в фонд в статусе keygen id церемонии, если пользователь её участник.
+func (s *Server) withKeygen(ctx context.Context, userID uuid.UUID, out api.Fund) (api.Fund, error) {
+	if out.Status != api.FundStatus(fundsdomain.StatusKeygen) {
+		return out, nil
+	}
+	id, ok, err := s.svc.Keygen.LiveSessionFor(ctx, out.Id, userID)
+	if err != nil {
+		return out, err
+	}
+	if ok {
+		out.KeygenSessionId = &id
+	}
+	return out, nil
+}
+
 func (s *Server) ListFunds(ctx context.Context, request api.ListFundsRequestObject) (api.ListFundsResponseObject, error) {
 	id, err := userID(ctx)
 	if err != nil {
@@ -177,7 +192,11 @@ func (s *Server) ListFunds(ctx context.Context, request api.ListFundsRequestObje
 	}
 	out := api.FundPage{Items: make([]api.Fund, 0, len(page.Items))}
 	for _, f := range page.Items {
-		out.Items = append(out.Items, toFund(f))
+		item, err := s.withKeygen(ctx, id, toFund(f))
+		if err != nil {
+			return nil, err
+		}
+		out.Items = append(out.Items, item)
 	}
 	if page.NextCursor != nil {
 		next := pagination.Cursor{At: page.NextCursor.At, ID: page.NextCursor.ID}.Encode()
@@ -225,7 +244,11 @@ func (s *Server) GetFund(ctx context.Context, request api.GetFundRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return api.GetFund200JSONResponse(toFund(fund)), nil
+	out, err := s.withKeygen(ctx, id, toFund(fund))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetFund200JSONResponse(out), nil
 }
 
 func (s *Server) UpdateFund(ctx context.Context, request api.UpdateFundRequestObject) (api.UpdateFundResponseObject, error) {

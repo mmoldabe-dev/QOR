@@ -235,6 +235,26 @@ func (s *Service) Get(ctx context.Context, actor, id uuid.UUID) (domain.View, er
 	return s.view(ctx, session, member.ID)
 }
 
+// LiveSessionFor возвращает действующую церемонию фонда, если пользователь в ней участвует:
+// так участник находит сессию, не получая её от владельца.
+func (s *Service) LiveSessionFor(ctx context.Context, fundID, actor uuid.UUID) (uuid.UUID, bool, error) {
+	member, err := s.members.Require(ctx, fundID, actor)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	session, err := s.repo.Live(ctx, fundID)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return uuid.Nil, false, nil
+	}
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	if _, ok := session.Participant(member.ID); !ok {
+		return uuid.Nil, false, nil
+	}
+	return session.ID, true, nil
+}
+
 // view собирает ответ для участника. Чужие пакеты раскрываются по мере готовности раундов:
 // публичные пакеты первого раунда со второго, шифротексты второго для получателя с финализации.
 func (s *Service) view(ctx context.Context, session domain.Session, memberID uuid.UUID) (domain.View, error) {
