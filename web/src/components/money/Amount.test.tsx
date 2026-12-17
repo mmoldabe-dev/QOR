@@ -5,7 +5,7 @@ import { Amount } from './Amount'
 describe('Amount', () => {
   it('форматирует zatoshi в ZEC', () => {
     render(<Amount zat="150000000" />)
-    expect(screen.getByText('1.5 ZEC')).toBeDefined()
+    expect(screen.getByText('1,5 ZEC')).toBeDefined()
   })
 
   it('крупный размер и без единицы', () => {

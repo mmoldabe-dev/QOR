@@ -5,26 +5,33 @@ import { expect, test } from '@playwright/test'
  * Полный сценарий «три контекста = три участника» — этап 3 ТЗ.
  */
 
-test('регистрация ведёт к списку фондов', async ({ page }) => {
-  await page.goto('/register')
-  await page.fill('#name', 'Демо')
-  await page.fill('#email', 'demo@example.test')
-  await page.fill('#password', 'demo-password-123')
-  await page.click('button[type=submit]')
-  await expect(page).toHaveURL(/\/funds$/)
-  await expect(page.getByRole('heading', { name: 'Поездка в Бурабай' })).toBeVisible()
+test('первая страница — дашборд демо-фонда без регистрации', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Общий баланс фонда')).toBeVisible()
+  await expect(page.getByText('Поездка в Бурабай', { exact: false }).first()).toBeVisible()
+  await expect(page.getByText('Демо на тестовых данных', { exact: false })).toBeVisible()
+  // Инлайн-голосование видно гостю, но требует входа
+  await expect(page.getByText('Расходы на одобрении')).toBeVisible()
+  await expect(page.getByText('Недавние траты')).toBeVisible()
 })
 
-test('вход открывает экран фонда с балансом и адресом', async ({ page }) => {
+test('вход ведёт на дашборд с балансом и адресом', async ({ page }) => {
   await page.goto('/login')
   await page.fill('#email', 'madiyar@example.test')
   await page.fill('#password', 'example-password')
   await page.click('button[type=submit]')
-  await expect(page).toHaveURL(/\/funds$/)
-  await page.getByRole('heading', { name: 'Поездка в Бурабай' }).click()
-  await expect(page.getByRole('heading', { name: 'Баланс' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Мой адрес пополнения' })).toBeVisible()
-  await expect(page.getByText('Транзакции')).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByText('Общий баланс фонда')).toBeVisible()
+
+  // Адрес пополнения раскрывается кнопкой «Пополнить»
+  await page.getByRole('button', { name: 'Пополнить' }).click()
+  await expect(page.getByText('Копировать адрес')).toBeVisible()
+})
+
+test('гостю действие требует входа', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Разрешить', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/login/)
 })
 
 test('голос «за» доводит заявку до подписи и отправки', async ({ page }) => {
@@ -33,10 +40,9 @@ test('голос «за» доводит заявку до подписи и о�
   await page.fill('#email', 'madiyar@example.test')
   await page.fill('#password', 'example-password')
   await page.click('button[type=submit]')
-  await expect(page).toHaveURL(/\/funds$/)
-  await page.getByRole('heading', { name: 'Поездка в Бурабай' }).click()
+  await expect(page).toHaveURL(/\/$/)
 
-  // Открыть голосующую заявку «Аренда квартиры»
+  // Открыть голосующую заявку «Аренда квартиры» с дашборда
   await page.getByText('Аренда квартиры').click()
   await expect(page.getByRole('button', { name: 'Разрешить' })).toBeVisible()
 
