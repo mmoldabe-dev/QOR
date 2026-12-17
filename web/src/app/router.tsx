@@ -15,6 +15,9 @@ import { AcceptInvitePage } from '../pages/AcceptInvitePage'
 import { HistoryPage } from '../pages/HistoryPage'
 import { NotificationsPage } from '../pages/NotificationsPage'
 import { ProfilePage } from '../pages/ProfilePage'
+import { MembersPage } from '../pages/MembersPage'
+import { DepositPage } from '../pages/DepositPage'
+import { KeygenPage } from '../pages/KeygenPage'
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> })
 /** Мутационные страницы требуют сессии; 401 уводит на /login с возвратом. */
@@ -120,6 +123,37 @@ const acceptInviteRoute = createRoute({
   component: AcceptInvitePage,
 })
 
+const membersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/funds/$fundId/members',
+  component: () => (
+    <PageShell>
+      <MembersPage />
+    </PageShell>
+  ),
+})
+
+const depositRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/funds/$fundId/deposit',
+  component: () => (
+    <PageShell>
+      <DepositPage />
+    </PageShell>
+  ),
+})
+
+const keygenRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/funds/$fundId/keygen',
+  beforeLoad: requireSession,
+  component: () => (
+    <PageShell>
+      <KeygenPage />
+    </PageShell>
+  ),
+})
+
 const historyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/history',
@@ -164,6 +198,9 @@ const routeTree = rootRoute.addChildren([
   historyRoute,
   notificationsRoute,
   profileRoute,
+  membersRoute,
+  depositRoute,
+  keygenRoute,
 ])
 
 export const router = createRouter({ routeTree })

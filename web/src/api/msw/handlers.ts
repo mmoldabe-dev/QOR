@@ -231,13 +231,13 @@ const handlers = [
     const session = mockState.keygenSessions.find((s) => s.id === params['keygen_session_id'])
     if (!session) return problem(404, 'not_found', 'Not Found')
     session.my_round1_submitted = true
+    // Демо: остальные участники досылают свои пакеты сами
     session.participants.forEach((p) => {
       p.transport_public_key = opaque(32)
+      p.round1_package = opaque(64)
     })
-    if (session.participants.every((p) => p.round1_package)) {
-      session.status = 'round2'
-      emit('keygen.round_ready', session.fund_id, { keygen_session_id: session.id, round: 2 })
-    }
+    session.status = 'round2'
+    emit('keygen.round_ready', session.fund_id, { keygen_session_id: session.id, round: 2 })
     return HttpResponse.json(session)
   }),
 
@@ -246,13 +246,7 @@ const handlers = [
     const session = mockState.keygenSessions.find((s) => s.id === params['keygen_session_id'])
     if (!session) return problem(404, 'not_found', 'Not Found')
     session.my_round2_submitted = true
-    session.participants.forEach((p) => {
-      p.round1_package = opaque(64)
-    })
-    if (session.status === 'round1') {
-      session.status = 'round2'
-      emit('keygen.round_ready', session.fund_id, { keygen_session_id: session.id, round: 2 })
-    }
+    session.status = 'finalizing'
     return HttpResponse.json(session)
   }),
 
@@ -261,7 +255,19 @@ const handlers = [
     const session = mockState.keygenSessions.find((s) => s.id === params['keygen_session_id'])
     if (!session) return problem(404, 'not_found', 'Not Found')
     session.my_finalized = true
-    session.status = 'registering_wallet'
+    session.status = 'completed'
+    const fund = mockState.funds.find((f) => f.id === session.fund_id)
+    if (fund) fund.status = 'active'
+    // Кошелёк готов: адрес и нулевой баланс появляются после церемонии
+    mockState.addresses[session.fund_id] = 'utest1q' + opaque(12).toLowerCase().replace(/[^a-z0-9]/g, 'p')
+    mockState.balance[session.fund_id] = {
+      available_zat: '0',
+      pots_zat: '0',
+      outgoing_hold_zat: '0',
+      guarantee_hold_zat: '0',
+      pending_incoming_zat: '0',
+    }
+    emit('keygen.completed', session.fund_id, { keygen_session_id: session.id })
     return HttpResponse.json(session)
   }),
 
