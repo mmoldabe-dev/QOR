@@ -3,19 +3,22 @@ import { Check, X } from 'lucide-react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { castVote } from '../../api/mutations'
 import { freshIdempotencyKey } from '../../api/idempotency'
-import { signerStub } from '../../lib/signer-stub'
+import { getKeyShareOrDemo, putNonces } from '../../lib/keys/vault'
+import { loadSigner } from '../../lib/signer/signer'
 import { cn } from '../../lib/utils'
 
 /**
- * Инлайн-голосование как в макете: ✓ = голос «за» + commitment, ✗ = против.
- * Гость уходит на вход. После голоса карточки обновляются по WS и инвалидации.
+ * Инлайн-голосование по макету: ✓ = голос «за» + commitment (создаётся на устройстве),
+ * ✗ = против. Гость уходит на вход. После голоса карточки обновляются по WS и инвалидации.
  */
 export function VoteButtonsInline({
+  fundId,
   proposalId,
   version,
   guest,
   className,
 }: {
+  fundId: string
   proposalId: string
   version: number
   guest: boolean
@@ -26,14 +29,21 @@ export function VoteButtonsInline({
   const queryClientRef = useQueryClient()
 
   const vote = useMutation({
-    mutationFn: (decision: 'approve' | 'reject') =>
-      castVote(
-        proposalId,
-        decision === 'approve'
-          ? { decision: 'approve', commitment: signerStub.makeCommitment(), proposal_version: version }
-          : { decision: 'reject', proposal_version: version },
-        freshIdempotencyKey(),
-      ),
+    mutationFn: async (decision: 'approve' | 'reject') => {
+      if (decision === 'approve') {
+        // Голос «за» = commitment, созданный на устройстве (signer.d.ts)
+        const signer = await loadSigner()
+        const keyShare = await getKeyShareOrDemo(fundId)
+        const { nonces, commitment } = await signer.createCommitment(keyShare)
+        await putNonces(fundId, proposalId, version, nonces)
+        return castVote(
+          proposalId,
+          { decision: 'approve', commitment, proposal_version: version },
+          freshIdempotencyKey(),
+        )
+      }
+      return castVote(proposalId, { decision: 'reject', proposal_version: version }, freshIdempotencyKey())
+    },
     onSuccess: async () => {
       await queryClientRef.invalidateQueries({ queryKey: ['proposals'] })
       void queryClientRef.invalidateQueries({ queryKey: ['balance'] })
@@ -49,26 +59,26 @@ export function VoteButtonsInline({
   }
 
   return (
-    <span className={cn('flex shrink-0 gap-1.5', className)}>
+    <span className={cn('row shrink-0', className)} style={{ gap: 10 }}>
       <button
         type="button"
-        aria-label="Разрешить"
+        aria-label="Одобрить"
         title="Разрешить: голос «за» и подпись на устройстве"
         onClick={() => act('approve')}
         disabled={vote.isPending}
-        className="grid size-8 place-items-center rounded-full bg-success/15 text-success transition-colors hover:bg-success/25 disabled:opacity-50"
+        style={{ width: 56, height: 44, borderRadius: 14, background: '#D7F0DE', color: '#13683A', display: 'grid', placeItems: 'center' }}
       >
-        <Check className="size-4" />
+        <Check className="size-6" strokeWidth={2.4} />
       </button>
       <button
         type="button"
-        aria-label="Против"
+        aria-label="Отклонить"
         title="Против"
         onClick={() => act('reject')}
         disabled={vote.isPending}
-        className="grid size-8 place-items-center rounded-full bg-destructive/10 text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-50"
+        style={{ width: 56, height: 44, borderRadius: 14, background: '#ECEFEC', color: '#3A4A41', display: 'grid', placeItems: 'center' }}
       >
-        <X className="size-4" />
+        <X className="size-[22px]" strokeWidth={2.2} />
       </button>
     </span>
   )
