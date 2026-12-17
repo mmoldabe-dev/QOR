@@ -45,7 +45,7 @@ func TestRiverRelaysOutboxAndPurgesSessions(t *testing.T) {
 	var purged atomic.Int64
 	client, err := jobs.New(jobs.Deps{
 		Pool: pool, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)), Outbox: store, Target: &delivered,
-		PurgeSessions: func(context.Context) error { purged.Add(1); return nil }, RelayInterval: time.Second,
+		PurgeSessions: func(context.Context) error { purged.Add(1); return nil }, MaintainProposals: func(context.Context) error { return nil }, RelayInterval: time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)

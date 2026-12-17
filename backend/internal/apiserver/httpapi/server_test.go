@@ -18,6 +18,7 @@ import (
 
 	"github.com/mmoldabe-dev/QOR/backend/internal/apiserver/httpapi"
 	identityapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/identity/app"
+	walletfake "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/adapters/fake"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/pgtest"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/wshub"
@@ -39,7 +40,7 @@ func setup(t *testing.T) *env {
 	t.Helper()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	pool := pgtest.New(t)
-	svc, err := services.NewServices(pool, identityapp.Argon2Params{MemoryKiB: 8, Time: 1, Threads: 1}, []byte("test-secret-test-secret-test-secret"))
+	svc, err := services.NewServices(pool, identityapp.Argon2Params{MemoryKiB: 8, Time: 1, Threads: 1}, []byte("test-secret-test-secret-test-secret"), walletfake.New())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -500,5 +501,113 @@ func TestWebSocketDeliversOnlyToFundMembers(t *testing.T) {
 	}
 	if msg, ok := read(strangerConn, 300*time.Millisecond); ok {
 		t.Errorf("stranger received an event of a foreign fund: %v", msg)
+	}
+}
+
+func TestProposalVotingOverHTTP(t *testing.T) {
+	e := setup(t)
+	owner, alice := e.register("owner"), e.register("alice")
+	fund := e.createFund(owner)
+	e.join(owner, alice, fund.ID)
+	// Создание ключа ещё не реализовано: подписантов и статус фонда выставляем в БД.
+	pool := e.svc.DB.Pool()
+	for _, sql := range []string{
+		"UPDATE fund_members SET frost_identifier = 1 WHERE role = 'owner'",
+		"UPDATE fund_members SET frost_identifier = 2 WHERE role = 'member'",
+		"UPDATE funds SET status = 'active'",
+	} {
+		if _, err := pool.Exec(context.Background(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.svc.Ledger.Deposit(context.Background(), fund.ID, "seed", 1_000_000); err != nil {
+		t.Fatal(err)
+	}
+
+	type proposal struct {
+		ID      uuid.UUID `json:"id"`
+		Version int       `json:"version"`
+		Status  string    `json:"status"`
+		Amount  string    `json:"amount_zat"`
+		Votes   struct {
+			Approvals  int    `json:"approvals"`
+			Eligible   int    `json:"eligible"`
+			MyDecision string `json:"my_decision"`
+		} `json:"votes"`
+	}
+	create := map[string]any{"amount_zat": "100000", "max_fee_zat": "10000", "recipient": "utest1recipient", "purpose": "Жильё", "expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)}
+	path := "/api/v1/funds/" + fund.ID.String() + "/proposals"
+
+	idemKey := key()
+	res := e.call("POST", path, create, owner, idemKey)
+	if res.status != 201 {
+		t.Fatalf("create: %d %s", res.status, res.body)
+	}
+	var p proposal
+	res.json(t, &p)
+	if p.Status != "voting" || p.Version != 1 || p.Amount != "100000" || p.Votes.Eligible != 2 {
+		t.Errorf("created = %+v", p)
+	}
+	// Повтор с тем же ключом возвращает ту же заявку, а не создаёт вторую.
+	var again proposal
+	e.call("POST", path, create, owner, idemKey).json(t, &again)
+	if again.ID != p.ID {
+		t.Errorf("replay created a second proposal: %s != %s", again.ID, p.ID)
+	}
+	if res = e.call("GET", path, nil, owner, nil); !strings.Contains(string(res.body), p.ID.String()) || strings.Count(string(res.body), `"purpose"`) != 1 {
+		t.Errorf("list: %d %s", res.status, res.body)
+	}
+
+	for name, mutate := range map[string]func(map[string]any){
+		"invalid_amount":    func(m map[string]any) { m["amount_zat"] = "0" },
+		"invalid_fee_limit": func(m map[string]any) { m["max_fee_zat"] = "9223372036854775807" },
+		"invalid_recipient": func(m map[string]any) { m["recipient"] = "bad" },
+	} {
+		body := map[string]any{}
+		for k, v := range create {
+			body[k] = v
+		}
+		mutate(body)
+		if res := e.call("POST", path, body, owner, key()); res.status != 422 || problemCode(t, res) != name {
+			t.Errorf("%s: %d %s", name, res.status, res.body)
+		}
+	}
+
+	votes := "/api/v1/proposals/" + p.ID.String() + "/votes"
+	if res := e.call("POST", votes, map[string]any{"proposal_version": 1, "decision": "approve"}, owner, key()); res.status != 422 || problemCode(t, res) != "invalid_commitment" {
+		t.Errorf("approve without commitment: %d %s", res.status, res.body)
+	}
+	if res := e.call("POST", votes, map[string]any{"proposal_version": 1, "decision": "reject", "commitment": "AQIDBA=="}, owner, key()); res.status != 422 {
+		t.Errorf("reject with commitment: %d %s", res.status, res.body)
+	}
+	approve := map[string]any{"proposal_version": 1, "decision": "approve", "commitment": "AQIDBA=="}
+	voteKey := key()
+	res = e.call("POST", votes, approve, owner, voteKey)
+	if res.status != 200 {
+		t.Fatalf("vote: %d %s", res.status, res.body)
+	}
+	res.json(t, &p)
+	if p.Votes.Approvals != 1 || p.Votes.MyDecision != "approve" {
+		t.Errorf("after vote = %+v", p)
+	}
+	if res = e.call("POST", votes, approve, owner, key()); res.status != 409 || problemCode(t, res) != "vote_already_cast" {
+		t.Errorf("second vote: %d %s", res.status, res.body)
+	}
+	if res = e.call("POST", votes, approve, owner, voteKey); res.status != 200 {
+		t.Errorf("idempotent replay: %d %s", res.status, res.body)
+	}
+	res = e.call("POST", votes, approve, alice, key())
+	if res.status != 200 {
+		t.Fatalf("second approval: %d %s", res.status, res.body)
+	}
+	res.json(t, &p)
+	if p.Status != "approved" {
+		t.Errorf("status = %s, want approved", p.Status)
+	}
+	if res = e.call("POST", "/api/v1/proposals/"+p.ID.String()+"/cancel", map[string]any{"version": 1}, owner, key()); res.status != 409 || problemCode(t, res) != "proposal_state_conflict" {
+		t.Errorf("cancel approved: %d %s", res.status, res.body)
+	}
+	if res = e.call("GET", "/api/v1/proposals/"+p.ID.String(), nil, e.register("stranger"), nil); res.status != 404 {
+		t.Errorf("stranger reads proposal: %d", res.status)
 	}
 }

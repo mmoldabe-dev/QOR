@@ -13,6 +13,8 @@ import (
 
 	"github.com/mmoldabe-dev/QOR/backend/internal/apiserver/httpapi"
 	identityapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/identity/app"
+	proposals "github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/domain"
+	walletfake "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/adapters/fake"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/config"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/jobs"
@@ -45,7 +47,12 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	svc, err := services.NewServices(pool, identityapp.DefaultArgon2, []byte(cfg.SecretKey))
+	// Клиент zcash-svc ещё не написан: заглушка допустима только при локальной разработке.
+	if cfg.AppEnv != "local" {
+		return errors.New("payment provider is not configured: the zcash-svc client is not implemented, use APP_ENV=local")
+	}
+	logger.Warn("using FakePaymentProvider: no real Zcash network")
+	svc, err := services.NewServices(pool, identityapp.DefaultArgon2, []byte(cfg.SecretKey), walletfake.New())
 	if err != nil {
 		return fmt.Errorf("build services: %w", err)
 	}
@@ -56,6 +63,13 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return fmt.Errorf("register ledger metrics: %w", err)
 	}
 	svc.Ledger.OnPosted = func(kind string) { ledgerTx.WithLabelValues(kind).Inc() }
+	proposalTx := prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "proposal_transitions_total", Help: "Proposal status transitions, by new status.",
+	}, []string{"status"})
+	if err := registry.Register(proposalTx); err != nil {
+		return fmt.Errorf("register proposal metrics: %w", err)
+	}
+	svc.Proposals.OnTransition = func(status proposals.Status) { proposalTx.WithLabelValues(string(status)).Inc() }
 
 	hub, err := wshub.New(logger, registry)
 	if err != nil {
@@ -63,6 +77,9 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	jobClient, err := jobs.New(jobs.Deps{
 		Pool: pool, Logger: logger, Outbox: svc.Outbox, Target: hub, PurgeSessions: svc.Identity.PurgeSessions,
+		MaintainProposals: func(ctx context.Context) error {
+			return errors.Join(svc.Proposals.ExpireDue(ctx), svc.Proposals.RetryInsufficient(ctx))
+		},
 	})
 	if err != nil {
 		return err

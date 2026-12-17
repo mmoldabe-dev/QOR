@@ -1,0 +1,645 @@
+// Package app содержит сценарии заявок на расход: создание, изменение, отмена, голосование.
+// Любое изменение идёт под блокировкой строки фонда: голос, отмена и резерв денег
+// выстраиваются в очередь, а победитель гонки определён однозначно.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/domain"
+	"github.com/mmoldabe-dev/QOR/backend/internal/platform/apperr"
+)
+
+const (
+	StatusFundActive = "active"
+
+	dueBatch = 100
+)
+
+// ErrInsufficientFunds возвращает Ledger.Reserve, когда свободных денег меньше резерва.
+var ErrInsufficientFunds = errors.New("insufficient funds")
+
+type Cursor struct {
+	At time.Time
+	ID uuid.UUID
+}
+
+type Page struct {
+	Items      []domain.Proposal
+	NextCursor *Cursor
+}
+
+type Due struct {
+	ID     uuid.UUID
+	FundID uuid.UUID
+}
+
+type Repository interface {
+	Insert(ctx context.Context, fundID, authorMemberID uuid.UUID, terms domain.Terms, expiresAt time.Time) (uuid.UUID, error)
+	// FundID возвращает apperr.ErrNotFound, если заявки нет.
+	FundID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Get возвращает заявку с подсчётом голосов; viewer задаёт, чей голос показать в MyDecision.
+	Get(ctx context.Context, id uuid.UUID, viewer *uuid.UUID) (domain.Proposal, error)
+	List(ctx context.Context, fundID uuid.UUID, viewer uuid.UUID, after *Cursor, limit int32) ([]domain.Proposal, error)
+	SetStatus(ctx context.Context, id uuid.UUID, status domain.Status) error
+	UpdateTerms(ctx context.Context, id uuid.UUID, terms domain.Terms) error
+	// InsertVote возвращает domain.ErrVoteAlreadyCast при повторном голосе той же версии.
+	InsertVote(ctx context.Context, proposalID uuid.UUID, version int32, memberID uuid.UUID, decision domain.Decision, commitment []byte) error
+	ListDue(ctx context.Context, limit int32) ([]Due, error)
+	FundsWithInsufficient(ctx context.Context) ([]uuid.UUID, error)
+	InsufficientIDs(ctx context.Context, fundID uuid.UUID) ([]uuid.UUID, error)
+}
+
+type Member struct {
+	ID       uuid.UUID
+	Role     string
+	IsSigner bool
+}
+
+// Members это то, что нужно от модуля участников.
+type Members interface {
+	// Require возвращает apperr.ErrNotFound, если пользователь не участник фонда.
+	Require(ctx context.Context, fundID, userID uuid.UUID) (Member, error)
+	SignerCount(ctx context.Context, fundID uuid.UUID) (int32, error)
+}
+
+type Fund struct {
+	Status    string
+	Threshold int32
+}
+
+type Funds interface {
+	Info(ctx context.Context, fundID uuid.UUID) (Fund, error)
+	// Lock берёт блокировку строки фонда до конца транзакции.
+	Lock(ctx context.Context, fundID uuid.UUID) (Fund, error)
+}
+
+type Ledger interface {
+	// Reserve идемпотентен по ключу и возвращает ErrInsufficientFunds, если денег не хватает.
+	Reserve(ctx context.Context, fundID uuid.UUID, key string, amountZat int64) error
+}
+
+// Wallet проверяет адрес получателя. Неверный адрес это domain.ErrInvalidRecipient,
+// недоступность провайдера любая другая ошибка.
+type Wallet interface {
+	ValidateAddress(ctx context.Context, address string) error
+}
+
+type Auditor interface {
+	Record(ctx context.Context, chainKey string, fundID, actor *uuid.UUID, action string, payload any) error
+}
+
+type Events interface {
+	Publish(ctx context.Context, fundID uuid.UUID, eventType string, data any, memberIDs []uuid.UUID) error
+}
+
+type Tx interface {
+	Do(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+type Service struct {
+	repo    Repository
+	members Members
+	funds   Funds
+	ledger  Ledger
+	wallet  Wallet
+	audit   Auditor
+	events  Events
+	tx      Tx
+	now     func() time.Time
+	// OnTransition вызывается после фиксации нового статуса, для метрик.
+	OnTransition func(status domain.Status)
+}
+
+func NewService(repo Repository, members Members, funds Funds, ledger Ledger, wallet Wallet, audit Auditor, events Events, tx Tx) *Service {
+	return &Service{repo: repo, members: members, funds: funds, ledger: ledger, wallet: wallet, audit: audit, events: events, tx: tx, now: time.Now}
+}
+
+type CreateInput struct {
+	Terms     domain.Terms
+	ExpiresAt time.Time
+}
+
+// UpdateInput: пустые поля не меняются.
+type UpdateInput struct {
+	Version   int32
+	AmountZat *int64
+	MaxFeeZat *int64
+	Recipient *string
+	Purpose   *string
+}
+
+type VoteInput struct {
+	Version    int32
+	Decision   domain.Decision
+	Commitment []byte
+}
+
+func reserveKey(id uuid.UUID) string { return "proposal:" + id.String() + ":reserve" }
+
+func canPropose(role string) bool { return role == "owner" || role == "admin" || role == "member" }
+
+func (s *Service) Create(ctx context.Context, actor, fundID uuid.UUID, in CreateInput) (domain.Proposal, error) {
+	member, err := s.members.Require(ctx, fundID, actor)
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	if !canPropose(member.Role) {
+		return domain.Proposal{}, apperr.ErrForbidden
+	}
+	purpose, err := domain.NormalizePurpose(in.Terms.Purpose)
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	in.Terms.Purpose = purpose
+	if err := domain.ValidateAmounts(in.Terms.AmountZat, in.Terms.MaxFeeZat); err != nil {
+		return domain.Proposal{}, err
+	}
+	if err := domain.ValidateExpiry(in.ExpiresAt, s.now()); err != nil {
+		return domain.Proposal{}, err
+	}
+	// Адрес проверяется до транзакции: внешний вызов не должен держать блокировку фонда.
+	if err := s.checkRecipient(ctx, in.Terms.Recipient); err != nil {
+		return domain.Proposal{}, err
+	}
+
+	var id uuid.UUID
+	err = s.tx.Do(ctx, func(ctx context.Context) error {
+		fund, err := s.funds.Lock(ctx, fundID)
+		if err != nil {
+			return err
+		}
+		if fund.Status != StatusFundActive {
+			return domain.ErrFundState
+		}
+		// Автор мог выйти из фонда, пока шла проверка.
+		if member, err = s.members.Require(ctx, fundID, actor); err != nil {
+			return err
+		}
+		if !canPropose(member.Role) {
+			return apperr.ErrForbidden
+		}
+		if id, err = s.repo.Insert(ctx, fundID, member.ID, in.Terms, in.ExpiresAt); err != nil {
+			return err
+		}
+		p, err := s.repo.Get(ctx, id, &member.ID)
+		if err != nil {
+			return err
+		}
+		if err := s.audit.Record(ctx, auditChain(fundID), &fundID, &actor, "proposal.created", auditTerms(p)); err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, fundID, "proposal.created", map[string]any{
+			"proposal_id": p.ID, "version": p.Version, "amount_zat": strconv.FormatInt(p.AmountZat, 10),
+			"purpose": p.Purpose, "author_member_id": p.AuthorMemberID,
+		}, nil)
+	})
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	s.notify(domain.Voting)
+	return s.Get(ctx, actor, id)
+}
+
+func (s *Service) Get(ctx context.Context, actor, id uuid.UUID) (domain.Proposal, error) {
+	fundID, err := s.repo.FundID(ctx, id)
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	member, err := s.members.Require(ctx, fundID, actor)
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	p, err := s.repo.Get(ctx, id, &member.ID)
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	if err := s.fillRoster(ctx, &p); err != nil {
+		return domain.Proposal{}, err
+	}
+	return p, nil
+}
+
+func (s *Service) List(ctx context.Context, actor, fundID uuid.UUID, after *Cursor, limit int32) (Page, error) {
+	member, err := s.members.Require(ctx, fundID, actor)
+	if err != nil {
+		return Page{}, err
+	}
+	rows, err := s.repo.List(ctx, fundID, member.ID, after, limit+1)
+	if err != nil {
+		return Page{}, err
+	}
+	page := Page{Items: rows}
+	if int32(len(rows)) > limit {
+		page.Items = rows[:limit]
+		last := page.Items[limit-1]
+		page.NextCursor = &Cursor{At: last.CreatedAt, ID: last.ID}
+	}
+	if len(page.Items) == 0 {
+		return page, nil
+	}
+	fund, err := s.funds.Info(ctx, fundID)
+	if err != nil {
+		return Page{}, err
+	}
+	eligible, err := s.members.SignerCount(ctx, fundID)
+	if err != nil {
+		return Page{}, err
+	}
+	for i := range page.Items {
+		page.Items[i].Votes.Eligible, page.Items[i].Votes.Threshold = eligible, fund.Threshold
+	}
+	return page, nil
+}
+
+// Update меняет условия заявки. Только автор, пока заявка открыта. Изменение условий
+// повышает версию и сбрасывает голоса: за новые условия голосуют заново.
+func (s *Service) Update(ctx context.Context, actor, id uuid.UUID, in UpdateInput) (domain.Proposal, error) {
+	if in.AmountZat == nil && in.MaxFeeZat == nil && in.Recipient == nil && in.Purpose == nil {
+		return domain.Proposal{}, apperr.Invalid("nothing to update")
+	}
+	if in.Purpose != nil {
+		purpose, err := domain.NormalizePurpose(*in.Purpose)
+		if err != nil {
+			return domain.Proposal{}, err
+		}
+		in.Purpose = &purpose
+	}
+	if in.Recipient != nil {
+		if err := s.checkRecipient(ctx, *in.Recipient); err != nil {
+			return domain.Proposal{}, err
+		}
+	}
+	fundID, err := s.repo.FundID(ctx, id)
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+
+	changed := false
+	err = s.tx.Do(ctx, func(ctx context.Context) error {
+		fund, err := s.funds.Lock(ctx, fundID)
+		if err != nil {
+			return err
+		}
+		member, err := s.members.Require(ctx, fundID, actor)
+		if err != nil {
+			return err
+		}
+		p, err := s.repo.Get(ctx, id, nil)
+		if err != nil {
+			return err
+		}
+		if p.AuthorMemberID != member.ID {
+			return domain.ErrNotAuthor
+		}
+		if p.Version != in.Version {
+			return domain.ErrProposalChanged
+		}
+		if !p.Status.Open() || !p.ExpiresAt.After(s.now()) {
+			return domain.ErrProposalState
+		}
+		if fund.Status != StatusFundActive {
+			return domain.ErrFundState
+		}
+		terms := domain.Terms{AmountZat: p.AmountZat, MaxFeeZat: p.MaxFeeZat, Recipient: p.Recipient, Purpose: p.Purpose}
+		next := terms
+		if in.AmountZat != nil {
+			next.AmountZat = *in.AmountZat
+		}
+		if in.MaxFeeZat != nil {
+			next.MaxFeeZat = *in.MaxFeeZat
+		}
+		if in.Recipient != nil {
+			next.Recipient = *in.Recipient
+		}
+		if in.Purpose != nil {
+			next.Purpose = *in.Purpose
+		}
+		if err := domain.ValidateAmounts(next.AmountZat, next.MaxFeeZat); err != nil {
+			return err
+		}
+		if next == terms {
+			return nil
+		}
+		if err := s.repo.UpdateTerms(ctx, id, next); err != nil {
+			return err
+		}
+		changed = true
+		p.Version++
+		p.AmountZat, p.MaxFeeZat, p.Recipient, p.Purpose = next.AmountZat, next.MaxFeeZat, next.Recipient, next.Purpose
+		if err := s.audit.Record(ctx, auditChain(fundID), &fundID, &actor, "proposal.updated", auditTerms(p)); err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, fundID, "proposal.updated", map[string]any{
+			"proposal_id": p.ID, "version": p.Version, "amount_zat": strconv.FormatInt(p.AmountZat, 10), "purpose": p.Purpose,
+		}, nil)
+	})
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	if changed {
+		s.notify(domain.Voting)
+	}
+	return s.Get(ctx, actor, id)
+}
+
+// Cancel отменяет заявку. Только автор до одобрения. Если одобрение уже прошло, отмена
+// получает конфликт, а резерв остаётся: деньги к этому моменту уже закреплены за платежом.
+func (s *Service) Cancel(ctx context.Context, actor, id uuid.UUID, version int32) (domain.Proposal, error) {
+	fundID, err := s.repo.FundID(ctx, id)
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	err = s.tx.Do(ctx, func(ctx context.Context) error {
+		if _, err := s.funds.Lock(ctx, fundID); err != nil {
+			return err
+		}
+		member, err := s.members.Require(ctx, fundID, actor)
+		if err != nil {
+			return err
+		}
+		p, err := s.repo.Get(ctx, id, nil)
+		if err != nil {
+			return err
+		}
+		if p.AuthorMemberID != member.ID {
+			return domain.ErrNotAuthor
+		}
+		if p.Version != version {
+			return domain.ErrProposalChanged
+		}
+		if !p.Status.Open() {
+			return domain.ErrProposalState
+		}
+		return s.transition(ctx, p, domain.Cancelled, &actor, "proposal.cancelled", "proposal.cancelled")
+	})
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	s.notify(domain.Cancelled)
+	return s.Get(ctx, actor, id)
+}
+
+// Vote принимает голос. По достижении порога сумма резервируется в том же коммите.
+func (s *Service) Vote(ctx context.Context, actor, id uuid.UUID, in VoteInput) (domain.Proposal, error) {
+	if !in.Decision.Valid() || (in.Decision == domain.Approve) != (len(in.Commitment) > 0) {
+		return domain.Proposal{}, domain.ErrInvalidCommit
+	}
+	fundID, err := s.repo.FundID(ctx, id)
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+
+	var final domain.Status
+	err = s.tx.Do(ctx, func(ctx context.Context) error {
+		fund, err := s.funds.Lock(ctx, fundID)
+		if err != nil {
+			return err
+		}
+		member, err := s.members.Require(ctx, fundID, actor)
+		if err != nil {
+			return err
+		}
+		if !member.IsSigner {
+			return domain.ErrNotSigner
+		}
+		p, err := s.repo.Get(ctx, id, &member.ID)
+		if err != nil {
+			return err
+		}
+		if p.Version != in.Version {
+			return domain.ErrProposalChanged
+		}
+		if p.Votes.MyDecision != nil {
+			return domain.ErrVoteAlreadyCast
+		}
+		if p.Status != domain.Voting || !p.ExpiresAt.After(s.now()) {
+			return domain.ErrProposalState
+		}
+		if fund.Status != StatusFundActive {
+			return domain.ErrFundState
+		}
+		var commitment []byte
+		if in.Decision == domain.Approve {
+			commitment = in.Commitment
+		}
+		if err := s.repo.InsertVote(ctx, id, p.Version, member.ID, in.Decision, commitment); err != nil {
+			return err
+		}
+		if err := s.audit.Record(ctx, auditChain(fundID), &fundID, &actor, "vote.cast",
+			map[string]any{"proposal_id": id, "member_id": member.ID, "decision": in.Decision, "proposal_version": p.Version}); err != nil {
+			return err
+		}
+		if err := s.events.Publish(ctx, fundID, "vote.cast", map[string]any{
+			"proposal_id": id, "member_id": member.ID, "decision": in.Decision, "proposal_version": p.Version,
+		}, nil); err != nil {
+			return err
+		}
+
+		if in.Decision == domain.Approve {
+			p.Votes.Approvals++
+		} else {
+			p.Votes.Rejections++
+		}
+		eligible, err := s.members.SignerCount(ctx, fundID)
+		if err != nil {
+			return err
+		}
+		switch domain.Tally(p.Votes.Approvals, p.Votes.Rejections, eligible, fund.Threshold) {
+		case domain.Reached:
+			final, err = s.reserve(ctx, p, &actor)
+		case domain.Unreachable:
+			final = domain.Rejected
+			err = s.transition(ctx, p, domain.Rejected, &actor, "proposal.rejected", "proposal.rejected")
+		}
+		return err
+	})
+	if err != nil {
+		return domain.Proposal{}, err
+	}
+	if final != "" {
+		s.notify(final)
+	}
+	return s.Get(ctx, actor, id)
+}
+
+// reserve резервирует сумму с максимальной комиссией. Нехватка денег не отменяет голоса:
+// заявка уходит в insufficient_funds и ждёт пополнения.
+func (s *Service) reserve(ctx context.Context, p domain.Proposal, actor *uuid.UUID) (domain.Status, error) {
+	err := s.ledger.Reserve(ctx, p.FundID, reserveKey(p.ID), p.Reserved())
+	switch {
+	case err == nil:
+		return domain.Approved, s.transition(ctx, p, domain.Approved, actor, "proposal.approved", "proposal.approved")
+	case errors.Is(err, ErrInsufficientFunds):
+		if p.Status == domain.InsufficientFunds {
+			return domain.InsufficientFunds, nil
+		}
+		return domain.InsufficientFunds, s.transition(ctx, p, domain.InsufficientFunds, actor, "proposal.insufficient_funds", "")
+	}
+	return "", fmt.Errorf("reserve proposal %s: %w", p.ID, err)
+}
+
+// transition меняет статус, пишет аудит и, если задан eventType, событие.
+func (s *Service) transition(ctx context.Context, p domain.Proposal, status domain.Status, actor *uuid.UUID, action, eventType string) error {
+	if err := s.repo.SetStatus(ctx, p.ID, status); err != nil {
+		return err
+	}
+	fundID := p.FundID
+	if err := s.audit.Record(ctx, auditChain(fundID), &fundID, actor, action, map[string]any{"proposal_id": p.ID, "version": p.Version}); err != nil {
+		return err
+	}
+	if eventType == "" {
+		return nil
+	}
+	return s.events.Publish(ctx, fundID, eventType, map[string]any{
+		"proposal_id": p.ID, "amount_zat": strconv.FormatInt(p.AmountZat, 10), "purpose": p.Purpose,
+	}, nil)
+}
+
+// ExpireDue закрывает заявки, у которых вышел срок голосования.
+func (s *Service) ExpireDue(ctx context.Context) error {
+	var errs []error
+	for {
+		due, err := s.repo.ListDue(ctx, dueBatch)
+		if err != nil {
+			return err
+		}
+		expired := 0
+		for _, d := range due {
+			ok, err := s.expireOne(ctx, d)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("expire proposal %s: %w", d.ID, err))
+				continue
+			}
+			if ok {
+				expired++
+			}
+		}
+		// Заявки с ошибкой остаются в выборке, поэтому выходим, если за круг ничего не закрыто.
+		if len(due) < dueBatch || expired == 0 {
+			return errors.Join(errs...)
+		}
+	}
+}
+
+func (s *Service) expireOne(ctx context.Context, d Due) (bool, error) {
+	done := false
+	err := s.tx.Do(ctx, func(ctx context.Context) error {
+		if _, err := s.funds.Lock(ctx, d.FundID); err != nil {
+			return err
+		}
+		p, err := s.repo.Get(ctx, d.ID, nil)
+		if err != nil {
+			return err
+		}
+		// Пока ждали блокировку, заявку могли одобрить, отменить или продлить изменением.
+		if !p.Status.Open() || p.ExpiresAt.After(s.now()) {
+			return nil
+		}
+		done = true
+		return s.transition(ctx, p, domain.Expired, nil, "proposal.expired", "proposal.expired")
+	})
+	if err == nil && done {
+		s.notify(domain.Expired)
+	}
+	return done, err
+}
+
+// RetryInsufficient повторяет резерв для заявок, ждавших денег. Вызывается по таймеру и
+// после поступления денег. Заявки обрабатываются от старых к новым.
+func (s *Service) RetryInsufficient(ctx context.Context) error {
+	funds, err := s.repo.FundsWithInsufficient(ctx)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, fundID := range funds {
+		if err := s.retryFund(ctx, fundID); err != nil {
+			errs = append(errs, fmt.Errorf("retry fund %s: %w", fundID, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Service) retryFund(ctx context.Context, fundID uuid.UUID) error {
+	var approved int
+	err := s.tx.Do(ctx, func(ctx context.Context) error {
+		approved = 0
+		if _, err := s.funds.Lock(ctx, fundID); err != nil {
+			return err
+		}
+		ids, err := s.repo.InsufficientIDs(ctx, fundID)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			p, err := s.repo.Get(ctx, id, nil)
+			if err != nil {
+				return err
+			}
+			if p.Status != domain.InsufficientFunds || !p.ExpiresAt.After(s.now()) {
+				continue
+			}
+			status, err := s.reserve(ctx, p, nil)
+			if err != nil {
+				return err
+			}
+			if status == domain.Approved {
+				approved++
+			}
+		}
+		return nil
+	})
+	if err == nil {
+		for range approved {
+			s.notify(domain.Approved)
+		}
+	}
+	return err
+}
+
+func (s *Service) checkRecipient(ctx context.Context, address string) error {
+	err := s.wallet.ValidateAddress(ctx, address)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, domain.ErrInvalidRecipient):
+		return domain.ErrInvalidRecipient
+	}
+	return fmt.Errorf("validate recipient: %w", err)
+}
+
+// fillRoster дополняет сводку голосов числом голосующих и порогом фонда.
+func (s *Service) fillRoster(ctx context.Context, p *domain.Proposal) error {
+	fund, err := s.funds.Info(ctx, p.FundID)
+	if err != nil {
+		return err
+	}
+	eligible, err := s.members.SignerCount(ctx, p.FundID)
+	if err != nil {
+		return err
+	}
+	p.Votes.Eligible, p.Votes.Threshold = eligible, fund.Threshold
+	return nil
+}
+
+func (s *Service) notify(status domain.Status) {
+	if s.OnTransition != nil {
+		s.OnTransition(status)
+	}
+}
+
+func auditChain(fundID uuid.UUID) string { return "fund:" + fundID.String() }
+
+func auditTerms(p domain.Proposal) map[string]any {
+	return map[string]any{
+		"proposal_id": p.ID, "version": p.Version, "amount_zat": strconv.FormatInt(p.AmountZat, 10),
+		"max_fee_zat": strconv.FormatInt(p.MaxFeeZat, 10), "recipient": p.Recipient, "purpose": p.Purpose,
+	}
+}

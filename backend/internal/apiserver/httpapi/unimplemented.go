@@ -24,14 +24,6 @@ func (unimplemented) StartKeygen(context.Context, api.StartKeygenRequestObject) 
 	return nil, errNotImplemented
 }
 
-func (unimplemented) ListProposals(context.Context, api.ListProposalsRequestObject) (api.ListProposalsResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) CreateProposal(context.Context, api.CreateProposalRequestObject) (api.CreateProposalResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 func (unimplemented) ListFundTransactions(context.Context, api.ListFundTransactionsRequestObject) (api.ListFundTransactionsResponseObject, error) {
 	return nil, errNotImplemented
 }
@@ -49,22 +41,6 @@ func (unimplemented) SubmitKeygenRound1(context.Context, api.SubmitKeygenRound1R
 }
 
 func (unimplemented) SubmitKeygenRound2(context.Context, api.SubmitKeygenRound2RequestObject) (api.SubmitKeygenRound2ResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) GetProposal(context.Context, api.GetProposalRequestObject) (api.GetProposalResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) UpdateProposal(context.Context, api.UpdateProposalRequestObject) (api.UpdateProposalResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) CancelProposal(context.Context, api.CancelProposalRequestObject) (api.CancelProposalResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (unimplemented) CastVote(context.Context, api.CastVoteRequestObject) (api.CastVoteResponseObject, error) {
 	return nil, errNotImplemented
 }
 

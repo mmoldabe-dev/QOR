@@ -138,3 +138,11 @@ func (r *Repository) LockInviteKey(ctx context.Context, tokenHash []byte) error 
 	}
 	return nil
 }
+
+func (r *Repository) CountSigners(ctx context.Context, fundID uuid.UUID) (int32, error) {
+	n, err := r.q(ctx).CountSigners(ctx, fundID)
+	if err != nil {
+		return 0, fmt.Errorf("count signers: %w", err)
+	}
+	return n, nil
+}

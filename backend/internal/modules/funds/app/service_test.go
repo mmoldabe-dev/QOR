@@ -14,6 +14,7 @@ import (
 	"github.com/mmoldabe-dev/QOR/backend/internal/modules/funds/domain"
 	identityapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/identity/app"
 	membership "github.com/mmoldabe-dev/QOR/backend/internal/modules/membership/domain"
+	walletfake "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/adapters/fake"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/apperr"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/pgtest"
 	"github.com/mmoldabe-dev/QOR/backend/internal/services"
@@ -25,7 +26,7 @@ var ctx = context.Background()
 
 func setup(t *testing.T) *services.Services {
 	t.Helper()
-	svc, err := services.NewServices(pgtest.New(t), identityapp.Argon2Params{MemoryKiB: 8, Time: 1, Threads: 1}, []byte("test-secret-test-secret-test-secret"))
+	svc, err := services.NewServices(pgtest.New(t), identityapp.Argon2Params{MemoryKiB: 8, Time: 1, Threads: 1}, []byte("test-secret-test-secret-test-secret"), walletfake.New())
 	if err != nil {
 		t.Fatal(err)
 	}

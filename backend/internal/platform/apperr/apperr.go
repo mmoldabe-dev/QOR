@@ -15,6 +15,8 @@ const (
 	Gone
 	RateLimited
 	NotImplemented
+	Unprocessable
+	Unavailable
 )
 
 type Error struct {

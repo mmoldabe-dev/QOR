@@ -12,22 +12,26 @@ import (
 	ledgerapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/ledger/app"
 	membershippg "github.com/mmoldabe-dev/QOR/backend/internal/modules/membership/adapters/postgres"
 	membershipapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/membership/app"
+	proposalspg "github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/adapters/postgres"
+	proposalsapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/app"
+	walletdomain "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/domain"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/db"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/outbox"
 )
 
 // Services это собранные сценарии всех модулей. Модули не знают друг друга: связи заданы здесь.
 type Services struct {
-	DB       *db.DB
-	Audit    *audit.Service
-	Outbox   *outbox.Store
-	Identity *identityapp.Service
-	Funds    *fundsapp.Service
-	Members  *membershipapp.Service
-	Ledger   *ledgerapp.Service
+	DB        *db.DB
+	Audit     *audit.Service
+	Outbox    *outbox.Store
+	Identity  *identityapp.Service
+	Funds     *fundsapp.Service
+	Members   *membershipapp.Service
+	Ledger    *ledgerapp.Service
+	Proposals *proposalsapp.Service
 }
 
-func NewServices(pool *pgxpool.Pool, hasher identityapp.Argon2Params, secret []byte) (*Services, error) {
+func NewServices(pool *pgxpool.Pool, hasher identityapp.Argon2Params, secret []byte, provider walletdomain.PaymentProvider) (*Services, error) {
 	database := db.New(pool)
 	auditSvc := audit.New(database)
 	events := outbox.NewStore(database)
@@ -40,5 +44,7 @@ func NewServices(pool *pgxpool.Pool, hasher identityapp.Argon2Params, secret []b
 	if err != nil {
 		return nil, err
 	}
-	return &Services{DB: database, Audit: auditSvc, Outbox: events, Identity: identitySvc, Funds: fundsSvc, Members: members, Ledger: ledgerSvc}, nil
+	proposalsSvc := proposalsapp.NewService(proposalspg.NewRepository(database), proposalMembers{members}, proposalFunds{fundRepo},
+		proposalLedger{ledgerSvc}, proposalWallet{provider}, auditSvc, events, database)
+	return &Services{DB: database, Audit: auditSvc, Outbox: events, Identity: identitySvc, Funds: fundsSvc, Members: members, Ledger: ledgerSvc, Proposals: proposalsSvc}, nil
 }

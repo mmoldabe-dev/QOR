@@ -53,13 +53,31 @@ func (w *PurgeSessionsWorker) Work(ctx context.Context, _ *river.Job[PurgeSessio
 	return w.Purge(ctx)
 }
 
+type MaintainProposalsArgs struct{}
+
+func (MaintainProposalsArgs) Kind() string { return "maintain_proposals" }
+
+type MaintainProposalsWorker struct {
+	river.WorkerDefaults[MaintainProposalsArgs]
+	Maintain func(ctx context.Context) error
+}
+
+// Work закрывает заявки с истёкшим сроком и повторяет резерв для ждавших денег.
+func (w *MaintainProposalsWorker) Work(ctx context.Context, _ *river.Job[MaintainProposalsArgs]) error {
+	return w.Maintain(ctx)
+}
+
+const proposalsInterval = 30 * time.Second
+
 type Deps struct {
 	Pool          *pgxpool.Pool
 	Logger        *slog.Logger
 	Outbox        *outbox.Store
 	Target        outbox.Deliverer
 	PurgeSessions func(ctx context.Context) error
-	RelayInterval time.Duration
+	// MaintainProposals закрывает просроченные заявки и повторяет резерв.
+	MaintainProposals func(ctx context.Context) error
+	RelayInterval     time.Duration
 }
 
 // New создаёт клиент river. Таблицы river должны быть уже созданы миграцией.
@@ -67,6 +85,7 @@ func New(deps Deps) (*river.Client[pgx.Tx], error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &RelayWorker{Store: deps.Outbox, Target: deps.Target})
 	river.AddWorker(workers, &PurgeSessionsWorker{Purge: deps.PurgeSessions})
+	river.AddWorker(workers, &MaintainProposalsWorker{Maintain: deps.MaintainProposals})
 
 	// river не принимает уникальность короче секунды, поэтому и интервал не короче.
 	interval := max(deps.RelayInterval, time.Second)
@@ -82,6 +101,10 @@ func New(deps Deps) (*river.Client[pgx.Tx], error) {
 			river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
 				func() (river.JobArgs, *river.InsertOpts) { return PurgeSessionsArgs{}, nil },
 				&river.PeriodicJobOpts{RunOnStart: true}),
+			river.NewPeriodicJob(river.PeriodicInterval(proposalsInterval),
+				func() (river.JobArgs, *river.InsertOpts) {
+					return MaintainProposalsArgs{}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByPeriod: proposalsInterval}}
+				}, &river.PeriodicJobOpts{RunOnStart: true}),
 		},
 	})
 	if err != nil {
