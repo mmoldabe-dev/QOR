@@ -1,5 +1,6 @@
 import { http, HttpResponse, delay, ws } from 'msw'
-import type { HttpHandler, PathParams } from 'msw'
+import type { AnyHandler, PathParams } from 'msw'
+import type { components } from '../types.gen'
 import type { Problem } from '../errors'
 import { mockState, IDS } from './data'
 
@@ -13,7 +14,10 @@ const BROADCAST_URL = '/api/v1/ws'
 const fundWs = ws.link(BROADCAST_URL)
 
 function problem(status: number, code: string, title: string, detail?: string): HttpResponse<Problem> {
-  return HttpResponse.json({ type: 'about:blank', title, status, code, detail }, { status, headers: { 'Content-Type': 'application/problem+json' } }) as HttpResponse<Problem>
+  return HttpResponse.json(
+    { type: 'about:blank', title, status, code, detail },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  )
 }
 
 function uuid(): string {
@@ -32,7 +36,7 @@ function nowIso(): string {
 
 function emit(type: string, fundId: string, data: Record<string, unknown>): void {
   try {
-    fundWs.broadcast({ id: uuid(), type, fund_id: fundId, occurred_at: nowIso(), data })
+    fundWs.broadcast(JSON.stringify({ id: uuid(), type, fund_id: fundId, occurred_at: nowIso(), data }))
   } catch {
     // Нет подключённых клиентов — событие не теряется для REST-ответов.
   }
@@ -63,7 +67,7 @@ function meMember() {
 }
 
 const handlers = [
-  fundWs.connection(() => {
+  fundWs.addEventListener('connection', () => {
     // Просто принимаем соединение; события уходят через emit().
   }),
   csrfGuard,
@@ -107,13 +111,13 @@ const handlers = [
     await delay(200)
     const body = (await request.json()) as { name?: string; threshold?: number; type?: string; ends_at?: string }
     if (!body.name || !body.threshold || body.threshold < 2) return problem(400, 'invalid_request', 'Bad Request')
-    const newFund = {
+    const newFund: components['schemas']['Fund'] = {
       id: uuid(),
       name: body.name,
-      type: body.type ?? 'permanent',
-      status: 'keygen' as const,
+      type: body.type === 'temporary' ? 'temporary' : body.type === 'family' ? 'family' : 'permanent',
+      status: 'keygen',
       threshold: body.threshold,
-      my_role: 'owner' as const,
+      my_role: 'owner',
       created_at: nowIso(),
       ends_at: body.ends_at,
     }
@@ -168,7 +172,7 @@ const handlers = [
     return HttpResponse.json({ fund_id: invite.fund_id, member }, { status: 201 })
   }),
 
-  http.get('/api/v1/funds/:fund_id/members', ({ params }) =>
+  http.get('/api/v1/funds/:fund_id/members', () =>
     HttpResponse.json({ items: mockState.members, next_cursor: undefined }),
   ),
 
@@ -206,7 +210,7 @@ const handlers = [
     return session ? HttpResponse.json(session) : problem(404, 'not_found', 'Not Found')
   }),
 
-  http.post('/api/v1/keygen/:keygen_session_id/round1', async ({ request, params }) => {
+  http.post('/api/v1/keygen/:keygen_session_id/round1', ({ request, params }) => {
     if (!requireIdempotency(request)) return problem(400, 'invalid_request', 'Bad Request', 'Нужен Idempotency-Key')
     const session = mockState.keygenSessions.find((s) => s.id === params['keygen_session_id'])
     if (!session) return problem(404, 'not_found', 'Not Found')
@@ -221,7 +225,7 @@ const handlers = [
     return HttpResponse.json(session)
   }),
 
-  http.post('/api/v1/keygen/:keygen_session_id/round2', async ({ request, params }) => {
+  http.post('/api/v1/keygen/:keygen_session_id/round2', ({ request, params }) => {
     if (!requireIdempotency(request)) return problem(400, 'invalid_request', 'Bad Request', 'Нужен Idempotency-Key')
     const session = mockState.keygenSessions.find((s) => s.id === params['keygen_session_id'])
     if (!session) return problem(404, 'not_found', 'Not Found')
@@ -236,7 +240,7 @@ const handlers = [
     return HttpResponse.json(session)
   }),
 
-  http.post('/api/v1/keygen/:keygen_session_id/finalize', async ({ request, params }) => {
+  http.post('/api/v1/keygen/:keygen_session_id/finalize', ({ request, params }) => {
     if (!requireIdempotency(request)) return problem(400, 'invalid_request', 'Bad Request', 'Нужен Idempotency-Key')
     const session = mockState.keygenSessions.find((s) => s.id === params['keygen_session_id'])
     if (!session) return problem(404, 'not_found', 'Not Found')
@@ -264,7 +268,7 @@ const handlers = [
     return HttpResponse.json({ network: 'testnet', address })
   }),
 
-  http.get('/api/v1/funds/:fund_id/transactions', ({ params }) =>
+  http.get('/api/v1/funds/:fund_id/transactions', () =>
     HttpResponse.json({ items: mockState.transactions, next_cursor: undefined }),
   ),
 
@@ -384,7 +388,7 @@ const handlers = [
         proposal_id: proposal.id,
         proposal_version: proposal.version,
         status: 'collecting_commitments',
-        signer_member_ids: [me.id, ...mockState.members.filter((m) => m.is_signer && m.id !== me.id)].slice(0, 2).map((m) => m.id),
+        signer_member_ids: [me.id, ...mockState.members.filter((m) => m.is_signer && m.id !== me.id).map((m) => m.id)].slice(0, 2),
         deadline: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
         intent: {
           network: 'testnet' as const,
@@ -475,6 +479,6 @@ const handlers = [
     }
     return HttpResponse.json(session)
   }),
-] satisfies HttpHandler[]
+] satisfies AnyHandler[]
 
 export const mswHandlers = handlers

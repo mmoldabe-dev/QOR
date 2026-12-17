@@ -1,4 +1,4 @@
-import { formatZatAmount } from '../../lib/money'
+import { formatZatAmount, formatZec } from '../../lib/money'
 import { cn } from '../../lib/utils'
 
 export interface AmountProps {
@@ -19,7 +19,8 @@ const sizeClass = {
 
 /** Компонент суммы: форматирование строго из zatoshi, tabular-nums. */
 export function Amount({ zat, withUnit = true, size = 'md', className }: AmountProps) {
-  return (
-    <span className={cn('tabular', sizeClass[size], className)}>{formatZatAmount(zat, { trimTrailingZeros: true })}</span>
-  )
+  const text = withUnit
+    ? formatZatAmount(zat, { trimTrailingZeros: true })
+    : formatZec(zat, { trimTrailingZeros: true })
+  return <span className={cn('tabular', sizeClass[size], className)}>{text}</span>
 }

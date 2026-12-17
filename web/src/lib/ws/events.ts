@@ -1,5 +1,3 @@
-import type { components } from '../../api/types.gen'
-
 /** Типы событий из api/events/envelope.schema.json. */
 export type FundEventType =
   | 'deposit.confirmed'
@@ -68,8 +66,10 @@ export function describeEvent(event: FundEvent): string {
       return typeof data['name'] === 'string' ? `${data['name']} присоединился к фонду` : 'Новый участник'
     case 'member.left':
       return 'Участник покинул фонд'
-    case 'keygen.round_ready':
-      return `Раунд ${String(data['round'] ?? '')} создания ключа готов`
+    case 'keygen.round_ready': {
+      const round = typeof data['round'] === 'number' ? data['round'] : ''
+      return round === '' ? 'Раунд создания ключа готов' : `Раунд ${round} создания ключа готов`
+    }
     case 'keygen.completed':
       return 'Ключ фонда создан'
     case 'deposit.detected':
@@ -109,18 +109,6 @@ const FUNDS: QueryKeyFilter = ['funds']
 const MEMBERS: QueryKeyFilter = ['members']
 const PROPOSALS: QueryKeyFilter = ['proposals']
 
-function fundKeys(fundId: string): QueryKeyFilter[] {
-  return [
-    [FUNDS],
-    ['fund', fundId],
-    [MEMBERS, fundId],
-    BALANCE,
-    TRANSACTIONS,
-    PROPOSALS,
-    ['feed', fundId],
-  ]
-}
-
 /**
  * Какие запросы устаревают от события. Ключи соответствуют queryOptions из api/queries.ts.
  * Данные события берём из схем api/events/<type>.schema.json.
@@ -131,7 +119,7 @@ export function queryKeysToInvalidate(event: FundEvent): QueryKeyFilter[] {
   switch (event.type) {
     case 'member.joined':
     case 'member.left':
-      return [[FUNDS], ['fund', event.fund_id], [MEMBERS, event.fund_id], ['feed', event.fund_id]]
+      return [[FUNDS], ['fund', event.fund_id], [...MEMBERS, event.fund_id], ['feed', event.fund_id]]
     case 'keygen.round_ready':
       return [
         ['keygen', typeof data['keygen_session_id'] === 'string' ? data['keygen_session_id'] : '*'],

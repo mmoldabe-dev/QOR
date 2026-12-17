@@ -19,10 +19,10 @@ export const api = createClient<paths>({ baseUrl: API_BASE })
 api.use(csrfMiddleware)
 
 /** Достаёт данные или бросает ApiError из Problem (RFC 9457). */
-export async function unwrap<T>(
+export function unwrap<T>(
   result: { data?: T; error?: unknown; response: Response },
   where: string,
-): Promise<T> {
+): T {
   const { data, error, response } = result
   if (error !== undefined && error !== null) {
     throw new ApiError(error as Problem, response.status)

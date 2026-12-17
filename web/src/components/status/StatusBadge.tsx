@@ -10,12 +10,13 @@ import {
   type KeygenStatus,
   type ProposalStatus,
   type SigningStatus,
+  type Tone,
 } from '../../lib/statuses'
 
-type MetaMap = Record<string, { label: string; tone: import('../../lib/statuses').Tone }>
+type MetaMap = Record<string, { label: string; tone: Tone }>
 
 function StatusBadge({ meta, status }: { meta: MetaMap; status: string }) {
-  const current = meta[status] ?? { label: status, tone: 'neutral' as const }
+  const current = meta[status] ?? { label: status, tone: 'muted' as const }
   return <ToneBadge tone={current.tone}>{current.label}</ToneBadge>
 }
 

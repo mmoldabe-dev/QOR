@@ -35,7 +35,7 @@ describe('queryKeysToInvalidate', () => {
 
   it('signing.package_ready инвалидирует сессию подписи', () => {
     const keys = queryKeysToInvalidate(
-      event('signing.package_ready', { signing_session_id: 's-1', proposal_id: 'p-1', deadline: '2026-12-16T13:00:00Z' }),
+      event('signing.package_ready', { signing_session_id: 's-1', proposal_id: 'p-1', deadline: '2026-12-16T13:00:00Z' })!,
     )
     expect(keys).toContainEqual(['signing', 's-1'])
     expect(keys).toContainEqual(['proposal', 'p-1'])
