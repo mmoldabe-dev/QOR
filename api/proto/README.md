@@ -1,0 +1,71 @@
+# Контракт api <-> zcash-svc (v0)
+
+Сервис описан в `zcash/v1/zcash.proto`, причины ошибок в `zcash/v1/errors.proto`. Это черновик: форматы байтов подтверждаются спайком FROST.
+
+## Команды
+
+Из каталога `api/proto`:
+
+```
+buf lint
+buf breaking --against '../../.git#branch=main,subdir=api/proto'
+buf generate
+```
+
+`buf generate` пишет Go-код в `backend/internal/gen/zcash/v1`. Нужны `protoc-gen-go` и `protoc-gen-go-grpc`.
+
+## Порядок вызовов
+
+1. Все участники прислали одинаковый `group_public_package`: api вызывает `RegisterFundWallet`, сохраняет `ufvk` и `birthday_height`.
+2. api держит один поток `WatchTransactions` и сохраняет `cursor` вместе с обработкой события.
+3. Набран порог, деньги зарезервированы: `BuildSigningPackage`.
+4. Подписи собраны: `AggregateAndBroadcast`.
+5. Подписи не собраны к дедлайну: `CancelSigningPackage`, затем новый `BuildSigningPackage` с новым `request_id` и свежими commitments. Пока отмена не прошла успешно, новый пакет собирать нельзя.
+
+Резерв возвращается только после успешного `CancelSigningPackage` или состояния `FAILED`. Таймаут и `UNAVAILABLE` у `AggregateAndBroadcast` не значат, что деньги не ушли: запрос повторяют с тем же `request_id`.
+
+## Байты
+
+Для api все эти поля непрозрачны: base64 из OpenAPI декодируется и передаётся дальше без изменений. Первый байт каждого формата, кроме `identifier`, это версия, сейчас `1`.
+
+| Поле | Кто создаёт | Содержимое |
+| --- | --- | --- |
+| `identifier` (OpenAPI) | api | `frost_identifier` одним байтом, от 1 до 255 |
+| `group_public_package` | signer-wasm | публичный пакет FROST и части ключа просмотра `ak`, `nk`, `rivk` |
+| `commitment` | signer-wasm | 16 независимых commitments |
+| `package` | zcash-svc | для каждой траты: commitments подписантов и рандомизатор |
+| `verification_payload` | zcash-svc | транзакция в формате PCZT, по ней браузер проверяет получателя, сумму и комиссию |
+| `signature_share` | signer-wasm | по одной доле подписи на каждую трату |
+
+Почему commitments 16: каждая потраченная нота требует своей подписи и своих nonces, а при голосовании число нот ещё неизвестно. Отсюда предел: не больше 16 нот в одной транзакции, иначе `TOO_MANY_NOTES`.
+
+`group_public_package` содержит ключ просмотра, поэтому его нельзя логировать.
+
+## Комиссия
+
+По ZIP 317 (Revision 2, ZIP 2009) это 1000 zatoshi за действие, минимум два действия. В testnet правило действует с блока 4 465 026, до него было 5000. Обычный платёж с одной-двумя нотами стоит 2000, с 16 нотами 16 000. Число не зашивать в код: брать `fee_zat` из ответа. `max_fee_zat` это предел, под который api резервирует деньги. Если его не хватает, вернётся `FEE_LIMIT_EXCEEDED`.
+
+## Ошибки
+
+К статусу прикладывается `ErrorDetail`. Код gRPC для каждой причины указан в `errors.proto`. Повторять с тем же `request_id` имеет смысл только `UNAVAILABLE` и `DEADLINE_EXCEEDED`.
+
+| `reason` | Ошибка порта `PaymentProvider` |
+| --- | --- |
+| `INVALID_ADDRESS` | `ErrInvalidAddress` |
+| `INVALID_SIGNATURE_SHARE` | `ErrInvalidShare` |
+| `INVALID_INPUT`, `INVALID_COMMITMENT` | `ErrInvalidInput` |
+| `*_NOT_FOUND` | `ErrNotFound` |
+| `REQUEST_CONFLICT` | `ErrConflict` |
+| `INSUFFICIENT_FUNDS` | `ErrInsufficientFunds` |
+| остальные | в порту пока нет |
+
+## Что нужно изменить в порту `PaymentProvider`
+
+- `RegisterFundWalletRequest`: добавить порог и подписантов (`member_id`, `frost_identifier`), в ответ `ufvk` и `birthday_height`.
+- `BuildSigningPackageRequest`: добавить `MaxFee`.
+- `SigningPackage`: вместо `Randomizer` нужны `VerificationPayload` и `ExpiryHeight`. Рандомизаторы лежат внутри `package`.
+- Новый метод `CancelSigningPackage`.
+- `WatchTransactions`: принимать `cursor`. В событие добавить `Cursor`, `OutputIndex`, `Fee` и причину отказа.
+- `TransactionEvent.Amount` исходящей транзакции в `FakePaymentProvider` включает комиссию, здесь она отдельно в `fee_zat`.
+- `Balance`: добавить сдачу в пути (`pending_change_zat`), иначе сверка покажет ложное расхождение, пока платёж не подтверждён.
+- `chain_transactions` из ТЗ уникальна по `(fund_id, txid)`, но в одной транзакции может быть несколько пополнений фонда: нужен ещё `output_index`.

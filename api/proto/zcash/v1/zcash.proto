@@ -1,0 +1,221 @@
+syntax = "proto3";
+
+// Контракт api <-> zcash-svc. Форматы байтов, ошибки и порядок вызовов: api/proto/README.md.
+package zcash.v1;
+
+option go_package = "github.com/mmoldabe-dev/QOR/backend/internal/gen/zcash/v1;zcashv1";
+
+// Суммы везде в zatoshi. txid это 64 hex-символа в нижнем регистре, как в обозревателях.
+// request_id уникален в пределах метода. Повтор с теми же данными возвращает прежний
+// ответ, повтор с другими данными даёт ERROR_REASON_REQUEST_CONFLICT.
+service ZcashService {
+  // Создаёт кошелёк фонда по результату DKG и начинает следить за ним.
+  rpc RegisterFundWallet(RegisterFundWalletRequest) returns (RegisterFundWalletResponse);
+  // Постоянный адрес пополнения участника. Он выводится из ключа фонда и member_id,
+  // поэтому не меняется после восстановления сервиса. Участник может не быть подписантом.
+  rpc GetMemberAddress(GetMemberAddressRequest) returns (GetMemberAddressResponse);
+  rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse);
+  // События всех фондов, доставка минимум один раз. После обрыва клиент передаёт
+  // последний обработанный cursor и получает всё, что пропустил.
+  rpc WatchTransactions(WatchTransactionsRequest) returns (stream WatchTransactionsResponse);
+  rpc ValidateAddress(ValidateAddressRequest) returns (ValidateAddressResponse);
+
+  // Выбирает ноты, собирает транзакцию и резервирует эти ноты за пакетом.
+  rpc BuildSigningPackage(BuildSigningPackageRequest) returns (BuildSigningPackageResponse);
+  // Отменяет пакет и освобождает ноты. После успеха пакет уже нельзя отправить.
+  // Если отправка могла начаться, вернёт ERROR_REASON_PACKAGE_ALREADY_SUBMITTED.
+  rpc CancelSigningPackage(CancelSigningPackageRequest) returns (CancelSigningPackageResponse);
+  // Склеивает подписи, проверяет результат и отправляет транзакцию. Готовая транзакция
+  // сохраняется до отправки, поэтому повтор после сбоя отправляет её же, а не новую.
+  rpc AggregateAndBroadcast(AggregateAndBroadcastRequest) returns (AggregateAndBroadcastResponse);
+  rpc GetTransactionStatus(GetTransactionStatusRequest) returns (GetTransactionStatusResponse);
+}
+
+message FundSigner {
+  string member_id = 1;
+  // Совпадает с fund_members.frost_identifier, от 1 до 255.
+  uint32 frost_identifier = 2;
+}
+
+message RegisterFundWalletRequest {
+  string request_id = 1;
+  string fund_id = 2;
+  // group_public_package из OpenAPI без изменений.
+  bytes group_public_package = 3;
+  uint32 threshold = 4;
+  repeated FundSigner signers = 5;
+  // Высота, с которой искать транзакции. Не задана для нового фонда, при восстановлении
+  // передаётся значение из первого ответа.
+  optional uint32 birthday_height = 6;
+}
+
+message RegisterFundWalletResponse {
+  string address = 1;
+  // Ключ просмотра: раскрывает историю фонда, но не позволяет тратить. Не логировать.
+  string ufvk = 2;
+  // api сохраняет это значение, чтобы восстановить кошелёк без полного сканирования.
+  uint32 birthday_height = 3;
+}
+
+message GetMemberAddressRequest {
+  string fund_id = 1;
+  string member_id = 2;
+}
+
+message GetMemberAddressResponse {
+  string address = 1;
+}
+
+message GetBalanceRequest {
+  string fund_id = 1;
+}
+
+// Полный баланс это сумма трёх полей, они не пересекаются.
+message GetBalanceResponse {
+  // Ноты с нужным числом подтверждений, которые ещё не потрачены.
+  int64 confirmed_zat = 1;
+  // Пополнения, которые ждут подтверждений.
+  int64 pending_incoming_zat = 2;
+  // Сдача своих транзакций, которая ждёт подтверждений. Это не пополнение.
+  int64 pending_change_zat = 3;
+  // Высота, на которой посчитан баланс.
+  uint32 synced_height = 4;
+}
+
+message WatchTransactionsRequest {
+  // Пусто: отдать события с самого начала.
+  string after_cursor = 1;
+}
+
+message WatchTransactionsResponse {
+  TransactionEvent event = 1;
+}
+
+enum TransactionEventKind {
+  TRANSACTION_EVENT_KIND_UNSPECIFIED = 0;
+  TRANSACTION_EVENT_KIND_DEPOSIT_DETECTED = 1;
+  TRANSACTION_EVENT_KIND_DEPOSIT_CONFIRMED = 2;
+  TRANSACTION_EVENT_KIND_TX_CONFIRMED = 3;
+  TRANSACTION_EVENT_KIND_TX_FAILED = 4;
+}
+
+message TransactionEvent {
+  // Непрозрачная позиция в потоке. Сохраняется в одной транзакции БД с обработкой события.
+  string cursor = 1;
+  TransactionEventKind kind = 2;
+  string fund_id = 3;
+  string txid = 4;
+  // Номер выхода для пополнений. Одна транзакция может пополнить фонд несколько раз,
+  // поэтому ключ идемпотентности это (kind, fund_id, txid, output_index).
+  uint32 output_index = 5;
+  // Адрес, на который пришло пополнение. Пусто для исходящих.
+  string address = 6;
+  // Пополнение: сумма выхода. Исходящая: сумма получателям без комиссии и сдачи.
+  int64 amount_zat = 7;
+  // Только для исходящих.
+  int64 fee_zat = 8;
+  uint32 confirmations = 9;
+  // Только для TX_FAILED.
+  TransactionFailureReason failure_reason = 10;
+}
+
+message ValidateAddressRequest {
+  string address = 1;
+}
+
+enum AddressStatus {
+  ADDRESS_STATUS_UNSPECIFIED = 0;
+  ADDRESS_STATUS_VALID = 1;
+  ADDRESS_STATUS_MALFORMED = 2;
+  ADDRESS_STATUS_WRONG_NETWORK = 3;
+  // Адрес верный, но отправить на него нельзя. Например, только Sapling: с NU8 этот пул
+  // не принимает новые средства.
+  ADDRESS_STATUS_UNSUPPORTED_RECEIVER = 4;
+}
+
+message ValidateAddressResponse {
+  AddressStatus status = 1;
+}
+
+message Output {
+  string address = 1;
+  int64 amount_zat = 2;
+}
+
+message SignerCommitment {
+  string member_id = 1;
+  // commitment из OpenAPI без изменений.
+  bytes data = 2;
+}
+
+message BuildSigningPackageRequest {
+  string request_id = 1;
+  string fund_id = 2;
+  repeated Output outputs = 3;
+  // Ровно threshold подписантов. Commitments, уже попавшие в другой пакет, отклоняются:
+  // повтор nonce раскрывает долю ключа.
+  repeated SignerCommitment commitments = 4;
+  // Предел комиссии, под который api зарезервировал деньги.
+  int64 max_fee_zat = 5;
+}
+
+message BuildSigningPackageResponse {
+  string package_id = 1;
+  // Поля package и verification_payload из OpenAPI.
+  bytes package = 2;
+  bytes verification_payload = 3;
+  int64 fee_zat = 4;
+  // После этой высоты транзакция недействительна. Дедлайн сессии должен наступать раньше.
+  uint32 expiry_height = 5;
+}
+
+message CancelSigningPackageRequest {
+  string fund_id = 1;
+  string package_id = 2;
+}
+
+message CancelSigningPackageResponse {}
+
+message SignatureShare {
+  string member_id = 1;
+  // signature_share из OpenAPI без изменений.
+  bytes data = 2;
+}
+
+message AggregateAndBroadcastRequest {
+  string request_id = 1;
+  string fund_id = 2;
+  string package_id = 3;
+  // От всех подписантов пакета.
+  repeated SignatureShare shares = 4;
+}
+
+message AggregateAndBroadcastResponse {
+  string txid = 1;
+}
+
+message GetTransactionStatusRequest {
+  string txid = 1;
+}
+
+enum TransactionState {
+  TRANSACTION_STATE_UNSPECIFIED = 0;
+  TRANSACTION_STATE_BROADCAST = 1;
+  TRANSACTION_STATE_CONFIRMED = 2;
+  // Окончательно: транзакция уже не может попасть в сеть, резерв можно вернуть.
+  TRANSACTION_STATE_FAILED = 3;
+}
+
+// Значения соответствуют reason события tx.failed.
+enum TransactionFailureReason {
+  TRANSACTION_FAILURE_REASON_UNSPECIFIED = 0;
+  TRANSACTION_FAILURE_REASON_REJECTED_BY_NETWORK = 1;
+  TRANSACTION_FAILURE_REASON_EXPIRED = 2;
+}
+
+message GetTransactionStatusResponse {
+  TransactionState state = 1;
+  uint32 confirmations = 2;
+  // Только для FAILED.
+  TransactionFailureReason failure_reason = 3;
+}
