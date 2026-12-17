@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fund.closing.schema.json",
+  "title": "fund.closing",
+  "description": "Фонд переходит в closing: новые заявки не принимаются, идёт расчёт выплат. Кому: все участники фонда.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "initiated_by"
+  ],
+  "properties": {
+    "initiated_by": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "schedule"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "initiated_by": "owner"
+    }
+  ]
+}

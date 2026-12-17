@@ -16,3 +16,59 @@ type unimplemented struct{}
 func (unimplemented) ConnectEvents(context.Context, api.ConnectEventsRequestObject) (api.ConnectEventsResponseObject, error) {
 	return nil, errNotImplemented
 }
+
+func (unimplemented) GetCalendar(context.Context, api.GetCalendarRequestObject) (api.GetCalendarResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) CreateCalendarEvent(context.Context, api.CreateCalendarEventRequestObject) (api.CreateCalendarEventResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) DeleteCalendarEvent(context.Context, api.DeleteCalendarEventRequestObject) (api.DeleteCalendarEventResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) ListChatMessages(context.Context, api.ListChatMessagesRequestObject) (api.ListChatMessagesResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) PostChatMessage(context.Context, api.PostChatMessageRequestObject) (api.PostChatMessageResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) GetAnalytics(context.Context, api.GetAnalyticsRequestObject) (api.GetAnalyticsResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) ListContributions(context.Context, api.ListContributionsRequestObject) (api.ListContributionsResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) GetPayoutAddress(context.Context, api.GetPayoutAddressRequestObject) (api.GetPayoutAddressResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) SetPayoutAddress(context.Context, api.SetPayoutAddressRequestObject) (api.SetPayoutAddressResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) StartFundClosing(context.Context, api.StartFundClosingRequestObject) (api.StartFundClosingResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) GetFundClosing(context.Context, api.GetFundClosingRequestObject) (api.GetFundClosingResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) CreateClosingPayout(context.Context, api.CreateClosingPayoutRequestObject) (api.CreateClosingPayoutResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) ListLoanGuarantees(context.Context, api.ListLoanGuaranteesRequestObject) (api.ListLoanGuaranteesResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplemented) CreateLoanGuarantee(context.Context, api.CreateLoanGuaranteeRequestObject) (api.CreateLoanGuaranteeResponseObject, error) {
+	return nil, errNotImplemented
+}

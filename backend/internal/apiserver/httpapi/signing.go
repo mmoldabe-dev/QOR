@@ -12,8 +12,8 @@ import (
 
 func toSigningIntent(recipient string, amountZat, maxFeeZat int64) api.SigningIntent {
 	return api.SigningIntent{
-		Network: api.SigningIntentNetworkTestnet, Recipient: recipient,
-		AmountZat: strconv.FormatInt(amountZat, 10), MaxFeeZat: strconv.FormatInt(maxFeeZat, 10),
+		Network: api.SigningIntentNetworkTestnet, Recipient: ptr(recipient),
+		AmountZat: ptr(strconv.FormatInt(amountZat, 10)), MaxFeeZat: strconv.FormatInt(maxFeeZat, 10),
 	}
 }
 
