@@ -1,35 +1,35 @@
 @import 'tailwindcss';
 
 /*
-  Токены дизайна. Палитра нейтральная, акцент — янтарный (отсылка к Zcash).
-  Семантические цвета для денег: success — зачислено, warning — ожидает,
-  info — в процессе, destructive — ошибка.
+  Токены дизайна по макету: кремовый фон, изумрудно-зелёная финтех-палитра.
+  Семантика: success — зачислено/оплачено, warning — ожидает, info — в процессе,
+  destructive — ошибка.
 */
 :root {
-  --background: oklch(0.985 0.002 90);
-  --foreground: oklch(0.24 0.01 90);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.01 90);
-  --muted: oklch(0.955 0.004 90);
-  --muted-foreground: oklch(0.5 0.01 90);
-  --border: oklch(0.905 0.005 90);
-  --input: oklch(0.88 0.005 90);
-  --ring: oklch(0.62 0.14 70);
-  --primary: oklch(0.28 0.01 90);
-  --primary-foreground: oklch(0.985 0.002 90);
-  --secondary: oklch(0.955 0.004 90);
-  --secondary-foreground: oklch(0.28 0.01 90);
-  --accent: oklch(0.7 0.15 70);
-  --accent-foreground: oklch(0.2 0.02 70);
-  --success: oklch(0.62 0.14 155);
-  --success-foreground: oklch(0.985 0.002 90);
-  --warning: oklch(0.72 0.15 75);
-  --warning-foreground: oklch(0.25 0.03 75);
-  --info: oklch(0.6 0.13 240);
-  --info-foreground: oklch(0.985 0.002 90);
-  --destructive: oklch(0.58 0.2 27);
-  --destructive-foreground: oklch(0.985 0.002 90);
-  --radius: 0.625rem;
+  --background: #f6f7f2;
+  --foreground: #17251d;
+  --card: #ffffff;
+  --card-foreground: #17251d;
+  --muted: #eef1ea;
+  --muted-foreground: #66756b;
+  --border: #e2e8dc;
+  --input: #d8e0d2;
+  --ring: #16a34a;
+  --primary: #15803d;
+  --primary-foreground: #ffffff;
+  --secondary: #eef1ea;
+  --secondary-foreground: #17251d;
+  --accent: #d7f2e1;
+  --accent-foreground: #14532d;
+  --success: #16a34a;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --info: #0369a1;
+  --info-foreground: #ffffff;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --radius: 1rem;
 }
 
 @theme inline {

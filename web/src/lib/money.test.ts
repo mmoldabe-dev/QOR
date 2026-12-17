@@ -5,18 +5,19 @@ describe('parseZecToZat', () => {
   it('парсит целые и дробные суммы без float', () => {
     expect(parseZecToZat('1')).toBe(100_000_000n)
     expect(parseZecToZat('1.5')).toBe(150_000_000n)
+    expect(parseZecToZat('1,5')).toBe(150_000_000n)
     expect(parseZecToZat('0.0001')).toBe(10_000n)
-    expect(parseZecToZat('0.00000001')).toBe(1n)
+    expect(parseZecToZat('0,00000001')).toBe(1n)
     expect(parseZecToZat('0')).toBe(0n)
-    expect(parseZecToZat('12.34567890')).toBe(1_234_567_890n)
+    expect(parseZecToZat('12,34567890')).toBe(1_234_567_890n)
   })
 
   it('отбрасывает пробелы по краям', () => {
-    expect(parseZecToZat(' 2.25 ')).toBe(225_000_000n)
+    expect(parseZecToZat(' 2,25 ')).toBe(225_000_000n)
   })
 
   it('отклоняет мусор', () => {
-    const bad = ['', '.', '1.', '.5', '1,5', '1.234567890', '-1', '01', '00.5', '1e3', ' 1 5', 'abc', '1.5.6', '+1']
+    const bad = ['', '.', '1.', ',5', '1.', '1.234567890', '-1', '01', '00.5', '1e3', '1 5', 'abc', '1.5.6', '+1']
     for (const input of bad) expect(parseZecToZat(input), input).toBeNull()
   })
 })
@@ -37,27 +38,31 @@ describe('parseZatString', () => {
 })
 
 describe('formatZec', () => {
-  it('форматирует с группировкой целой части', () => {
-    expect(formatZec(150_000_000n)).toBe('1.50000000')
-    expect(formatZec(1_234_567_890n)).toBe('12.34567890')
-    expect(formatZec(1_500_000_000_000n)).toBe('15\u202F000.00000000')
+  it('форматирует в русском формате с группировкой', () => {
+    expect(formatZec(124_590_000_000n)).toBe('1\u202F245,90000000')
+    expect(formatZec(150_000_000n)).toBe('1,50000000')
+    expect(formatZec(1_500_000_000_000n)).toBe('15\u202F000,00000000')
   })
 
   it('trimTrailingZeros убирает нули', () => {
-    expect(formatZec(150_000_000n, { trimTrailingZeros: true })).toBe('1.5')
+    expect(formatZec(150_000_000n, { trimTrailingZeros: true })).toBe('1,5')
     expect(formatZec(100_000_000n, { trimTrailingZeros: true })).toBe('1')
-    expect(formatZec(10_000n, { trimTrailingZeros: true })).toBe('0.0001')
+    expect(formatZec(10_000n, { trimTrailingZeros: true })).toBe('0,0001')
     expect(formatZec(0n, { trimTrailingZeros: true })).toBe('0')
   })
 
+  it('отрицательные суммы со знаком минус', () => {
+    expect(formatZec(-48_000_000_000n, { trimTrailingZeros: true })).toBe('\u2212480')
+  })
+
   it('принимает строки контракта', () => {
-    expect(formatZec('150000000')).toBe('1.50000000')
+    expect(formatZec('150000000')).toBe('1,50000000')
     expect(() => formatZec('-1')).toThrow()
   })
 })
 
 describe('formatZatAmount', () => {
   it('добавляет единицу', () => {
-    expect(formatZatAmount('150000000', { trimTrailingZeros: true })).toBe('1.5 ZEC')
+    expect(formatZatAmount('150000000', { trimTrailingZeros: true })).toBe('1,5 ZEC')
   })
 })

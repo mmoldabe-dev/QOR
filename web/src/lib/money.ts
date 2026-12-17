@@ -1,6 +1,7 @@
 /**
  * Деньги в zatoshi: только целые числа и строки. Ни одного float.
  * 1 ZEC = 100_000_000 zatoshi (8 знаков после запятой).
+ * Формат отображения — русский: «1 245,90 ZEC» (запятая, тонкий пробел в группах).
  */
 
 export const ZAT_PER_ZEC = 100_000_000n
@@ -19,11 +20,11 @@ function groupDigits(digits: string): string {
 
 /**
  * Строгий разбор суммы в ZEC из ввода пользователя в zatoshi.
- * Принимает только «N», «N.N…N» (до 8 знаков), без пробелов внутри, без запятых,
+ * Принимает «N», «N.N…N» и «N,N…N» (до 8 знаков), без пробелов внутри,
  * без ведущих нулей у целой части (кроме самого «0»). Никаких float.
  */
 export function parseZecToZat(input: string): bigint | null {
-  const s = input.trim()
+  const s = input.trim().replace(',', '.')
   if (!/^\d+(\.\d{1,8})?$/.test(s)) return null
   const dot = s.indexOf('.')
   const intPart = dot === -1 ? s : s.slice(0, dot)
@@ -42,7 +43,7 @@ export function parseZatString(zat: string): bigint {
 }
 
 export interface FormatZecOptions {
-  /** Убрать конечные нули: 150000000 → «1.5», а не «1.50000000». */
+  /** Убрать конечные нули: 150000000 → «1,5», а не «1,50000000». */
   trimTrailingZeros?: boolean
 }
 
@@ -55,13 +56,18 @@ export function formatZec(zat: bigint | string, options: FormatZecOptions = {}):
   const frac = (abs % ZAT_PER_ZEC).toString().padStart(ZEC_DECIMALS, '0')
   const fracTrimmed = options.trimTrailingZeros ? frac.replace(/0+$/, '') : frac
   const sign = negative ? '\u2212' : ''
-  const dot = fracTrimmed ? '.' : ''
+  const dot = fracTrimmed ? ',' : ''
   return `${sign}${groupDigits(whole)}${dot}${fracTrimmed}`
 }
 
-/** Сумма с единицей: «1.5 ZEC». */
+/** Сумма с единицей: «1 245,90 ZEC». */
 export function formatZatAmount(zat: bigint | string, options: FormatZecOptions = {}): string {
   return `${formatZec(zat, options)} ZEC`
+}
+
+/** Сложить zatoshi из строк контракта и bigint. */
+export function sumZat(values: Array<bigint | string>): bigint {
+  return values.reduce<bigint>((acc, v) => acc + (typeof v === 'string' ? parseZatString(v) : v), 0n)
 }
 
 /** Человекочитаемый порог подписи: threshold=2 при 3 подписантах → «2 из 3». */

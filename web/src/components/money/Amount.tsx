@@ -7,7 +7,7 @@ export interface AmountProps {
   /** Показать единицу «ZEC» */
   withUnit?: boolean
   /** Крупный размер для главного баланса */
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string
 }
 
@@ -15,6 +15,7 @@ const sizeClass = {
   sm: 'text-xs',
   md: 'text-sm',
   lg: 'text-3xl font-semibold tracking-tight',
+  xl: 'text-4xl font-bold tracking-tight md:text-5xl',
 } as const
 
 /** Компонент суммы: форматирование строго из zatoshi, tabular-nums. */
