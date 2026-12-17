@@ -1,35 +1,41 @@
+@import '@fontsource-variable/manrope';
 @import 'tailwindcss';
 
 /*
-  Токены дизайна по макету: кремовый фон, изумрудно-зелёная финтех-палитра.
-  Семантика: success — зачислено/оплачено, warning — ожидает, info — в процессе,
-  destructive — ошибка.
+  Дизайн-токены из «Zcash Fund дизайн экранов.html» (источник правды по дизайну).
+  Палитра: кремово-зелёный финтех. Шрифт Manrope 400–800.
+  Классы .card/.btn/.pill/.ic/.av/.f/.row/.lnk повторяют разметку макетов 1:1.
 */
 :root {
-  --background: #f6f7f2;
-  --foreground: #17251d;
+  --background: #F4F7F4;
+  --foreground: #14231C;
   --card: #ffffff;
-  --card-foreground: #17251d;
-  --muted: #eef1ea;
-  --muted-foreground: #66756b;
-  --border: #e2e8dc;
-  --input: #d8e0d2;
-  --ring: #16a34a;
-  --primary: #15803d;
+  --card-foreground: #14231C;
+  --muted: #ECEFEC;
+  --muted-foreground: #5B6B62;
+  --border: #E3EAE4;
+  --input: #CFD9D2;
+  --ring: #13804A;
+  --primary: #13804A;
+  --primary-deep: #0F6B45;
   --primary-foreground: #ffffff;
-  --secondary: #eef1ea;
-  --secondary-foreground: #17251d;
-  --accent: #d7f2e1;
-  --accent-foreground: #14532d;
-  --success: #16a34a;
+  --secondary: #EEF2EF;
+  --secondary-foreground: #14231C;
+  --accent: #DDF3E4;
+  --accent-foreground: #13683A;
+  --success: #13804A;
+  --success-soft: #D7F0DE;
   --success-foreground: #ffffff;
-  --warning: #b45309;
+  --warning: #B54708;
+  --warning-soft: #FDE6D2;
   --warning-foreground: #ffffff;
-  --info: #0369a1;
+  --info: #0369A1;
   --info-foreground: #ffffff;
-  --destructive: #dc2626;
+  --destructive: #A5200F;
+  --destructive-soft: #FFD9D2;
   --destructive-foreground: #ffffff;
-  --radius: 1rem;
+  --radius: 20px;
+  --radius-btn: 14px;
 }
 
 @theme inline {
@@ -49,15 +55,18 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
   --color-destructive-foreground: var(--destructive-foreground);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 0.25rem);
+  --radius-lg: var(--radius-btn);
+  --radius-xl: var(--radius);
 }
 
 @layer base {
@@ -65,24 +74,164 @@
     border-color: var(--border);
   }
   html {
-    font-family:
-      system-ui,
-      -apple-system,
-      'Segoe UI',
-      Roboto,
-      'Inter',
-      sans-serif;
+    font-family: 'Manrope Variable', Manrope, system-ui, sans-serif;
   }
   body {
     background-color: var(--background);
     color: var(--foreground);
     -webkit-font-smoothing: antialiased;
   }
-  /* tabular-nums для денег, чтобы цифры не прыгали */
+  h1, h2, h3, p {
+    margin: 0;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
   .tabular {
     font-variant-numeric: tabular-nums;
   }
   .mono {
     font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
+  }
+}
+
+@layer components {
+  /* Блоки и кнопки — как в макетах */
+  .card {
+    background: #fff;
+    border: 1px solid #E3EAE4;
+    border-radius: 20px;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 14px;
+    font: 700 15px 'Manrope Variable', sans-serif;
+    border: 0;
+    cursor: pointer;
+    box-sizing: border-box;
+    white-space: nowrap;
+    transition: filter 0.15s ease;
+  }
+  .btn:hover {
+    filter: brightness(0.95);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .btn-bg {
+    background: #13804A;
+    color: #fff;
+  }
+  .btn-bo {
+    background: #fff;
+    color: #14231C;
+    border: 1px solid #CFD9D2;
+  }
+  .btn-bs {
+    background: #FFF7EC;
+    color: #14231C;
+  }
+  .btn-bw {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+  }
+  .btn-danger {
+    background: #A5200F;
+    color: #fff;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    font: 700 13px 'Manrope Variable', sans-serif;
+    white-space: nowrap;
+  }
+  .pill-soft {
+    background: #FFF7EC;
+    color: var(--warning);
+  }
+  .pill-warn {
+    background: var(--destructive-soft);
+    color: var(--destructive);
+  }
+  .mut {
+    color: #5B6B62;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .ic {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .av {
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font: 700 15px 'Manrope Variable', sans-serif;
+    flex: none;
+  }
+  .f {
+    height: 48px;
+    border: 1px solid #CFD9D2;
+    border-radius: 14px;
+    padding: 0 16px;
+    font: 500 15px 'Manrope Variable', sans-serif;
+    width: 100%;
+    box-sizing: border-box;
+    background: #fff;
+    color: #14231C;
+  }
+  .f:focus-visible {
+    outline: 2px solid #13804A;
+    outline-offset: 1px;
+    border-color: #13804A;
+  }
+  textarea.f {
+    padding: 12px 16px;
+    height: auto;
+    min-height: 96px;
+  }
+  .l {
+    font: 700 13px 'Manrope Variable', sans-serif;
+    margin-bottom: 6px;
+    display: block;
+  }
+  .sep {
+    border-top: 1px solid #EAF0EB;
+  }
+  .lnk {
+    color: #13683A;
+    font-weight: 700;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .lnk:hover {
+    text-decoration: underline;
   }
 }
