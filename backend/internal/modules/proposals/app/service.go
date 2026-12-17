@@ -54,6 +54,10 @@ type Repository interface {
 	ListDue(ctx context.Context, limit int32) ([]Due, error)
 	FundsWithInsufficient(ctx context.Context) ([]uuid.UUID, error)
 	InsufficientIDs(ctx context.Context, fundID uuid.UUID) ([]uuid.UUID, error)
+	// Approvals возвращает голоса за текущей версии с commitments, от ранних к поздним.
+	Approvals(ctx context.Context, proposalID uuid.UUID, version int32) ([]domain.Approval, error)
+	// CommitmentVoted сообщает, использовал ли участник эти байты commitment в каком-либо голосе.
+	CommitmentVoted(ctx context.Context, memberID uuid.UUID, commitment []byte) (bool, error)
 }
 
 type Member struct {
@@ -109,6 +113,7 @@ type Service struct {
 	funds   Funds
 	ledger  Ledger
 	wallet  Wallet
+	signing Signing
 	audit   Auditor
 	events  Events
 	tx      Tx
@@ -117,8 +122,8 @@ type Service struct {
 	OnTransition func(status domain.Status)
 }
 
-func NewService(repo Repository, members Members, funds Funds, ledger Ledger, wallet Wallet, audit Auditor, events Events, tx Tx) *Service {
-	return &Service{repo: repo, members: members, funds: funds, ledger: ledger, wallet: wallet, audit: audit, events: events, tx: tx, now: time.Now}
+func NewService(repo Repository, members Members, funds Funds, ledger Ledger, wallet Wallet, signing Signing, audit Auditor, events Events, tx Tx) *Service {
+	return &Service{repo: repo, members: members, funds: funds, ledger: ledger, wallet: wallet, signing: signing, audit: audit, events: events, tx: tx, now: time.Now}
 }
 
 type CreateInput struct {
@@ -223,7 +228,12 @@ func (s *Service) Get(ctx context.Context, actor, id uuid.UUID) (domain.Proposal
 	if err := s.fillRoster(ctx, &p); err != nil {
 		return domain.Proposal{}, err
 	}
-	return p, nil
+	// Срез из одной заявки: fillSigning заполняет элементы по месту.
+	items := []domain.Proposal{p}
+	if err := s.fillSigning(ctx, member.ID, items); err != nil {
+		return domain.Proposal{}, err
+	}
+	return items[0], nil
 }
 
 func (s *Service) List(ctx context.Context, actor, fundID uuid.UUID, after *Cursor, limit int32) (Page, error) {
@@ -254,6 +264,9 @@ func (s *Service) List(ctx context.Context, actor, fundID uuid.UUID, after *Curs
 	}
 	for i := range page.Items {
 		page.Items[i].Votes.Eligible, page.Items[i].Votes.Threshold = eligible, fund.Threshold
+	}
+	if err := s.fillSigning(ctx, member.ID, page.Items); err != nil {
+		return Page{}, err
 	}
 	return page, nil
 }
@@ -428,6 +441,11 @@ func (s *Service) Vote(ctx context.Context, actor, id uuid.UUID, in VoteInput) (
 		var commitment []byte
 		if in.Decision == domain.Approve {
 			commitment = in.Commitment
+			// Те же nonces под другим сообщением раскрывают долю ключа: commitment годится один раз за
+			// всё время. Отклоняется только этот голос, остальные голосующие не затронуты.
+			if err := s.checkCommitmentFresh(ctx, member.ID, commitment); err != nil {
+				return err
+			}
 		}
 		if err := s.repo.InsertVote(ctx, id, p.Version, member.ID, in.Decision, commitment); err != nil {
 			return err
@@ -475,7 +493,10 @@ func (s *Service) reserve(ctx context.Context, p domain.Proposal, actor *uuid.UU
 	err := s.ledger.Reserve(ctx, p.FundID, reserveKey(p.ID), p.Reserved())
 	switch {
 	case err == nil:
-		return domain.Approved, s.transition(ctx, p, domain.Approved, actor, "proposal.approved", "proposal.approved")
+		if err := s.transition(ctx, p, domain.Approved, actor, "proposal.approved", "proposal.approved"); err != nil {
+			return "", err
+		}
+		return domain.Approved, s.startSigning(ctx, p)
 	case errors.Is(err, ErrInsufficientFunds):
 		if p.Status == domain.InsufficientFunds {
 			return domain.InsufficientFunds, nil

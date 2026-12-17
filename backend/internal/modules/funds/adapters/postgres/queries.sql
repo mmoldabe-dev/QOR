@@ -25,3 +25,6 @@ WHERE (sqlc.narg(after_created_at)::timestamptz IS NULL
        OR (f.created_at, f.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY f.created_at DESC, f.id DESC
 LIMIT @page_size;
+
+-- name: ActivateFund :execrows
+UPDATE funds SET status = 'active', updated_at = now() WHERE id = @id AND status = 'keygen';

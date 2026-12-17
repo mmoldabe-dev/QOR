@@ -44,3 +44,15 @@ sql:
     queries: internal/modules/proposals/adapters/postgres/queries.sql
     gen:
       go: {<<: *go, out: internal/modules/proposals/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/keygen/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/keygen/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/wallet/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/wallet/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/signing/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/signing/adapters/postgres/sqlcgen}

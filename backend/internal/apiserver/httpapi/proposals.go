@@ -27,6 +27,7 @@ func toProposal(p proposals.Proposal) api.Proposal {
 		Id: p.ID, FundId: p.FundID, AuthorMemberId: p.AuthorMemberID, Kind: "spend", Version: p.Version,
 		Status: api.ProposalStatus(p.Status), AmountZat: strconv.FormatInt(p.AmountZat, 10), MaxFeeZat: strconv.FormatInt(p.MaxFeeZat, 10),
 		Recipient: p.Recipient, Purpose: p.Purpose, ExpiresAt: p.ExpiresAt, CreatedAt: p.CreatedAt, Votes: votes,
+		SigningSessionId: p.Signing.SessionID, SigningExpiresAt: p.Signing.ExpiresAt, Txid: p.Signing.Txid,
 	}
 }
 

@@ -51,3 +51,40 @@ func TestValidateAmounts(t *testing.T) {
 		}
 	}
 }
+
+func TestCanAdvanceFollowsSigningBranchOnly(t *testing.T) {
+	allowed := map[[2]domain.Status]bool{
+		{domain.Approved, domain.Signing}:    true,
+		{domain.Signing, domain.Approved}:    true,
+		{domain.Approved, domain.Approved}:   true, // замена сессии до сборки пакета
+		{domain.Signing, domain.Broadcast}:   true,
+		{domain.Broadcast, domain.Confirmed}: true,
+		{domain.Approved, domain.Failed}:     true,
+		{domain.Signing, domain.Failed}:      true,
+		{domain.Broadcast, domain.Failed}:    true,
+	}
+	all := []domain.Status{
+		domain.Voting, domain.Approved, domain.InsufficientFunds, domain.Rejected, domain.Cancelled, domain.Expired,
+		domain.Signing, domain.Broadcast, domain.Confirmed, domain.Failed,
+	}
+	for _, from := range all {
+		for _, to := range all {
+			if got := domain.CanAdvance(from, to); got != allowed[[2]domain.Status{from, to}] {
+				t.Errorf("CanAdvance(%s, %s) = %t, want %t", from, to, got, !got)
+			}
+		}
+	}
+}
+
+func TestOnlyApprovedBranchIsClosedToEdits(t *testing.T) {
+	for _, s := range []domain.Status{domain.Approved, domain.Signing, domain.Broadcast, domain.Confirmed, domain.Failed} {
+		if s.Open() || !s.Signable() {
+			t.Errorf("%s: open = %t, signable = %t", s, s.Open(), s.Signable())
+		}
+	}
+	for _, s := range []domain.Status{domain.Voting, domain.InsufficientFunds, domain.Rejected, domain.Cancelled, domain.Expired} {
+		if s.Signable() {
+			t.Errorf("%s must not have a signing session", s)
+		}
+	}
+}

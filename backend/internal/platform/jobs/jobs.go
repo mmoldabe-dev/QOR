@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -69,15 +70,44 @@ func (w *MaintainProposalsWorker) Work(ctx context.Context, _ *river.Job[Maintai
 
 const proposalsInterval = 30 * time.Second
 
+type MaintainSigningArgs struct{}
+
+func (MaintainSigningArgs) Kind() string { return "maintain_signing" }
+
+type MaintainSigningWorker struct {
+	river.WorkerDefaults[MaintainSigningArgs]
+	Maintain func(ctx context.Context) error
+	running  sync.Mutex
+}
+
+// Work собирает пакеты подписи, отправляет собранные транзакции, отменяет просроченные
+// сессии и сверяет исход отправленных. Пока прошлый запуск идёт, новый пропускается: медленный
+// провайдер не должен занять все воркеры очереди. Работа идемпотентна, поэтому пропуск безопасен.
+func (w *MaintainSigningWorker) Work(ctx context.Context, _ *river.Job[MaintainSigningArgs]) error {
+	if !w.running.TryLock() {
+		return nil
+	}
+	defer w.running.Unlock()
+	return w.Maintain(ctx)
+}
+
+// signingInterval задаёт задержку между действием подписанта и следующим шагом сессии:
+// сборка пакета после порога голосов и отправка после последней доли идут отсюда.
+const signingInterval = 2 * time.Second
+
 type Deps struct {
 	Pool          *pgxpool.Pool
 	Logger        *slog.Logger
 	Outbox        *outbox.Store
 	Target        outbox.Deliverer
 	PurgeSessions func(ctx context.Context) error
-	// MaintainProposals закрывает просроченные заявки и повторяет резерв.
+	// MaintainProposals закрывает просроченные заявки и сессии DKG, повторяет резерв и регистрацию кошелька.
 	MaintainProposals func(ctx context.Context) error
-	RelayInterval     time.Duration
+	// MaintainSigning ведёт сессии подписи: пакеты, отправка, сроки, сверка исходов.
+	MaintainSigning func(ctx context.Context) error
+	// ReconcileWallets сверяет ledger с блокчейном.
+	ReconcileWallets func(ctx context.Context) error
+	RelayInterval    time.Duration
 }
 
 // New создаёт клиент river. Таблицы river должны быть уже созданы миграцией.
@@ -86,6 +116,8 @@ func New(deps Deps) (*river.Client[pgx.Tx], error) {
 	river.AddWorker(workers, &RelayWorker{Store: deps.Outbox, Target: deps.Target})
 	river.AddWorker(workers, &PurgeSessionsWorker{Purge: deps.PurgeSessions})
 	river.AddWorker(workers, &MaintainProposalsWorker{Maintain: deps.MaintainProposals})
+	river.AddWorker(workers, &MaintainSigningWorker{Maintain: deps.MaintainSigning})
+	river.AddWorker(workers, &ReconcileWalletsWorker{Reconcile: deps.ReconcileWallets})
 
 	// river не принимает уникальность короче секунды, поэтому и интервал не короче.
 	interval := max(deps.RelayInterval, time.Second)
@@ -105,6 +137,15 @@ func New(deps Deps) (*river.Client[pgx.Tx], error) {
 				func() (river.JobArgs, *river.InsertOpts) {
 					return MaintainProposalsArgs{}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByPeriod: proposalsInterval}}
 				}, &river.PeriodicJobOpts{RunOnStart: true}),
+			river.NewPeriodicJob(river.PeriodicInterval(signingInterval),
+				func() (river.JobArgs, *river.InsertOpts) {
+					// Повтор с задержкой river не нужен: следующий запуск по таймеру придёт через несколько секунд.
+					return MaintainSigningArgs{}, &river.InsertOpts{MaxAttempts: 1, UniqueOpts: river.UniqueOpts{ByPeriod: signingInterval}}
+				}, &river.PeriodicJobOpts{RunOnStart: true}),
+			river.NewPeriodicJob(river.PeriodicInterval(reconcileInterval),
+				func() (river.JobArgs, *river.InsertOpts) {
+					return ReconcileWalletsArgs{}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByPeriod: reconcileInterval}}
+				}, nil),
 		},
 	})
 	if err != nil {

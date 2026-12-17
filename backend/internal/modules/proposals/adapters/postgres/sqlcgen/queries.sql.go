@@ -12,6 +12,25 @@ import (
 	"github.com/google/uuid"
 )
 
+const commitmentVoted = `-- name: CommitmentVoted :one
+SELECT EXISTS (
+    SELECT 1 FROM proposal_votes WHERE member_id = $1 AND commitment_digest = sha256($2::bytea)
+) AS used
+`
+
+type CommitmentVotedParams struct {
+	MemberID   uuid.UUID
+	Commitment []byte
+}
+
+// Повторное использование commitment участником в любом голосе, любой заявки и версии.
+func (q *Queries) CommitmentVoted(ctx context.Context, arg CommitmentVotedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, commitmentVoted, arg.MemberID, arg.Commitment)
+	var used bool
+	err := row.Scan(&used)
+	return used, err
+}
+
 const getProposal = `-- name: GetProposal :one
 SELECT p.id, p.fund_id, p.author_member_id, p.kind, p.version, p.status, p.amount_zat, p.max_fee_zat, p.recipient, p.purpose, p.expires_at, p.created_at, p.updated_at, t.approvals::int AS approvals, t.rejections::int AS rejections, my.decision AS my_decision
 FROM proposals p
@@ -125,6 +144,43 @@ func (q *Queries) InsertVote(ctx context.Context, arg InsertVoteParams) error {
 		arg.Commitment,
 	)
 	return err
+}
+
+const listApprovals = `-- name: ListApprovals :many
+SELECT member_id, commitment FROM proposal_votes
+WHERE proposal_id = $1 AND proposal_version = $2 AND decision = 'approve'
+ORDER BY created_at, id
+`
+
+type ListApprovalsParams struct {
+	ProposalID      uuid.UUID
+	ProposalVersion int32
+}
+
+type ListApprovalsRow struct {
+	MemberID   uuid.UUID
+	Commitment []byte
+}
+
+// Голоса за текущей версии: из них складывается набор подписантов сессии подписи.
+func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([]ListApprovalsRow, error) {
+	rows, err := q.db.Query(ctx, listApprovals, arg.ProposalID, arg.ProposalVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListApprovalsRow
+	for rows.Next() {
+		var i ListApprovalsRow
+		if err := rows.Scan(&i.MemberID, &i.Commitment); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDueProposals = `-- name: ListDueProposals :many

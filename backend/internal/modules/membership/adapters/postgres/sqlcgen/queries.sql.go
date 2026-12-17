@@ -199,6 +199,55 @@ func (q *Queries) GetInviteByTokenHash(ctx context.Context, tokenHash []byte) (G
 	return i, err
 }
 
+const listActiveMembersByIDs = `-- name: ListActiveMembersByIDs :many
+SELECT m.id, m.fund_id, m.user_id, m.role, m.frost_identifier, m.joined_at, u.name
+FROM fund_members m JOIN users u ON u.id = m.user_id
+WHERE m.fund_id = $1 AND m.id = ANY($2::uuid[]) AND m.left_at IS NULL
+`
+
+type ListActiveMembersByIDsParams struct {
+	FundID uuid.UUID
+	Ids    []uuid.UUID
+}
+
+type ListActiveMembersByIDsRow struct {
+	ID              uuid.UUID
+	FundID          uuid.UUID
+	UserID          uuid.UUID
+	Role            string
+	FrostIdentifier *int32
+	JoinedAt        time.Time
+	Name            string
+}
+
+func (q *Queries) ListActiveMembersByIDs(ctx context.Context, arg ListActiveMembersByIDsParams) ([]ListActiveMembersByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveMembersByIDs, arg.FundID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveMembersByIDsRow
+	for rows.Next() {
+		var i ListActiveMembersByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FundID,
+			&i.UserID,
+			&i.Role,
+			&i.FrostIdentifier,
+			&i.JoinedAt,
+			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveMembershipsOfUser = `-- name: ListActiveMembershipsOfUser :many
 SELECT fund_id, id AS member_id FROM fund_members WHERE user_id = $1 AND left_at IS NULL
 `
@@ -309,6 +358,26 @@ type MarkInviteUsedParams struct {
 func (q *Queries) MarkInviteUsed(ctx context.Context, arg MarkInviteUsedParams) error {
 	_, err := q.db.Exec(ctx, markInviteUsed, arg.UsedBy, arg.ID)
 	return err
+}
+
+const setMemberFrostIdentifier = `-- name: SetMemberFrostIdentifier :execrows
+UPDATE fund_members SET frost_identifier = $1
+WHERE id = $2 AND fund_id = $3 AND left_at IS NULL AND frost_identifier IS NULL
+`
+
+type SetMemberFrostIdentifierParams struct {
+	FrostIdentifier *int32
+	ID              uuid.UUID
+	FundID          uuid.UUID
+}
+
+// Идентификатор выдаётся один раз: повторная выдача не затирает ключ участника.
+func (q *Queries) SetMemberFrostIdentifier(ctx context.Context, arg SetMemberFrostIdentifierParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMemberFrostIdentifier, arg.FrostIdentifier, arg.ID, arg.FundID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateMemberRole = `-- name: UpdateMemberRole :one

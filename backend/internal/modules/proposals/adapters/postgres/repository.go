@@ -94,6 +94,9 @@ func (r *Repository) InsertVote(ctx context.Context, proposalID uuid.UUID, versi
 	err := r.q(ctx).InsertVote(ctx, sqlcgen.InsertVoteParams{
 		ProposalID: proposalID, ProposalVersion: version, MemberID: memberID, Decision: string(decision), Commitment: commitment,
 	})
+	if db.IsUniqueViolation(err, "proposal_votes_commitment_idx") {
+		return domain.ErrCommitmentReused
+	}
 	if db.IsUniqueViolation(err, "") {
 		return domain.ErrVoteAlreadyCast
 	}
@@ -101,6 +104,26 @@ func (r *Repository) InsertVote(ctx context.Context, proposalID uuid.UUID, versi
 		return fmt.Errorf("insert vote: %w", err)
 	}
 	return nil
+}
+
+func (r *Repository) CommitmentVoted(ctx context.Context, memberID uuid.UUID, commitment []byte) (bool, error) {
+	used, err := r.q(ctx).CommitmentVoted(ctx, sqlcgen.CommitmentVotedParams{MemberID: memberID, Commitment: commitment})
+	if err != nil {
+		return false, fmt.Errorf("check voted commitment: %w", err)
+	}
+	return used, nil
+}
+
+func (r *Repository) Approvals(ctx context.Context, proposalID uuid.UUID, version int32) ([]domain.Approval, error) {
+	rows, err := r.q(ctx).ListApprovals(ctx, sqlcgen.ListApprovalsParams{ProposalID: proposalID, ProposalVersion: version})
+	if err != nil {
+		return nil, fmt.Errorf("list approvals: %w", err)
+	}
+	out := make([]domain.Approval, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, domain.Approval{MemberID: row.MemberID, Commitment: row.Commitment})
+	}
+	return out, nil
 }
 
 func (r *Repository) ListDue(ctx context.Context, limit int32) ([]app.Due, error) {

@@ -12,6 +12,18 @@ import (
 	"github.com/google/uuid"
 )
 
+const activateFund = `-- name: ActivateFund :execrows
+UPDATE funds SET status = 'active', updated_at = now() WHERE id = $1 AND status = 'keygen'
+`
+
+func (q *Queries) ActivateFund(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, activateFund, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createFund = `-- name: CreateFund :one
 INSERT INTO funds (name, type, threshold, ends_at, created_by)
 VALUES ($1, $2, $3, $4, $5)

@@ -94,3 +94,15 @@ func (r *Repository) LockFund(ctx context.Context, fundID uuid.UUID) error {
 	_, err := r.Lock(ctx, fundID)
 	return err
 }
+
+// Activate переводит фонд из keygen в active по итогам создания ключа.
+func (r *Repository) Activate(ctx context.Context, fundID uuid.UUID) error {
+	n, err := r.q(ctx).ActivateFund(ctx, fundID)
+	if err != nil {
+		return fmt.Errorf("activate fund: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrFundConflict
+	}
+	return nil
+}

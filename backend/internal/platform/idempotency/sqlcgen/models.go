@@ -24,6 +24,22 @@ type AuditLog struct {
 	Hash        []byte
 }
 
+type ChainTransaction struct {
+	ID            int64
+	FundID        uuid.UUID
+	Txid          string
+	OutputIndex   int32
+	Direction     string
+	AmountZat     int64
+	FeeZat        int64
+	Address       *string
+	MemberID      uuid.NullUUID
+	Status        string
+	Confirmations int32
+	DetectedAt    time.Time
+	UpdatedAt     time.Time
+}
+
 type Fund struct {
 	ID        uuid.UUID
 	Name      string
@@ -47,6 +63,15 @@ type FundMember struct {
 	LeftAt          *time.Time
 }
 
+type FundWallet struct {
+	FundID           uuid.UUID
+	Address          string
+	Ufvk             string
+	BirthdayHeight   int64
+	GroupPackageHash []byte
+	CreatedAt        time.Time
+}
+
 type IdempotencyKey struct {
 	UserID       uuid.UUID
 	Operation    string
@@ -67,6 +92,38 @@ type Invite struct {
 	ExpiresAt time.Time
 	UsedBy    uuid.NullUUID
 	UsedAt    *time.Time
+}
+
+type KeygenParticipant struct {
+	SessionID          uuid.UUID
+	MemberID           uuid.UUID
+	FrostIdentifier    int32
+	Round1Package      []byte
+	TransportPublicKey []byte
+	Round1At           *time.Time
+	Round2At           *time.Time
+	GroupPublicPackage []byte
+	FinalizedAt        *time.Time
+}
+
+type KeygenRound2Package struct {
+	SessionID         uuid.UUID
+	SenderMemberID    uuid.UUID
+	RecipientMemberID uuid.UUID
+	EncryptedPackage  []byte
+	CreatedAt         time.Time
+}
+
+type KeygenSession struct {
+	ID                 uuid.UUID
+	FundID             uuid.UUID
+	Status             string
+	Threshold          int32
+	CreatedBy          uuid.UUID
+	ExpiresAt          time.Time
+	GroupPublicPackage []byte
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type LedgerAccount struct {
@@ -94,6 +151,13 @@ type LedgerTransaction struct {
 	CreatedAt      time.Time
 }
 
+type MemberAddress struct {
+	FundID    uuid.UUID
+	MemberID  uuid.UUID
+	Address   string
+	CreatedAt time.Time
+}
+
 type Outbox struct {
 	ID          int64
 	EventID     uuid.UUID
@@ -103,6 +167,17 @@ type Outbox struct {
 	MemberIds   []uuid.UUID
 	OccurredAt  time.Time
 	PublishedAt *time.Time
+}
+
+type ParkedEvent struct {
+	ID        int64
+	Cursor    string
+	FundID    string
+	Txid      string
+	Kind      string
+	ErrorCode string
+	Payload   []byte
+	CreatedAt time.Time
 }
 
 type Proposal struct {
@@ -122,13 +197,14 @@ type Proposal struct {
 }
 
 type ProposalVote struct {
-	ID              int64
-	ProposalID      uuid.UUID
-	ProposalVersion int32
-	MemberID        uuid.UUID
-	Decision        string
-	Commitment      []byte
-	CreatedAt       time.Time
+	ID               int64
+	ProposalID       uuid.UUID
+	ProposalVersion  int32
+	MemberID         uuid.UUID
+	Decision         string
+	Commitment       []byte
+	CreatedAt        time.Time
+	CommitmentDigest []byte
 }
 
 type RateLimit struct {
@@ -145,10 +221,57 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
+type SigningSession struct {
+	ID                  uuid.UUID
+	FundID              uuid.UUID
+	ProposalID          uuid.UUID
+	ProposalVersion     int32
+	Attempt             int32
+	Status              string
+	Recipient           string
+	AmountZat           int64
+	MaxFeeZat           int64
+	Deadline            time.Time
+	PackageID           *string
+	Package             []byte
+	VerificationPayload []byte
+	FeeZat              int64
+	ExpiryHeight        int64
+	Txid                *string
+	BroadcastAt         *time.Time
+	Outcome             *string
+	OutcomeAt           *time.Time
+	CheckedAt           *time.Time
+	FailureReason       *string
+	RetireFrom          *string
+	FailCount           int32
+	NextAttemptAt       time.Time
+	AttentionAt         *time.Time
+	AttentionReason     *string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type SigningSigner struct {
+	SessionID        uuid.UUID
+	MemberID         uuid.UUID
+	Commitment       []byte
+	CommitmentAt     *time.Time
+	Share            []byte
+	ShareAt          *time.Time
+	CommitmentDigest []byte
+}
+
 type User struct {
 	ID           uuid.UUID
 	Email        string
 	Name         string
 	PasswordHash string
 	CreatedAt    time.Time
+}
+
+type WatcherCursor struct {
+	Name      string
+	Cursor    string
+	UpdatedAt time.Time
 }

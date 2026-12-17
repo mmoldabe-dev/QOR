@@ -3,8 +3,11 @@ package config
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 )
@@ -21,7 +24,22 @@ type Config struct {
 	SecretKey string
 	// MigrateOnStart применяет миграции при старте. Только для локальной разработки.
 	MigrateOnStart bool
+	// ZcashSvcAddr это host:port gRPC-сервиса zcash-svc. Пусто: реальный провайдер выключен.
+	ZcashSvcAddr string
+	// ZcashSvcTLS включает TLS до zcash-svc; открытый канал допустим только при APP_ENV=local.
+	ZcashSvcTLS bool
+	// ZcashSvcCAFile это PEM с корневым сертификатом zcash-svc; пусто: системное хранилище.
+	ZcashSvcCAFile string
+	// ZcashSvcTimeout ограничивает одну попытку обычного вызова zcash-svc.
+	ZcashSvcTimeout time.Duration
+	// ZcashSvcSigningTimeout ограничивает одну попытку сборки пакета и отправки транзакции.
+	ZcashSvcSigningTimeout time.Duration
 }
+
+const (
+	defaultZcashSvcTimeout        = 15 * time.Second
+	defaultZcashSvcSigningTimeout = 60 * time.Second
+)
 
 func Load() (Config, error) {
 	if err := godotenv.Load(".env"); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -57,5 +75,51 @@ func Load() (Config, error) {
 	if len(cfg.SecretKey) < 32 {
 		return Config{}, errors.New("SECRET_KEY must be at least 32 characters")
 	}
+	if err := loadZcashSvc(&cfg); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+func loadZcashSvc(cfg *Config) error {
+	cfg.ZcashSvcAddr = strings.TrimSpace(os.Getenv("ZCASH_SVC_ADDR"))
+	if cfg.ZcashSvcAddr == "" {
+		return nil
+	}
+	// Вне local TLS включён по умолчанию: по каналу идут ключ просмотра и доли подписей.
+	cfg.ZcashSvcTLS = cfg.AppEnv != "local"
+	if raw := strings.TrimSpace(os.Getenv("ZCASH_SVC_TLS")); raw != "" {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return errors.New("ZCASH_SVC_TLS must be true or false")
+		}
+		cfg.ZcashSvcTLS = enabled
+	}
+	if !cfg.ZcashSvcTLS && cfg.AppEnv != "local" {
+		return errors.New("ZCASH_SVC_TLS=true is required unless APP_ENV=local")
+	}
+	cfg.ZcashSvcCAFile = strings.TrimSpace(os.Getenv("ZCASH_SVC_CA_FILE"))
+	if cfg.ZcashSvcCAFile != "" && !cfg.ZcashSvcTLS {
+		return errors.New("ZCASH_SVC_CA_FILE requires ZCASH_SVC_TLS=true")
+	}
+	var err error
+	if cfg.ZcashSvcTimeout, err = durationEnv("ZCASH_SVC_TIMEOUT", defaultZcashSvcTimeout); err != nil {
+		return err
+	}
+	if cfg.ZcashSvcSigningTimeout, err = durationEnv("ZCASH_SVC_SIGNING_TIMEOUT", defaultZcashSvcSigningTimeout); err != nil {
+		return err
+	}
+	return nil
+}
+
+func durationEnv(key string, fallback time.Duration) (time.Duration, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("%s must be a positive duration like 15s", key)
+	}
+	return d, nil
 }

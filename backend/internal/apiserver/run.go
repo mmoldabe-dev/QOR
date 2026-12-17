@@ -14,7 +14,6 @@ import (
 	"github.com/mmoldabe-dev/QOR/backend/internal/apiserver/httpapi"
 	identityapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/identity/app"
 	proposals "github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/domain"
-	walletfake "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/adapters/fake"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/config"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/jobs"
@@ -47,12 +46,16 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	// Клиент zcash-svc ещё не написан: заглушка допустима только при локальной разработке.
-	if cfg.AppEnv != "local" {
-		return errors.New("payment provider is not configured: the zcash-svc client is not implemented, use APP_ENV=local")
+	provider, closeProvider, err := newPaymentProvider(cfg, logger)
+	if err != nil {
+		return err
 	}
-	logger.Warn("using FakePaymentProvider: no real Zcash network")
-	svc, err := services.NewServices(pool, identityapp.DefaultArgon2, []byte(cfg.SecretKey), walletfake.New())
+	defer func() {
+		if err := closeProvider(); err != nil {
+			logger.Error("close payment provider", "error", err)
+		}
+	}()
+	svc, err := services.NewServices(pool, identityapp.DefaultArgon2, []byte(cfg.SecretKey), provider)
 	if err != nil {
 		return fmt.Errorf("build services: %w", err)
 	}
@@ -70,6 +73,16 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return fmt.Errorf("register proposal metrics: %w", err)
 	}
 	svc.Proposals.OnTransition = func(status proposals.Status) { proposalTx.WithLabelValues(string(status)).Inc() }
+	signingStuck := prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "signing_sessions_stuck", Help: "Signing sessions that need manual attention.",
+	})
+	if err := registry.Register(signingStuck); err != nil {
+		return fmt.Errorf("register signing metrics: %w", err)
+	}
+	svc.Signing.OnStuck = func(n int) { signingStuck.Set(float64(n)) }
+	if err := wireWalletMetrics(svc, registry, logger); err != nil {
+		return err
+	}
 
 	hub, err := wshub.New(logger, registry)
 	if err != nil {
@@ -78,8 +91,10 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	jobClient, err := jobs.New(jobs.Deps{
 		Pool: pool, Logger: logger, Outbox: svc.Outbox, Target: hub, PurgeSessions: svc.Identity.PurgeSessions,
 		MaintainProposals: func(ctx context.Context) error {
-			return errors.Join(svc.Proposals.ExpireDue(ctx), svc.Proposals.RetryInsufficient(ctx))
+			return errors.Join(svc.Proposals.ExpireDue(ctx), svc.Proposals.RetryInsufficient(ctx), svc.Keygen.Maintain(ctx))
 		},
+		MaintainSigning:  svc.Signing.Process,
+		ReconcileWallets: svc.Wallet.Reconcile,
 	})
 	if err != nil {
 		return err
@@ -94,6 +109,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 			logger.Error("stop background jobs", "error", err)
 		}
 	}()
+	defer startWatcher(ctx, svc)()
 
 	api := httpapi.New(httpapi.Options{Services: svc, Hub: hub, Logger: logger, Origin: cfg.AppOrigin})
 	handler, err := platform.NewHTTPHandler(logger, pool.Ping, platform.Options{Registry: registry, Mount: api.Mount})

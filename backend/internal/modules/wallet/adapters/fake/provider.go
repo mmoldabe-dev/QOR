@@ -17,9 +17,11 @@ import (
 
 const (
 	// FakeFee это комиссия 0.0001 ZEC, как в примере учёта из ТЗ.
-	FakeFee         domain.Zatoshi = 10_000
-	addressPrefix                  = "utest1"
-	subscriberQueue                = 64
+	FakeFee            domain.Zatoshi = 10_000
+	FakeBirthdayHeight uint32         = 1000
+	fakeExpiryHeight   uint32         = 2000
+	addressPrefix                     = "utest1"
+	subscriberQueue                   = 64
 )
 
 var _ domain.PaymentProvider = (*Provider)(nil)
@@ -32,27 +34,35 @@ type Provider struct {
 	txs      map[string]*sentTx       // по txid
 	results  map[string]domain.AggregateResult
 	subs     map[*subscriber]struct{}
+	// log хранит все события, чтобы поток можно было продолжить после курсора.
+	log []domain.TransactionEvent
 }
 
 type wallet struct {
 	address   string
 	groupKey  []byte
+	birthday  uint32
 	confirmed domain.Zatoshi
 	pending   domain.Zatoshi
 }
 
 type builtPackage struct {
-	fundID  string
-	signers []string
-	total   domain.Zatoshi
-	pkg     domain.SigningPackage
+	fundID    string
+	signers   []string
+	total     domain.Zatoshi
+	cancelled bool
+	sent      bool
+	pkg       domain.SigningPackage
 }
 
 type sentTx struct {
 	fundID string
-	total  domain.Zatoshi
+	amount domain.Zatoshi
+	fee    domain.Zatoshi
 	status domain.TransactionStatus
 }
+
+func (t *sentTx) total() domain.Zatoshi { return t.amount + t.fee }
 
 type subscriber struct {
 	ch   chan domain.TransactionEvent
@@ -75,7 +85,7 @@ func (p *Provider) RegisterFundWallet(ctx context.Context, req domain.RegisterFu
 	if err := ctx.Err(); err != nil {
 		return domain.FundWallet{}, err
 	}
-	if req.RequestID == "" || req.FundID == "" || len(req.GroupPublicKey) == 0 {
+	if req.RequestID == "" || req.FundID == "" || len(req.GroupPublicPackage) == 0 {
 		return domain.FundWallet{}, fmt.Errorf("register wallet: %w", domain.ErrInvalidInput)
 	}
 
@@ -83,14 +93,22 @@ func (p *Provider) RegisterFundWallet(ctx context.Context, req domain.RegisterFu
 	defer p.mu.Unlock()
 
 	if existing, ok := p.wallets[req.FundID]; ok {
-		if !bytes.Equal(existing.groupKey, req.GroupPublicKey) {
+		if !bytes.Equal(existing.groupKey, req.GroupPublicPackage) {
 			return domain.FundWallet{}, fmt.Errorf("register wallet for fund: %w", domain.ErrConflict)
 		}
-		return domain.FundWallet{Address: existing.address}, nil
+		return fundWallet(req.FundID, existing), nil
 	}
-	w := &wallet{address: fakeAddress(req.FundID, ""), groupKey: slices.Clone(req.GroupPublicKey)}
+	birthday := FakeBirthdayHeight
+	if req.BirthdayHeight != nil {
+		birthday = *req.BirthdayHeight
+	}
+	w := &wallet{address: fakeAddress(req.FundID, ""), groupKey: slices.Clone(req.GroupPublicPackage), birthday: birthday}
 	p.wallets[req.FundID] = w
-	return domain.FundWallet{Address: w.address}, nil
+	return fundWallet(req.FundID, w), nil
+}
+
+func fundWallet(fundID string, w *wallet) domain.FundWallet {
+	return domain.FundWallet{Address: w.address, UFVK: "ufvk-fake-" + fundID, BirthdayHeight: w.birthday}
 }
 
 func (p *Provider) MemberAddress(ctx context.Context, fundID, memberID string) (string, error) {
@@ -118,18 +136,29 @@ func (p *Provider) Balance(ctx context.Context, fundID string) (domain.Balance, 
 	if !ok {
 		return domain.Balance{}, fmt.Errorf("balance: fund wallet: %w", domain.ErrNotFound)
 	}
-	return domain.Balance{Confirmed: w.confirmed, Pending: w.pending}, nil
+	return domain.Balance{Confirmed: w.confirmed, PendingIncoming: w.pending, SyncedHeight: FakeBirthdayHeight}, nil
 }
 
-func (p *Provider) WatchTransactions(ctx context.Context) (<-chan domain.TransactionEvent, error) {
+func (p *Provider) WatchTransactions(ctx context.Context, afterCursor string) (<-chan domain.TransactionEvent, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	p.mu.Lock()
+	// Повтор и регистрация подписчика идут под одной блокировкой, поэтому событие
+	// не потеряется и не придёт дважды между ними.
+	var replay []domain.TransactionEvent
+	for _, event := range p.log {
+		if event.Cursor > afterCursor {
+			replay = append(replay, event)
+		}
+	}
 	sub := &subscriber{
-		ch:   make(chan domain.TransactionEvent, subscriberQueue),
+		ch:   make(chan domain.TransactionEvent, len(replay)+subscriberQueue),
 		done: make(chan struct{}),
 	}
-	p.mu.Lock()
+	for _, event := range replay {
+		sub.ch <- event
+	}
 	p.subs[sub] = struct{}{}
 	p.mu.Unlock()
 
@@ -164,6 +193,9 @@ func (p *Provider) BuildSigningPackage(ctx context.Context, req domain.BuildSign
 		return domain.SigningPackage{}, fmt.Errorf("build package: %w", domain.ErrInvalidInput)
 	}
 
+	if FakeFee > req.MaxFee {
+		return domain.SigningPackage{}, fmt.Errorf("build package: %w", domain.ErrFeeLimitExceeded)
+	}
 	var total domain.Zatoshi
 	for _, out := range req.Outputs {
 		if err := p.ValidateAddress(ctx, out.Address); err != nil {
@@ -202,10 +234,11 @@ func (p *Provider) BuildSigningPackage(ctx context.Context, req domain.BuildSign
 	}
 
 	pkg := domain.SigningPackage{
-		PackageID:  req.RequestID,
-		Data:       []byte("fake-package:" + req.RequestID),
-		Randomizer: []byte("fake-randomizer:" + req.RequestID),
-		Fee:        FakeFee,
+		PackageID:           req.RequestID,
+		Data:                []byte("fake-package:" + req.RequestID),
+		VerificationPayload: []byte("fake-pczt:" + req.RequestID),
+		Fee:                 FakeFee,
+		ExpiryHeight:        fakeExpiryHeight,
 	}
 	p.requests["build:"+req.RequestID] = fingerprint
 	p.packages[req.RequestID] = &builtPackage{fundID: req.FundID, signers: signers, total: total + FakeFee, pkg: pkg}
@@ -239,7 +272,7 @@ func (p *Provider) AggregateAndBroadcast(ctx context.Context, req domain.Aggrega
 		return p.results[req.RequestID], nil
 	}
 	pkg, ok := p.packages[req.PackageID]
-	if !ok || pkg.fundID != req.FundID {
+	if !ok || pkg.fundID != req.FundID || pkg.cancelled {
 		return domain.AggregateResult{}, fmt.Errorf("aggregate: signing package: %w", domain.ErrNotFound)
 	}
 	if !slices.Equal(signers, pkg.signers) {
@@ -255,11 +288,29 @@ func (p *Provider) AggregateAndBroadcast(ctx context.Context, req domain.Aggrega
 		return domain.AggregateResult{}, fmt.Errorf("aggregate: package already broadcast: %w", domain.ErrConflict)
 	}
 	w.confirmed -= pkg.total
-	p.txs[txid] = &sentTx{fundID: req.FundID, total: pkg.total, status: domain.TransactionStatus{State: domain.TxBroadcast}}
+	pkg.sent = true
+	p.txs[txid] = &sentTx{fundID: req.FundID, amount: pkg.total - pkg.pkg.Fee, fee: pkg.pkg.Fee, status: domain.TransactionStatus{State: domain.TxBroadcast}}
 	result := domain.AggregateResult{TxID: txid}
 	p.requests["aggregate:"+req.RequestID] = fingerprint
 	p.results[req.RequestID] = result
 	return result, nil
+}
+
+func (p *Provider) CancelSigningPackage(ctx context.Context, fundID, packageID string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	pkg, ok := p.packages[packageID]
+	if !ok || pkg.fundID != fundID {
+		return fmt.Errorf("cancel package: %w", domain.ErrNotFound)
+	}
+	if pkg.sent {
+		return fmt.Errorf("cancel package: already broadcast: %w", domain.ErrConflict)
+	}
+	pkg.cancelled = true
+	return nil
 }
 
 func (p *Provider) TransactionStatus(ctx context.Context, txid string) (domain.TransactionStatus, error) {
@@ -278,6 +329,15 @@ func (p *Provider) TransactionStatus(ctx context.Context, txid string) (domain.T
 // SimulateDeposit имитирует входящий перевод на адрес участника. Баланс считается
 // подтверждённым после SimulateDepositConfirmed.
 func (p *Provider) SimulateDeposit(ctx context.Context, fundID, address, txid string, amount domain.Zatoshi) error {
+	return p.SimulateDepositOutput(ctx, fundID, address, txid, 0, amount)
+}
+
+func (p *Provider) SimulateDepositConfirmed(ctx context.Context, fundID, address, txid string, amount domain.Zatoshi, confirmations int) error {
+	return p.SimulateDepositOutputConfirmed(ctx, fundID, address, txid, 0, amount, confirmations)
+}
+
+// SimulateDepositOutput имитирует один выход транзакции в пользу фонда: у транзакции их может быть несколько.
+func (p *Provider) SimulateDepositOutput(ctx context.Context, fundID, address, txid string, outputIndex uint32, amount domain.Zatoshi) error {
 	if amount <= 0 || txid == "" {
 		return fmt.Errorf("simulate deposit: %w", domain.ErrInvalidInput)
 	}
@@ -290,10 +350,10 @@ func (p *Provider) SimulateDeposit(ctx context.Context, fundID, address, txid st
 	w.pending += amount
 	p.mu.Unlock()
 
-	return p.publish(ctx, domain.TransactionEvent{Kind: domain.EventDepositDetected, FundID: fundID, TxID: txid, Address: address, Amount: amount})
+	return p.publish(ctx, domain.TransactionEvent{Kind: domain.EventDepositDetected, FundID: fundID, TxID: txid, OutputIndex: outputIndex, Address: address, Amount: amount})
 }
 
-func (p *Provider) SimulateDepositConfirmed(ctx context.Context, fundID, address, txid string, amount domain.Zatoshi, confirmations int) error {
+func (p *Provider) SimulateDepositOutputConfirmed(ctx context.Context, fundID, address, txid string, outputIndex uint32, amount domain.Zatoshi, confirmations int) error {
 	p.mu.Lock()
 	w, ok := p.wallets[fundID]
 	if !ok || w.pending < amount {
@@ -304,7 +364,7 @@ func (p *Provider) SimulateDepositConfirmed(ctx context.Context, fundID, address
 	w.confirmed += amount
 	p.mu.Unlock()
 
-	return p.publish(ctx, domain.TransactionEvent{Kind: domain.EventDepositConfirmed, FundID: fundID, TxID: txid, Address: address, Amount: amount, Confirmations: confirmations})
+	return p.publish(ctx, domain.TransactionEvent{Kind: domain.EventDepositConfirmed, FundID: fundID, TxID: txid, OutputIndex: outputIndex, Address: address, Amount: amount, Confirmations: confirmations})
 }
 
 // SimulateTxConfirmed подтверждает отправленную транзакцию. Деньги остаются списанными.
@@ -324,19 +384,23 @@ func (p *Provider) finishTx(ctx context.Context, txid string, state domain.TxSta
 		p.mu.Unlock()
 		return fmt.Errorf("finish transaction: %w", domain.ErrNotFound)
 	}
+	var reason domain.FailureReason
 	if state == domain.TxFailed {
-		p.wallets[tx.fundID].confirmed += tx.total
+		p.wallets[tx.fundID].confirmed += tx.total()
+		reason = domain.FailureRejected
 	}
-	tx.status = domain.TransactionStatus{State: state, Confirmations: confirmations}
-	fundID, amount := tx.fundID, tx.total
+	tx.status = domain.TransactionStatus{State: state, Confirmations: confirmations, FailureReason: reason}
+	fundID, amount, fee := tx.fundID, tx.amount, tx.fee
 	p.mu.Unlock()
 
-	return p.publish(ctx, domain.TransactionEvent{Kind: kind, FundID: fundID, TxID: txid, Amount: amount, Confirmations: confirmations})
+	return p.publish(ctx, domain.TransactionEvent{Kind: kind, FundID: fundID, TxID: txid, Amount: amount, Fee: fee, Confirmations: confirmations, FailureReason: reason})
 }
 
 // publish ждёт, пока подписчик заберёт событие, поэтому события не теряются. Выход по отмене ctx.
 func (p *Provider) publish(ctx context.Context, event domain.TransactionEvent) error {
 	p.mu.Lock()
+	event.Cursor = fmt.Sprintf("%020d", len(p.log)+1)
+	p.log = append(p.log, event)
 	subs := make([]*subscriber, 0, len(p.subs))
 	for sub := range p.subs {
 		sub.wg.Add(1)

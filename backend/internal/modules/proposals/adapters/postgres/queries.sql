@@ -61,3 +61,15 @@ ORDER BY created_at, id;
 
 -- name: GetProposalFund :one
 SELECT fund_id FROM proposals WHERE id = @id;
+
+-- Голоса за текущей версии: из них складывается набор подписантов сессии подписи.
+-- name: ListApprovals :many
+SELECT member_id, commitment FROM proposal_votes
+WHERE proposal_id = @proposal_id AND proposal_version = @proposal_version AND decision = 'approve'
+ORDER BY created_at, id;
+
+-- Повторное использование commitment участником в любом голосе, любой заявки и версии.
+-- name: CommitmentVoted :one
+SELECT EXISTS (
+    SELECT 1 FROM proposal_votes WHERE member_id = @member_id AND commitment_digest = sha256(@commitment::bytea)
+) AS used;

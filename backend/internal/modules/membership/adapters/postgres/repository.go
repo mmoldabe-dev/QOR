@@ -146,3 +146,29 @@ func (r *Repository) CountSigners(ctx context.Context, fundID uuid.UUID) (int32,
 	}
 	return n, nil
 }
+
+func (r *Repository) ActiveByIDs(ctx context.Context, fundID uuid.UUID, ids []uuid.UUID) ([]domain.Member, error) {
+	rows, err := r.q(ctx).ListActiveMembersByIDs(ctx, sqlcgen.ListActiveMembersByIDsParams{FundID: fundID, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("list members by ids: %w", err)
+	}
+	out := make([]domain.Member, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toMember(row.ID, row.FundID, row.UserID, row.Name, row.Role, row.FrostIdentifier, row.JoinedAt))
+	}
+	return out, nil
+}
+
+func (r *Repository) SetFrostIdentifier(ctx context.Context, fundID, memberID uuid.UUID, identifier int32) error {
+	n, err := r.q(ctx).SetMemberFrostIdentifier(ctx, sqlcgen.SetMemberFrostIdentifierParams{ID: memberID, FundID: fundID, FrostIdentifier: &identifier})
+	if db.IsUniqueViolation(err, "") {
+		return domain.ErrMembershipConflict
+	}
+	if err != nil {
+		return fmt.Errorf("set frost identifier: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrMembershipConflict
+	}
+	return nil
+}

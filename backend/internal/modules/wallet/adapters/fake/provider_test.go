@@ -16,7 +16,7 @@ func newFundedProvider(t *testing.T, funds domain.Zatoshi) (*Provider, string) {
 	t.Helper()
 	p := New()
 	ctx := context.Background()
-	if _, err := p.RegisterFundWallet(ctx, domain.RegisterFundWalletRequest{RequestID: "r1", FundID: fundID, GroupPublicKey: []byte("key")}); err != nil {
+	if _, err := p.RegisterFundWallet(ctx, domain.RegisterFundWalletRequest{RequestID: "r1", FundID: fundID, GroupPublicPackage: []byte("key")}); err != nil {
 		t.Fatal(err)
 	}
 	address, err := p.MemberAddress(ctx, fundID, "m1")
@@ -40,6 +40,7 @@ func buildReq(requestID string, amount domain.Zatoshi, address string) domain.Bu
 		FundID:      fundID,
 		Outputs:     []domain.Output{{Address: address, Amount: amount}},
 		Commitments: []domain.SignerCommitment{{MemberID: "m1", Data: []byte("c1")}, {MemberID: "m2", Data: []byte("c2")}},
+		MaxFee:      20_000,
 	}
 }
 
@@ -55,16 +56,16 @@ func TestRegisterFundWalletIsIdempotent(t *testing.T) {
 	p, _ := newFundedProvider(t, 0)
 	ctx := context.Background()
 
-	again, err := p.RegisterFundWallet(ctx, domain.RegisterFundWalletRequest{RequestID: "r2", FundID: fundID, GroupPublicKey: []byte("key")})
+	again, err := p.RegisterFundWallet(ctx, domain.RegisterFundWalletRequest{RequestID: "r2", FundID: fundID, GroupPublicPackage: []byte("key")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, _ := p.RegisterFundWallet(ctx, domain.RegisterFundWalletRequest{RequestID: "r1", FundID: fundID, GroupPublicKey: []byte("key")})
+	first, _ := p.RegisterFundWallet(ctx, domain.RegisterFundWalletRequest{RequestID: "r1", FundID: fundID, GroupPublicPackage: []byte("key")})
 	if again.Address != first.Address {
 		t.Error("repeat registration returned another address")
 	}
 
-	_, err = p.RegisterFundWallet(ctx, domain.RegisterFundWalletRequest{RequestID: "r3", FundID: fundID, GroupPublicKey: []byte("other")})
+	_, err = p.RegisterFundWallet(ctx, domain.RegisterFundWalletRequest{RequestID: "r3", FundID: fundID, GroupPublicPackage: []byte("other")})
 	if !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("different key for the same fund: err = %v, want ErrConflict", err)
 	}
@@ -242,7 +243,7 @@ func TestConcurrentAggregateBroadcastsOnce(t *testing.T) {
 func TestWatchTransactionsDeliversEventsAndClosesOnCancel(t *testing.T) {
 	p, address := newFundedProvider(t, 0)
 	ctx, cancel := context.WithCancel(context.Background())
-	events, err := p.WatchTransactions(ctx)
+	events, err := p.WatchTransactions(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +279,7 @@ func TestWatchTransactionsDeliversEventsAndClosesOnCancel(t *testing.T) {
 func TestPublishDoesNotHangOnSlowSubscriber(t *testing.T) {
 	p, address := newFundedProvider(t, 0)
 	subCtx, cancelSub := context.WithCancel(context.Background())
-	if _, err := p.WatchTransactions(subCtx); err != nil { // никто не читает канал
+	if _, err := p.WatchTransactions(subCtx, ""); err != nil { // никто не читает канал
 		t.Fatal(err)
 	}
 	go func() { time.Sleep(50 * time.Millisecond); cancelSub() }()
@@ -310,5 +311,70 @@ func TestSameRequestIDForBuildAndAggregateDoesNotConflict(t *testing.T) {
 	_, err = p.AggregateAndBroadcast(ctx, domain.AggregateRequest{RequestID: "same-id", FundID: fundID, PackageID: pkg.PackageID, Shares: shares("m1", "m2")})
 	if err != nil {
 		t.Errorf("aggregate with the id used by build: %v", err)
+	}
+}
+
+func TestWatchTransactionsResumesAfterCursor(t *testing.T) {
+	p, address := newFundedProvider(t, 1_000_000) // события deposit_detected и deposit_confirmed
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	all, err := p.WatchTransactions(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := <-all, <-all
+	if first.Kind != domain.EventDepositDetected || second.Kind != domain.EventDepositConfirmed || first.Cursor >= second.Cursor {
+		t.Fatalf("events = %+v, %+v", first, second)
+	}
+	if err := p.SimulateDeposit(ctx, fundID, address, "dep2", 5); err != nil {
+		t.Fatal(err)
+	}
+	third := <-all
+
+	resumed, err := p.WatchTransactions(ctx, first.Cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := <-resumed; got.Cursor != second.Cursor {
+		t.Errorf("first resumed event = %+v, want cursor %s", got, second.Cursor)
+	}
+	if got := <-resumed; got.Cursor != third.Cursor || got.TxID != "dep2" {
+		t.Errorf("second resumed event = %+v", got)
+	}
+}
+
+func TestFeeLimitAndCancelSigningPackage(t *testing.T) {
+	p, address := newFundedProvider(t, 1_000_000)
+	ctx := context.Background()
+
+	low := buildReq("low", 1000, address)
+	low.MaxFee = FakeFee - 1
+	if _, err := p.BuildSigningPackage(ctx, low); !errors.Is(err, domain.ErrFeeLimitExceeded) {
+		t.Errorf("fee over limit: %v", err)
+	}
+
+	pkg, err := p.BuildSigningPackage(ctx, buildReq("b1", 1000, address))
+	if err != nil || len(pkg.VerificationPayload) == 0 || pkg.ExpiryHeight == 0 {
+		t.Fatalf("build: %+v, %v", pkg, err)
+	}
+	for range 2 { // отмена идемпотентна
+		if err := p.CancelSigningPackage(ctx, fundID, pkg.PackageID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.AggregateAndBroadcast(ctx, domain.AggregateRequest{RequestID: "a1", FundID: fundID, PackageID: pkg.PackageID, Shares: shares("m1", "m2")}); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("aggregate cancelled package: %v", err)
+	}
+
+	sent, err := p.BuildSigningPackage(ctx, buildReq("b2", 1000, address))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.AggregateAndBroadcast(ctx, domain.AggregateRequest{RequestID: "a2", FundID: fundID, PackageID: sent.PackageID, Shares: shares("m1", "m2")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.CancelSigningPackage(ctx, fundID, sent.PackageID); !errors.Is(err, domain.ErrConflict) {
+		t.Errorf("cancel broadcast package: %v", err)
 	}
 }

@@ -22,10 +22,38 @@ const (
 	Rejected          Status = "rejected"
 	Cancelled         Status = "cancelled"
 	Expired           Status = "expired"
+	// Дальше статусы ветки подписи. Их выставляет только модуль подписи через Advance.
+	Signing   Status = "signing"
+	Broadcast Status = "broadcast"
+	Confirmed Status = "confirmed"
+	Failed    Status = "failed"
 )
 
 // Open: заявку ещё можно менять, отменять и голосовать за неё до одобрения.
 func (s Status) Open() bool { return s == Voting || s == InsufficientFunds }
+
+// Signable: заявка одобрена, и у неё есть сессия подписи, живая или завершённая.
+func (s Status) Signable() bool {
+	return s == Approved || s == Signing || s == Broadcast || s == Confirmed || s == Failed
+}
+
+// CanAdvance перечисляет переходы ветки подписи. Одобрение в approved допустимо и из approved:
+// так объявляется замена сессии подписи, когда заявка при просрочке остаётся одобренной.
+func CanAdvance(from, to Status) bool {
+	switch to {
+	case Signing:
+		return from == Approved
+	case Approved:
+		return from == Approved || from == Signing
+	case Broadcast:
+		return from == Signing
+	case Confirmed:
+		return from == Broadcast
+	case Failed:
+		return from == Approved || from == Signing || from == Broadcast
+	}
+	return false
+}
 
 type Decision string
 
@@ -46,6 +74,20 @@ type VoteSummary struct {
 	MyDecision *Decision
 }
 
+// SigningInfo это данные подписи, которые заявке отдаёт модуль подписи.
+type SigningInfo struct {
+	// SessionID виден только выбранному подписанту.
+	SessionID *uuid.UUID
+	ExpiresAt *time.Time
+	Txid      *string
+}
+
+// Approval это голос за с commitment из голосования.
+type Approval struct {
+	MemberID   uuid.UUID
+	Commitment []byte
+}
+
 type Proposal struct {
 	ID             uuid.UUID
 	FundID         uuid.UUID
@@ -59,6 +101,7 @@ type Proposal struct {
 	ExpiresAt      time.Time
 	CreatedAt      time.Time
 	Votes          VoteSummary
+	Signing        SigningInfo
 }
 
 // Reserved это сумма, которую нужно зарезервировать: платёж вместе с максимальной комиссией.
@@ -73,6 +116,7 @@ var (
 	ErrInvalidFeeLimit  = apperr.New(apperr.Unprocessable, "invalid_fee_limit", "fee limit is negative or amount plus fee overflows")
 	ErrInvalidRecipient = apperr.New(apperr.Unprocessable, "invalid_recipient", "recipient is not a valid testnet address")
 	ErrInvalidCommit    = apperr.New(apperr.Unprocessable, "invalid_commitment", "commitment is required for approve and forbidden for reject")
+	ErrCommitmentReused = apperr.New(apperr.Unprocessable, "invalid_commitment", "this commitment was already used; create fresh nonces for every vote")
 	ErrNotSigner        = apperr.New(apperr.Forbidden, "forbidden", "only key holders can vote")
 	ErrNotAuthor        = apperr.New(apperr.Forbidden, "forbidden", "only the author can change the proposal")
 )
