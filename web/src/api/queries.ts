@@ -1,6 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, unwrap } from './client'
-
 /**
  * Ключи запросов едины с картой инвалидации в lib/ws/events.ts:
  * ['funds'], ['fund', id], ['members', fundId], ['balance', fundId],
@@ -93,3 +92,17 @@ export const signingPackageOptions = (sessionId: string) =>
         'GET signing package',
       ),
   })
+
+export type AuditVerification = {
+  valid: boolean
+  entries: number
+  broken_seq?: number
+}
+
+/** Проверка целостности журнала действий фонда (владелец или админ). */
+export async function verifyAudit(fundId: string): Promise<AuditVerification> {
+  return unwrap(
+    await api.GET('/funds/{fund_id}/audit/verify', { params: { path: { fund_id: fundId } } }),
+    'GET audit verify',
+  )
+}

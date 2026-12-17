@@ -123,6 +123,31 @@ export interface paths {
         patch: operations["updateFund"];
         trace?: never;
     };
+    "/funds/{fund_id}/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Проверить целостность журнала действий фонда
+         * @description Только owner или admin. Сервер пересчитывает цепочку хешей журнала фонда.
+         *     Если запись изменена, вставлена или удалена, valid равен false и указан
+         *     номер первой нарушенной записи.
+         */
+        get: operations["verifyAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/funds/{fund_id}/invites": {
         parameters: {
             query?: never;
@@ -753,6 +778,16 @@ export interface components {
             items: components["schemas"]["Fund"][];
             /** @description Отсутствует, если это последняя страница. */
             next_cursor?: string;
+        };
+        AuditVerification: {
+            valid: boolean;
+            /** Format: int64 */
+            entries: number;
+            /**
+             * Format: int64
+             * @description Номер первой записи с нарушенной цепочкой. Отсутствует, если valid равен true.
+             */
+            broken_seq?: number;
         };
         Member: {
             id: components["schemas"]["Id"];
@@ -1613,6 +1648,39 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["FundConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    verifyAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Результат проверки цепочки хешей. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "valid": true,
+                     *       "entries": 12
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AuditVerification"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

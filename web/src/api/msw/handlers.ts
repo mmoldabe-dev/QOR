@@ -188,6 +188,10 @@ const handlers = [
     HttpResponse.json({ items: mockState.members, next_cursor: undefined }),
   ),
 
+  http.get('/api/v1/funds/:fund_id/audit/verify', () =>
+    HttpResponse.json({ valid: true, entries: 12 }),
+  ),
+
   http.patch('/api/v1/funds/:fund_id/members/:member_id', async ({ request, params }) => {
     const member = mockState.members.find((m) => m.id === params['member_id'])
     if (!member) return problem(404, 'not_found', 'Not Found')

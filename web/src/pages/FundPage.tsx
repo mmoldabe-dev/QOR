@@ -7,6 +7,7 @@ import { startKeygen } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { queryClient } from '../app/query-client'
 import { Amount } from '../components/money/Amount'
+import { AuditCard } from '../components/audit/AuditCard'
 import { FundStatusBadge, FundTypeBadge, KeygenStatusBadge } from '../components/status/StatusBadge'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -46,6 +47,7 @@ export function FundPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <DepositCard fundId={fund.id} />
             <MembersCard fundId={fund.id} threshold={fund.threshold} />
+            <AuditCard fundId={fund.id} />
             <ProposalsCard fundId={fund.id} />
             <TransactionsCard fundId={fund.id} />
             <FeedCard fundId={fund.id} />
