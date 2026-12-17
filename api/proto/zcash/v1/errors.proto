@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package zcash.v1;
+
+option go_package = "github.com/mmoldabe-dev/QOR/backend/internal/gen/zcash/v1;zcashv1";
+
+// Передаётся в деталях gRPC-статуса. Код решает, повторять ли запрос, reason объясняет причину.
+message ErrorDetail {
+  ErrorReason reason = 1;
+  // Чьи commitments или подписи не прошли проверку, если это удалось установить.
+  repeated string member_ids = 2;
+}
+
+enum ErrorReason {
+  ERROR_REASON_UNSPECIFIED = 0;
+  // INVALID_ARGUMENT
+  ERROR_REASON_INVALID_INPUT = 1;
+  ERROR_REASON_INVALID_ADDRESS = 2;
+  ERROR_REASON_INVALID_COMMITMENT = 3;
+  ERROR_REASON_INVALID_SIGNATURE_SHARE = 4;
+  // NOT_FOUND
+  ERROR_REASON_FUND_NOT_FOUND = 5;
+  ERROR_REASON_PACKAGE_NOT_FOUND = 6;
+  ERROR_REASON_TRANSACTION_NOT_FOUND = 7;
+  // ALREADY_EXISTS
+  ERROR_REASON_REQUEST_CONFLICT = 8;
+  // FAILED_PRECONDITION
+  ERROR_REASON_INSUFFICIENT_FUNDS = 9;
+  // Денег хватает, но они раздроблены на слишком много нот для одной транзакции.
+  ERROR_REASON_TOO_MANY_NOTES = 10;
+  ERROR_REASON_FEE_LIMIT_EXCEEDED = 11;
+  ERROR_REASON_COMMITMENT_REUSED = 12;
+  // Пакет отменён или его транзакция истекла. Нужна новая сессия подписи.
+  ERROR_REASON_PACKAGE_CLOSED = 13;
+  ERROR_REASON_PACKAGE_ALREADY_SUBMITTED = 14;
+  // UNAVAILABLE
+  ERROR_REASON_NETWORK_UNAVAILABLE = 15;
+  // Кошелёк ещё догоняет сеть, выбирать ноты рано.
+  ERROR_REASON_WALLET_SYNCING = 16;
+}
