@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/mmoldabe-dev/QOR/backend/internal/apiserver/httpapi"
 	identityapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/identity/app"
 	proposals "github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/domain"
+	walletfake "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/adapters/fake"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/config"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/jobs"
@@ -112,7 +114,11 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	defer startWatcher(ctx, svc)()
 
 	api := httpapi.New(httpapi.Options{Services: svc, Hub: hub, Logger: logger, Origin: cfg.AppOrigin})
-	handler, err := platform.NewHTTPHandler(logger, pool.Ping, platform.Options{Registry: registry, Mount: api.Mount})
+	mount := api.Mount
+	if fake, ok := provider.(*walletfake.Provider); ok && cfg.AppEnv == "local" {
+		mount = func(r chi.Router) { api.Mount(r); devMount(fake)(r) }
+	}
+	handler, err := platform.NewHTTPHandler(logger, pool.Ping, platform.Options{Registry: registry, Mount: mount})
 	if err != nil {
 		return fmt.Errorf("build HTTP handler: %w", err)
 	}
