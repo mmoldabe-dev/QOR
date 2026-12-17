@@ -32,7 +32,7 @@ test('вход ведёт на дашборд с балансом и адрес�
 
 test('гостю действие требует входа', async ({ page }) => {
   await page.goto('/demo')
-  await page.getByRole('button', { name: 'Разрешить', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Одобрить', exact: true }).first().click()
   await expect(page).toHaveURL(/\/login/)
 })
 

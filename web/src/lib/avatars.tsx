@@ -1,11 +1,11 @@
 import { cn } from './utils'
 
-const HUES = [142, 152, 168, 96, 180, 210, 30, 260]
+const HUES = ['#C26A3D', '#7A6BC4', '#3E8E7E', '#D0617F', '#4A78C2', '#0F6B45', '#B54708']
 
-function hueFor(name: string): number {
+function hueFor(name: string): string {
   let hash = 0
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) % 997
-  return HUES[hash % HUES.length] ?? 142
+  return HUES[hash % HUES.length] ?? '#3E8E7E'
 }
 
 export function initialsOf(name: string): string {
@@ -15,17 +15,12 @@ export function initialsOf(name: string): string {
 
 /** Аватар с инициалами: цвет стабилен для имени, без внешних картинок. */
 export function Avatar({ name, size = 'md', className }: { name: string; size?: 'sm' | 'md' | 'lg'; className?: string }) {
-  const hue = hueFor(name)
-  const sizeClass = { sm: 'size-7 text-[10px]', md: 'size-9 text-xs', lg: 'size-12 text-sm' }[size]
+  const sizeClass = { sm: 'size-9 text-sm', md: 'size-11 text-[15px]', lg: 'size-12 text-base' }[size]
   return (
     <span
       aria-hidden
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-white',
-        sizeClass,
-        className,
-      )}
-      style={{ backgroundColor: `hsl(${hue} 45% 42%)` }}
+      className={cn('av', sizeClass, className)}
+      style={{ backgroundColor: hueFor(name) }}
     >
       {initialsOf(name)}
     </span>

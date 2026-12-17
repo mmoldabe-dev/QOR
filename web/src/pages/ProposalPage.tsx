@@ -13,7 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { errorText } from '../api/errors'
 import { explorerTxUrl, formatDateTime, shortTxid, timeLeft } from '../lib/dates'
-import { signerStub } from '../lib/signer-stub'
+import { getKeyShareOrDemo, putNonces, takeNonces } from '../lib/keys/vault'
+import { loadSigner } from '../lib/signer/signer'
 
 export function ProposalPage() {
   const { fundId, proposalId } = useParams({ from: '/funds/$fundId/proposals/$proposalId' })
@@ -65,10 +66,10 @@ export function ProposalPage() {
         </CardContent>
       </Card>
 
-      <VotesSection proposalId={proposalId} isAuthor={isAuthor} canVote={canVote} version={proposal.version} />
+      <VotesSection fundId={fundId} proposalId={proposalId} isAuthor={isAuthor} canVote={canVote} version={proposal.version} />
 
       {(proposal.status === 'approved' || proposal.status === 'signing') && proposal.signing_session_id && (
-        <SigningSection sessionId={proposal.signing_session_id} />
+        <SigningSection fundId={fundId} proposalId={proposalId} sessionId={proposal.signing_session_id} />
       )}
 
       {proposal.status === 'broadcast' && <Alert>Транзакция отправлена в сеть. Ждём подтверждений…</Alert>}
@@ -78,7 +79,7 @@ export function ProposalPage() {
   )
 }
 
-function VotesSection({ proposalId, isAuthor, canVote, version }: { proposalId: string; isAuthor: boolean; canVote: boolean; version: number }) {
+function VotesSection({ fundId, proposalId, isAuthor, canVote, version }: { fundId: string; proposalId: string; isAuthor: boolean; canVote: boolean; version: number }) {
   const proposalQuery = useQuery(proposalOptions(proposalId))
   const proposal = proposalQuery.data
   const invalidate = async () => {
@@ -88,7 +89,14 @@ function VotesSection({ proposalId, isAuthor, canVote, version }: { proposalId: 
   }
 
   const approveMutation = useMutation({
-    mutationFn: () => castVote(proposalId, { decision: 'approve', commitment: signerStub.makeCommitment(), proposal_version: version }, freshIdempotencyKey()),
+    mutationFn: async () => {
+      // Голос «за» = commitment, созданный на устройстве; nonces сохраняются до подписи
+      const signer = await loadSigner()
+      const keyShare = await getKeyShareOrDemo(fundId)
+      const { nonces, commitment } = await signer.createCommitment(keyShare)
+      await putNonces(fundId, proposalId, version, nonces)
+      return castVote(proposalId, { decision: 'approve', commitment, proposal_version: version }, freshIdempotencyKey())
+    },
     onSuccess: invalidate,
   })
   const rejectMutation = useMutation({
@@ -159,13 +167,13 @@ function VotesSection({ proposalId, isAuthor, canVote, version }: { proposalId: 
         {approveMutation.isError && <Alert variant="destructive">{errorText(approveMutation.error)}</Alert>}
         {rejectMutation.isError && <Alert variant="destructive">{errorText(rejectMutation.error)}</Alert>}
         {cancelMutation.isError && <Alert variant="destructive">{errorText(cancelMutation.error)}</Alert>}
-        <p className="text-xs text-muted-foreground">Демо: пока signer-wasm не подключён, commitment генерируется заглушкой на устройстве.</p>
+        <p className="text-xs text-muted-foreground">Демо: пока signer-wasm не подключён, commitment создаёт демо-реализация на устройстве с тем же интерфейсом.</p>
       </CardContent>
     </Card>
   )
 }
 
-function SigningSection({ sessionId }: { sessionId: string }) {
+function SigningSection({ fundId, proposalId, sessionId }: { fundId: string; proposalId: string; sessionId: string }) {
   const sessionQuery = useQuery(signingSessionOptions(sessionId))
   const invalidateProposal = async () => {
     await queryClient.invalidateQueries({ queryKey: ['proposal'] })
@@ -175,15 +183,38 @@ function SigningSection({ sessionId }: { sessionId: string }) {
   }
 
   const commitmentMutation = useMutation({
-    mutationFn: () => submitCommitment(sessionId, { commitment: signerStub.makeCommitment() }, freshIdempotencyKey()),
+    mutationFn: async () => {
+      const signer = await loadSigner()
+      const keyShare = await getKeyShareOrDemo(fundId)
+      const { nonces, commitment } = await signer.createCommitment(keyShare)
+      await putNonces(fundId, proposalId, session.proposal_version, nonces)
+      return submitCommitment(sessionId, { commitment }, freshIdempotencyKey())
+    },
     onSuccess: invalidateProposal,
   })
 
   const shareMutation = useMutation({
     mutationFn: async () => {
-      // В настоящей сборке пакет отдаёт zcash-svc, подпись делает signer-wasm в браузере.
+      // Пакет отдаёт zcash-svc; браузер проверяет PCZT против заявки и подписывает
+      const signer = await loadSigner()
+      const keyShare = await getKeyShareOrDemo(fundId)
       const pkg = await queryClient.fetchQuery(signingPackageOptions(sessionId))
-      return submitSignatureShare(sessionId, { signature_share: signerStub.makeSignatureShare(pkg.package) }, freshIdempotencyKey())
+      const nonces = await takeNonces(fundId, proposalId, session.proposal_version)
+      if (!nonces) {
+        throw new Error('Nonces не найдены: сессия подписи для этого устройства потеряна')
+      }
+      const { signatureShare } = await signer.sign({
+        keyShare,
+        nonces,
+        package: pkg.package,
+        verificationPayload: pkg.verification_payload,
+        approved: {
+          network: 'testnet',
+          outputs: [{ address: pkg.intent.recipient, amountZat: pkg.intent.amount_zat }],
+          maxFeeZat: pkg.intent.max_fee_zat,
+        },
+      })
+      return submitSignatureShare(sessionId, { signature_share: signatureShare }, freshIdempotencyKey())
     },
     onSuccess: invalidateProposal,
   })

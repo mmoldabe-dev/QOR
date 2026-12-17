@@ -74,3 +74,16 @@ export function sumZat(values: Array<bigint | string>): bigint {
 export function formatThreshold(threshold: number, signers: number): string {
   return `${threshold} из ${signers}`
 }
+
+/**
+ * Строка «≈ 387 600 ₽» из макетов. Курс демонстрационный: реальные курсы валют
+ * вне MVP (ТЗ раздел 2), в деньгах нигде не участвует — только подпись-подсказка.
+ */
+export const DEMO_ZEC_RUB = 311
+
+export function formatRubApprox(zat: bigint | string): string {
+  const v = typeof zat === 'string' ? parseZatString(zat) : zat
+  if (v > 10_000_000_000_000n) return '≈ \u221E ₽'
+  const rub = (Number(v) / 1e8) * DEMO_ZEC_RUB
+  return `≈ ${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(rub)} ₽`
+}

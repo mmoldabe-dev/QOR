@@ -8,11 +8,11 @@ import { chromium } from '@playwright/test'
 const b = await chromium.launch()
 try {
   const desktop = await b.newPage({ viewport: { width: 1280, height: 800 } })
-  await desktop.goto('http://localhost:5174/')
+  await desktop.goto('http://localhost:5174/demo')
   await desktop.waitForTimeout(1800)
   await desktop.screenshot({ path: 'public/preview-desktop.png', fullPage: true })
   const mobile = await b.newPage({ viewport: { width: 390, height: 844 } })
-  await mobile.goto('http://localhost:5174/')
+  await mobile.goto('http://localhost:5174/demo')
   await mobile.waitForTimeout(1800)
   await mobile.screenshot({ path: 'public/preview-mobile.png', fullPage: true })
   console.log('captured')
