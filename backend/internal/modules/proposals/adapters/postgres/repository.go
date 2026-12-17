@@ -29,6 +29,7 @@ func (r *Repository) Insert(ctx context.Context, fundID, authorMemberID uuid.UUI
 		Recipient: terms.Recipient, Purpose: terms.Purpose, ExpiresAt: expiresAt,
 		PotID: nullUUID(terms.PotID), SourcePotID: nullUUID(terms.SourcePotID),
 		BorrowerMemberID: nullUUID(terms.BorrowerMemberID), PayeeMemberID: nullUUID(terms.PayeeMemberID),
+		LoanID: nullUUID(terms.LoanID), DueAt: terms.DueAt,
 	}
 	if terms.Direction != "" {
 		direction := string(terms.Direction)
@@ -45,6 +46,14 @@ func (r *Repository) HasOpenForPot(ctx context.Context, fundID, potID uuid.UUID)
 	open, err := r.q(ctx).HasOpenProposalsForPot(ctx, sqlcgen.HasOpenProposalsForPotParams{FundID: fundID, PotID: nullUUID(&potID)})
 	if err != nil {
 		return false, fmt.Errorf("check open proposals of pot: %w", err)
+	}
+	return open, nil
+}
+
+func (r *Repository) HasOpenLoanWriteOff(ctx context.Context, fundID, loanID uuid.UUID) (bool, error) {
+	open, err := r.q(ctx).HasOpenLoanWriteoff(ctx, sqlcgen.HasOpenLoanWriteoffParams{FundID: fundID, LoanID: nullUUID(&loanID)})
+	if err != nil {
+		return false, fmt.Errorf("check open loan write-off: %w", err)
 	}
 	return open, nil
 }
@@ -184,6 +193,7 @@ func toProposal(p sqlcgen.Proposal, approvals, rejections int32, myDecision *str
 		Votes: domain.VoteSummary{Approvals: approvals, Rejections: rejections},
 		PotID: uuidPtr(p.PotID), SourcePotID: uuidPtr(p.SourcePotID),
 		BorrowerMemberID: uuidPtr(p.BorrowerMemberID), PayeeMemberID: uuidPtr(p.PayeeMemberID),
+		LoanID: uuidPtr(p.LoanID), DueAt: p.DueAt,
 	}
 	if p.Direction != nil {
 		out.Direction = domain.Direction(*p.Direction)
@@ -200,4 +210,61 @@ func uuidPtr(id uuid.NullUUID) *uuid.UUID {
 		return nil
 	}
 	return &id.UUID
+}
+
+func (r *Repository) InsertOutputs(ctx context.Context, proposalID, fundID uuid.UUID, outputs []domain.Output) error {
+	q := r.q(ctx)
+	for i, o := range outputs {
+		err := q.InsertProposalOutput(ctx, sqlcgen.InsertProposalOutputParams{
+			ProposalID: proposalID, FundID: fundID, Idx: int32(i), MemberID: o.MemberID, Address: o.Address, AmountZat: o.AmountZat,
+		})
+		if err != nil {
+			return fmt.Errorf("insert proposal output: %w", err)
+		}
+	}
+	return nil
+}
+
+func (r *Repository) Outputs(ctx context.Context, proposalIDs []uuid.UUID) (map[uuid.UUID][]domain.Output, error) {
+	rows, err := r.q(ctx).ListProposalOutputs(ctx, proposalIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list proposal outputs: %w", err)
+	}
+	out := make(map[uuid.UUID][]domain.Output, len(proposalIDs))
+	for _, row := range rows {
+		out[row.ProposalID] = append(out[row.ProposalID], domain.Output{MemberID: row.MemberID, Address: row.Address, AmountZat: row.AmountZat})
+	}
+	return out, nil
+}
+
+func (r *Repository) HasOpenClosing(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	open, err := r.q(ctx).HasOpenClosingProposal(ctx, fundID)
+	if err != nil {
+		return false, fmt.Errorf("check open closing proposal: %w", err)
+	}
+	return open, nil
+}
+
+func (r *Repository) HasInFlight(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	inFlight, err := r.q(ctx).HasInFlightProposals(ctx, fundID)
+	if err != nil {
+		return false, fmt.Errorf("check in-flight proposals: %w", err)
+	}
+	return inFlight, nil
+}
+
+func (r *Repository) OpenIDs(ctx context.Context, fundID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := r.q(ctx).ListOpenProposalIDs(ctx, fundID)
+	if err != nil {
+		return nil, fmt.Errorf("list open proposals: %w", err)
+	}
+	return ids, nil
+}
+
+func (r *Repository) HasInFlightLoan(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	inFlight, err := r.q(ctx).HasInFlightLoanProposals(ctx, fundID)
+	if err != nil {
+		return false, fmt.Errorf("check in-flight loan proposals: %w", err)
+	}
+	return inFlight, nil
 }

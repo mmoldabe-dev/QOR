@@ -68,3 +68,15 @@ sql:
     queries: internal/modules/loans/adapters/postgres/queries.sql
     gen:
       go: {<<: *go, out: internal/modules/loans/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/chat/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/chat/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/calendar/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/calendar/adapters/postgres/sqlcgen}
+  - <<: *identity
+    queries: internal/modules/closing/adapters/postgres/queries.sql
+    gen:
+      go: {<<: *go, out: internal/modules/closing/adapters/postgres/sqlcgen}

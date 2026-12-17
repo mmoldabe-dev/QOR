@@ -82,6 +82,13 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return fmt.Errorf("register signing metrics: %w", err)
 	}
 	svc.Signing.OnStuck = func(n int) { signingStuck.Set(float64(n)) }
+	chatMessages := prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "chat_messages_total", Help: "Chat messages posted.",
+	})
+	if err := registry.Register(chatMessages); err != nil {
+		return fmt.Errorf("register chat metrics: %w", err)
+	}
+	svc.Chat.OnPosted = chatMessages.Inc
 	if err := wireWalletMetrics(svc, registry, logger); err != nil {
 		return err
 	}
@@ -93,10 +100,14 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	jobClient, err := jobs.New(jobs.Deps{
 		Pool: pool, Logger: logger, Outbox: svc.Outbox, Target: hub, PurgeSessions: svc.Identity.PurgeSessions,
 		MaintainProposals: func(ctx context.Context) error {
-			return errors.Join(svc.Proposals.ExpireDue(ctx), svc.Proposals.RetryInsufficient(ctx), svc.Keygen.Maintain(ctx))
+			return errors.Join(svc.Proposals.ExpireDue(ctx), svc.Proposals.RetryInsufficient(ctx), svc.Keygen.Maintain(ctx), svc.Closing.StartDue(ctx))
 		},
 		MaintainSigning:  svc.Signing.Process,
 		ReconcileWallets: svc.Wallet.Reconcile,
+		FireReminders: func(ctx context.Context) error {
+			_, err := svc.Calendar.FireDue(ctx)
+			return err
+		},
 	})
 	if err != nil {
 		return err

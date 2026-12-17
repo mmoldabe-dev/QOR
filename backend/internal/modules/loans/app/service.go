@@ -1,6 +1,6 @@
-// Package app содержит сценарии займов: выдачу после подтверждения платежа сетью и учёт возвратов.
-// Деньги двигаются под блокировкой строки фонда, поэтому параллельные возвраты одного пополнения
-// выстраиваются в очередь, а победитель гонки определён однозначно.
+// Package app содержит сценарии займов: выдачу после подтверждения платежа сетью, учёт возвратов,
+// гарантии и списание долга. Деньги двигаются под блокировкой строки фонда, поэтому параллельные
+// операции выстраиваются в очередь, а победитель гонки определён однозначно.
 package app
 
 import (
@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	roleOwner = "owner"
-	roleAdmin = "admin"
+	roleOwner      = "owner"
+	roleAdmin      = "admin"
+	roleRestricted = "restricted"
 )
 
 type Cursor struct {
@@ -37,7 +38,7 @@ type RepaymentPage struct {
 
 type Repository interface {
 	// Insert возвращает false, если заём по этой заявке уже есть.
-	Insert(ctx context.Context, fundID, proposalID, borrowerMemberID uuid.UUID, principalZat int64) (id uuid.UUID, created bool, err error)
+	Insert(ctx context.Context, fundID, proposalID, borrowerMemberID uuid.UUID, principalZat int64, dueAt *time.Time) (id uuid.UUID, created bool, err error)
 	// Get возвращает apperr.ErrNotFound, если займа нет.
 	Get(ctx context.Context, id uuid.UUID) (domain.Loan, error)
 	List(ctx context.Context, fundID uuid.UUID, after *Cursor, limit int32) ([]domain.Loan, error)
@@ -45,10 +46,31 @@ type Repository interface {
 	LoanIDs(ctx context.Context, proposalIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	// AddRepaid увеличивает возвращённую сумму и закрывает заём, когда долг стал нулевым.
 	AddRepaid(ctx context.Context, id uuid.UUID, amountZat int64) (domain.Loan, error)
+	// WriteOff списывает весь остаток активного займа заявкой proposalID.
+	WriteOff(ctx context.Context, id, proposalID uuid.UUID) (domain.Loan, error)
 	InsertRepayment(ctx context.Context, r domain.Repayment) (domain.Repayment, error)
 	// Attributed возвращает, сколько пополнения (txid, выход) уже засчитано во все займы фонда.
 	Attributed(ctx context.Context, fundID uuid.UUID, txid string, outputIndex int32) (int64, error)
 	ListRepayments(ctx context.Context, loanID uuid.UUID, after *Cursor, limit int32) ([]domain.Repayment, error)
+	// DueLoans возвращает активные займы фонда со сроком возврата в [from, to).
+	DueLoans(ctx context.Context, fundID uuid.UUID, from, to time.Time) ([]DueLoan, error)
+	// HasActiveLoans сообщает, есть ли в фонде заём с остатком долга.
+	HasActiveLoans(ctx context.Context, fundID uuid.UUID) (bool, error)
+	// HasActiveGuarantees сообщает, есть ли в фонде действующая гарантия.
+	HasActiveGuarantees(ctx context.Context, fundID uuid.UUID) (bool, error)
+
+	InsertGuarantee(ctx context.Context, g domain.Guarantee) (domain.Guarantee, error)
+	ListGuarantees(ctx context.Context, loanID uuid.UUID, after *Cursor, limit int32) ([]domain.Guarantee, error)
+	// ActiveGuarantees возвращает активные гарантии займа в порядке выдачи.
+	ActiveGuarantees(ctx context.Context, loanID uuid.UUID) ([]domain.Guarantee, error)
+	// ActiveGuaranteeTotal суммирует активные гарантии займа.
+	ActiveGuaranteeTotal(ctx context.Context, loanID uuid.UUID) (int64, error)
+	// Pledged суммирует активные залоги участника по всем займам фонда.
+	Pledged(ctx context.Context, fundID, memberID uuid.UUID) (int64, error)
+	// CloseGuarantee закрывает активную гарантию: released без покрытия или called с покрытием.
+	CloseGuarantee(ctx context.Context, id uuid.UUID, status domain.GuaranteeStatus, coveredZat int64) error
+	// EquityFigures возвращает по участникам выданные займы и покрытие по гарантиям.
+	EquityFigures(ctx context.Context, fundID uuid.UUID) (map[uuid.UUID]domain.MemberFigures, error)
 }
 
 type Member struct {
@@ -75,6 +97,16 @@ type Ledger interface {
 	SettleToLoan(ctx context.Context, fundID uuid.UUID, key, source string, loanID uuid.UUID, reservedZat, amountZat, feeZat int64) error
 	// ApplyRepayment гасит дебиторку займа: деньги уже в свободном остатке, проводка лишь закрывает долг.
 	ApplyRepayment(ctx context.Context, fundID uuid.UUID, key string, loanID uuid.UUID, amountZat int64) error
+	// WriteOff списывает остаток долга по займу без поступления денег.
+	WriteOff(ctx context.Context, fundID uuid.UUID, key string, loanID uuid.UUID, amountZat int64) error
+	// OpenGuaranteeAccount открывает счёт блокировки под гарантию.
+	OpenGuaranteeAccount(ctx context.Context, fundID, guaranteeID uuid.UUID) error
+	// LockGuarantee переводит деньги из свободного остатка на счёт гарантии.
+	LockGuarantee(ctx context.Context, fundID uuid.UUID, key string, guaranteeID uuid.UUID, amountZat int64) error
+	// UnlockGuarantee возвращает деньги со счёта гарантии в свободный остаток.
+	UnlockGuarantee(ctx context.Context, fundID uuid.UUID, key string, guaranteeID uuid.UUID, amountZat int64) error
+	// FreeBalance возвращает свободный остаток фонда: деньги вне резервов, копилок и залогов.
+	FreeBalance(ctx context.Context, fundID uuid.UUID) (int64, error)
 }
 
 type Deposit struct {
@@ -107,13 +139,14 @@ type Service struct {
 	funds   FundLocker
 	ledger  Ledger
 	wallet  Wallet
+	equity  Equity
 	audit   Auditor
 	events  Events
 	tx      Tx
 }
 
-func NewService(repo Repository, members Members, funds FundLocker, ledger Ledger, wallet Wallet, audit Auditor, events Events, tx Tx) *Service {
-	return &Service{repo: repo, members: members, funds: funds, ledger: ledger, wallet: wallet, audit: audit, events: events, tx: tx}
+func NewService(repo Repository, members Members, funds FundLocker, ledger Ledger, wallet Wallet, equity Equity, audit Auditor, events Events, tx Tx) *Service {
+	return &Service{repo: repo, members: members, funds: funds, ledger: ledger, wallet: wallet, equity: equity, audit: audit, events: events, tx: tx}
 }
 
 type DisburseInput struct {
@@ -125,6 +158,8 @@ type DisburseInput struct {
 	ReservedZat   int64
 	AmountZat     int64
 	FeeZat        int64
+	// DueAt это срок возврата из заявки; nil, если не задан.
+	DueAt *time.Time
 }
 
 func settleKey(proposalID uuid.UUID) string { return "proposal:" + proposalID.String() + ":settle" }
@@ -143,7 +178,7 @@ func (s *Service) Disburse(ctx context.Context, in DisburseInput) error {
 		if err := s.funds.LockFund(ctx, in.FundID); err != nil {
 			return err
 		}
-		id, created, err := s.repo.Insert(ctx, in.FundID, in.ProposalID, in.BorrowerMemberID, in.AmountZat)
+		id, created, err := s.repo.Insert(ctx, in.FundID, in.ProposalID, in.BorrowerMemberID, in.AmountZat, in.DueAt)
 		if err != nil || !created {
 			return err
 		}
@@ -295,6 +330,12 @@ func (s *Service) RecordRepayment(ctx context.Context, actor, loanID uuid.UUID, 
 		updated, err := s.repo.AddRepaid(ctx, loan.ID, in.AmountZat)
 		if err != nil {
 			return err
+		}
+		// Долг погашен полностью: залоги по нему больше не нужны, деньги гарантов возвращаются в свободные.
+		if updated.Status == domain.Repaid {
+			if err := s.releaseGuarantees(ctx, updated); err != nil {
+				return err
+			}
 		}
 		fundID := loan.FundID
 		if err := s.audit.Record(ctx, auditChain(fundID), &fundID, &actor, "loan.repayment_recorded", map[string]any{

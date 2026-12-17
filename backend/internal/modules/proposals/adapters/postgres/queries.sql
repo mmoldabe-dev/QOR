@@ -1,9 +1,17 @@
 -- name: InsertProposal :one
 INSERT INTO proposals (fund_id, author_member_id, kind, amount_zat, max_fee_zat, recipient, purpose, expires_at,
-                       pot_id, direction, source_pot_id, borrower_member_id, payee_member_id)
+                       pot_id, direction, source_pot_id, borrower_member_id, payee_member_id, loan_id, due_at)
 VALUES (@fund_id, @author_member_id, @kind, @amount_zat, @max_fee_zat, @recipient, @purpose, @expires_at,
-        sqlc.narg(pot_id), sqlc.narg(direction), sqlc.narg(source_pot_id), sqlc.narg(borrower_member_id), sqlc.narg(payee_member_id))
+        sqlc.narg(pot_id), sqlc.narg(direction), sqlc.narg(source_pot_id), sqlc.narg(borrower_member_id), sqlc.narg(payee_member_id),
+        sqlc.narg(loan_id), sqlc.narg(due_at))
 RETURNING id;
+
+-- Незавершённое голосование о списании долга по займу.
+-- name: HasOpenLoanWriteoff :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = @fund_id AND kind = 'loan_writeoff' AND loan_id = @loan_id AND status = 'voting'
+) AS open;
 
 -- Незавершённые заявки, которые ссылаются на копилку: перенос в неё или резерв из неё.
 -- name: HasOpenProposalsForPot :one
@@ -83,3 +91,59 @@ ORDER BY created_at, id;
 SELECT EXISTS (
     SELECT 1 FROM proposal_votes WHERE member_id = @member_id AND commitment_digest = sha256(@commitment::bytea)
 ) AS used;
+
+-- Подтверждённые расходы, возмещения и займы по получателям за [from, to); время по последнему изменению статуса.
+-- name: TopRecipientsBetween :many
+SELECT recipient, SUM(amount_zat)::bigint AS total_zat, count(*)::int AS cnt
+FROM proposals
+WHERE fund_id = @fund_id AND status = 'confirmed' AND kind IN ('spend', 'reimbursement', 'loan')
+  AND updated_at >= @from_at AND updated_at < @to_at
+GROUP BY recipient
+ORDER BY total_zat DESC, cnt DESC, recipient ASC
+LIMIT @max_rows;
+
+-- Сроки голосования открытых заявок фонда в [from_at, to_at) для календаря.
+-- name: ListOpenDeadlines :many
+SELECT id, purpose, expires_at FROM proposals
+WHERE fund_id = @fund_id AND status IN ('voting', 'insufficient_funds')
+  AND expires_at >= @from_at AND expires_at < @to_at
+ORDER BY expires_at, id;
+
+-- Выходы заявки kind=closing, в порядке индекса.
+-- name: InsertProposalOutput :exec
+INSERT INTO proposal_outputs (proposal_id, fund_id, idx, member_id, address, amount_zat)
+VALUES (@proposal_id, @fund_id, @idx, @member_id, @address, @amount_zat);
+
+-- name: ListProposalOutputs :many
+SELECT proposal_id, member_id, address, amount_zat FROM proposal_outputs
+WHERE proposal_id = ANY(@proposal_ids::uuid[])
+ORDER BY proposal_id, idx;
+
+-- Выплата при закрытии, которая ещё не завершилась: на голосовании, в ожидании денег или в подписи.
+-- name: HasOpenClosingProposal :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = @fund_id AND kind = 'closing'
+      AND status IN ('voting', 'insufficient_funds', 'approved', 'signing', 'broadcast')
+) AS open;
+
+-- Заявки в полёте: деньги уже зарезервированы, подпись или отправка не завершены. Выплата при закрытии
+-- не считается: для неё есть свой признак.
+-- name: HasInFlightProposals :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = @fund_id AND kind <> 'closing' AND status IN ('approved', 'signing', 'broadcast')
+) AS in_flight;
+
+-- Заявки, которые закрытие отменяет: голосование ещё идёт или заявка ждёт денег.
+-- name: ListOpenProposalIDs :many
+SELECT id FROM proposals
+WHERE fund_id = @fund_id AND status IN ('voting', 'insufficient_funds')
+ORDER BY created_at, id;
+
+-- Заём в полёте: после подтверждения сетью он станет активным, поэтому закрытие фонда его ждёт.
+-- name: HasInFlightLoanProposals :one
+SELECT EXISTS (
+    SELECT 1 FROM proposals
+    WHERE fund_id = @fund_id AND kind = 'loan' AND status IN ('approved', 'signing', 'broadcast')
+) AS in_flight;

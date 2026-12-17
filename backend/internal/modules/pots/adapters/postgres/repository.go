@@ -95,3 +95,11 @@ func toPot(row sqlcgen.Pot) domain.Pot {
 	}
 	return p
 }
+
+func (r *Repository) HasOpen(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	open, err := r.q(ctx).HasOpenPots(ctx, fundID)
+	if err != nil {
+		return false, fmt.Errorf("check open pots: %w", err)
+	}
+	return open, nil
+}

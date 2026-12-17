@@ -15,7 +15,7 @@ func toLoan(l loans.Loan) api.Loan {
 	return api.Loan{
 		Id: l.ID, FundId: l.FundID, ProposalId: l.ProposalID, BorrowerMemberId: l.BorrowerMemberID,
 		PrincipalZat: zat(l.PrincipalZat), RepaidZat: zat(l.RepaidZat), OutstandingZat: zat(l.Outstanding()),
-		Status: api.LoanStatus(l.Status), CreatedAt: l.CreatedAt,
+		Status: api.LoanStatus(l.Status), DueAt: l.DueAt, CreatedAt: l.CreatedAt,
 	}
 }
 

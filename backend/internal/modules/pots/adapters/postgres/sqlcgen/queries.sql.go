@@ -54,6 +54,18 @@ func (q *Queries) GetPot(ctx context.Context, id uuid.UUID) (Pot, error) {
 	return i, err
 }
 
+const hasOpenPots = `-- name: HasOpenPots :one
+SELECT EXISTS (SELECT 1 FROM pots WHERE fund_id = $1 AND status <> 'closed') AS open
+`
+
+// Копилки, которые ещё не закрыты: закрытию фонда мешает любая.
+func (q *Queries) HasOpenPots(ctx context.Context, fundID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenPots, fundID)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
+}
+
 const insertPot = `-- name: InsertPot :one
 INSERT INTO pots (fund_id, name, target_zat, created_by_member_id)
 VALUES ($1, $2, $3, $4)

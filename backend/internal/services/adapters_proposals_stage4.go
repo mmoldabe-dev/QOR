@@ -57,7 +57,7 @@ type signingLoans struct{ svc *loansapp.Service }
 func (a *signingLoans) Disburse(ctx context.Context, in signingapp.Disbursement) error {
 	return a.svc.Disburse(ctx, loansapp.DisburseInput{
 		FundID: in.FundID, ProposalID: in.ProposalID, BorrowerMemberID: in.BorrowerMemberID, SourceAccount: in.SourceAccount,
-		ReservedZat: in.ReservedZat, AmountZat: in.AmountZat, FeeZat: in.FeeZat,
+		ReservedZat: in.ReservedZat, AmountZat: in.AmountZat, FeeZat: in.FeeZat, DueAt: in.DueAt,
 	})
 }
 
@@ -66,7 +66,7 @@ func (a *signingProposals) Payment(ctx context.Context, proposalID uuid.UUID) (s
 	if err != nil {
 		return signingapp.ProposalPayment{}, err
 	}
-	payment := signingapp.ProposalPayment{Kind: signingapp.ProposalKind(p.Kind), SourceAccount: ledgerdomain.AccAvailable}
+	payment := signingapp.ProposalPayment{Kind: signingapp.ProposalKind(p.Kind), SourceAccount: ledgerdomain.AccAvailable, DueAt: p.DueAt}
 	if p.SourcePotID != nil {
 		payment.SourceAccount = ledgerdomain.PotAccount(*p.SourcePotID)
 	}

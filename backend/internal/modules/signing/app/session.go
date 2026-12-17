@@ -3,7 +3,9 @@ package app
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,15 +15,17 @@ import (
 
 // View это сессия глазами одного подписанта. Чужие commitments и доли подписи сюда не попадают.
 type View struct {
-	ID                    uuid.UUID
-	ProposalID            uuid.UUID
-	ProposalVersion       int32
-	Status                domain.Status
-	SignerIDs             []uuid.UUID
-	Deadline              time.Time
-	Recipient             string
-	AmountZat             int64
-	MaxFeeZat             int64
+	ID              uuid.UUID
+	ProposalID      uuid.UUID
+	ProposalVersion int32
+	Status          domain.Status
+	SignerIDs       []uuid.UUID
+	Deadline        time.Time
+	Recipient       string
+	AmountZat       int64
+	MaxFeeZat       int64
+	// Outputs заданы у платежа с несколькими выходами вместо Recipient.
+	Outputs               []domain.Output
 	MyCommitmentSubmitted bool
 	MyShareSubmitted      bool
 }
@@ -35,6 +39,7 @@ type PackageView struct {
 	Recipient           string
 	AmountZat           int64
 	MaxFeeZat           int64
+	Outputs             []domain.Output
 	FeeZat              int64
 	VerificationPayload []byte
 	Package             []byte
@@ -58,9 +63,11 @@ type StartInput struct {
 	FundID     uuid.UUID
 	ProposalID uuid.UUID
 	Version    int32
-	Recipient  string
-	AmountZat  int64
-	MaxFeeZat  int64
+	// Recipient пуст, если платёж идёт несколькими выходами: AmountZat тогда равна их сумме.
+	Recipient string
+	AmountZat int64
+	MaxFeeZat int64
+	Outputs   []domain.Output
 	// Signers это участники, проголосовавшие за, с commitments из голосования.
 	Signers []SignerInput
 }
@@ -71,6 +78,9 @@ type StartInput struct {
 func (s *Service) Start(ctx context.Context, in StartInput) error {
 	if len(in.Signers) < 2 {
 		return fmt.Errorf("start signing for proposal %s: at least two signers are required", in.ProposalID)
+	}
+	if err := checkOutputs(in); err != nil {
+		return fmt.Errorf("start signing for proposal %s: %w", in.ProposalID, err)
 	}
 	signers := make([]domain.Signer, 0, len(in.Signers))
 	status := domain.PreparingPackage
@@ -95,7 +105,7 @@ func (s *Service) Start(ctx context.Context, in StartInput) error {
 	}
 	id, err := s.repo.Insert(ctx, NewSession{
 		FundID: in.FundID, ProposalID: in.ProposalID, ProposalVersion: in.Version, Attempt: 1, Status: status,
-		Recipient: in.Recipient, AmountZat: in.AmountZat, MaxFeeZat: in.MaxFeeZat,
+		Recipient: in.Recipient, AmountZat: in.AmountZat, MaxFeeZat: in.MaxFeeZat, Outputs: in.Outputs,
 		TTL: s.opts.SessionTTL, Signers: signers,
 	}, s.now())
 	if err != nil {
@@ -103,6 +113,31 @@ func (s *Service) Start(ctx context.Context, in StartInput) error {
 	}
 	return s.audit.Record(ctx, auditChain(in.FundID), &in.FundID, nil, "signing.session_started",
 		map[string]any{"session_id": id, "proposal_id": in.ProposalID, "attempt": 1})
+}
+
+// checkOutputs проверяет, что платёж либо идёт одному получателю, либо несколькими выходами, сумма которых
+// равна сумме сессии: по ней проводится ledger, а сеть сверяется при подтверждении.
+func checkOutputs(in StartInput) error {
+	if len(in.Outputs) == 0 {
+		if in.Recipient == "" {
+			return errors.New("recipient is required")
+		}
+		return nil
+	}
+	if in.Recipient != "" {
+		return errors.New("recipient and outputs are mutually exclusive")
+	}
+	var total int64
+	for _, o := range in.Outputs {
+		if o.Address == "" || o.AmountZat <= 0 || total > math.MaxInt64-o.AmountZat {
+			return errors.New("outputs must have an address and a positive amount")
+		}
+		total += o.AmountZat
+	}
+	if total != in.AmountZat {
+		return fmt.Errorf("outputs add up to %d, session amount is %d", total, in.AmountZat)
+	}
+	return nil
 }
 
 // access находит сессию и проверяет доступ. Не участник фонда получает 404, участник фонда
@@ -127,7 +162,7 @@ func (s *Service) view(sess domain.Session, me domain.Signer, now time.Time) Vie
 	return View{
 		ID: sess.ID, ProposalID: sess.ProposalID, ProposalVersion: sess.ProposalVersion, Status: sess.EffectiveStatus(now),
 		SignerIDs: sess.SignerIDs(), Deadline: sess.Deadline, Recipient: sess.Recipient, AmountZat: sess.AmountZat,
-		MaxFeeZat: sess.MaxFeeZat, MyCommitmentSubmitted: len(me.Commitment) > 0, MyShareSubmitted: len(me.Share) > 0,
+		MaxFeeZat: sess.MaxFeeZat, Outputs: sess.Outputs, MyCommitmentSubmitted: len(me.Commitment) > 0, MyShareSubmitted: len(me.Share) > 0,
 	}
 }
 
@@ -234,7 +269,7 @@ func (s *Service) GetPackage(ctx context.Context, actor, sessionID uuid.UUID) (P
 	}
 	return PackageView{
 		SessionID: sess.ID, ProposalID: sess.ProposalID, ProposalVersion: sess.ProposalVersion, Deadline: sess.Deadline,
-		Recipient: sess.Recipient, AmountZat: sess.AmountZat, MaxFeeZat: sess.MaxFeeZat, FeeZat: sess.Package.FeeZat,
+		Recipient: sess.Recipient, AmountZat: sess.AmountZat, MaxFeeZat: sess.MaxFeeZat, Outputs: sess.Outputs, FeeZat: sess.Package.FeeZat,
 		VerificationPayload: sess.Package.VerificationPayload, Package: sess.Package.Data,
 	}, nil
 }

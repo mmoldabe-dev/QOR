@@ -14,7 +14,8 @@ import (
 
 const confirmIncoming = `-- name: ConfirmIncoming :exec
 UPDATE chain_transactions
-SET status = 'confirmed', amount_zat = $1, confirmations = $2, updated_at = now()
+SET status = 'confirmed', amount_zat = $1, confirmations = $2, updated_at = now(),
+    confirmed_at = COALESCE(confirmed_at, now())
 WHERE id = $3
 `
 
@@ -146,8 +147,9 @@ func (q *Queries) GetWatcherCursor(ctx context.Context, name string) (string, er
 }
 
 const insertIncoming = `-- name: InsertIncoming :exec
-INSERT INTO chain_transactions (fund_id, txid, output_index, direction, amount_zat, address, member_id, status, confirmations)
-VALUES ($1, $2, $3, 'incoming', $4, $5, $6, $7, $8)
+INSERT INTO chain_transactions (fund_id, txid, output_index, direction, amount_zat, address, member_id, status, confirmations, confirmed_at)
+VALUES ($1, $2, $3, 'incoming', $4, $5, $6, $7, $8,
+        CASE WHEN $7::text = 'confirmed' THEN now() END)
 `
 
 type InsertIncomingParams struct {
@@ -378,6 +380,79 @@ type SetConfirmationsParams struct {
 func (q *Queries) SetConfirmations(ctx context.Context, arg SetConfirmationsParams) error {
 	_, err := q.db.Exec(ctx, setConfirmations, arg.Confirmations, arg.ID)
 	return err
+}
+
+const sumMemberDeposits = `-- name: SumMemberDeposits :many
+SELECT member_id, SUM(amount_zat)::bigint AS total
+FROM chain_transactions
+WHERE fund_id = $1 AND direction = 'incoming' AND status = 'confirmed' AND member_id IS NOT NULL
+GROUP BY member_id
+`
+
+type SumMemberDepositsRow struct {
+	MemberID uuid.NullUUID
+	Total    int64
+}
+
+// Подтверждённые пополнения по участникам за всё время: основа чистого вклада.
+func (q *Queries) SumMemberDeposits(ctx context.Context, fundID uuid.UUID) ([]SumMemberDepositsRow, error) {
+	rows, err := q.db.Query(ctx, sumMemberDeposits, fundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SumMemberDepositsRow
+	for rows.Next() {
+		var i SumMemberDepositsRow
+		if err := rows.Scan(&i.MemberID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sumMemberDepositsBetween = `-- name: SumMemberDepositsBetween :many
+SELECT member_id, SUM(amount_zat)::bigint AS total
+FROM chain_transactions
+WHERE fund_id = $1 AND direction = 'incoming' AND status = 'confirmed' AND member_id IS NOT NULL
+  AND confirmed_at >= $2 AND confirmed_at < $3
+GROUP BY member_id
+`
+
+type SumMemberDepositsBetweenParams struct {
+	FundID uuid.UUID
+	FromAt *time.Time
+	ToAt   *time.Time
+}
+
+type SumMemberDepositsBetweenRow struct {
+	MemberID uuid.NullUUID
+	Total    int64
+}
+
+// Подтверждённые пополнения по участникам за [from, to); время подтверждения совпадает со временем проводки в ledger.
+func (q *Queries) SumMemberDepositsBetween(ctx context.Context, arg SumMemberDepositsBetweenParams) ([]SumMemberDepositsBetweenRow, error) {
+	rows, err := q.db.Query(ctx, sumMemberDepositsBetween, arg.FundID, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SumMemberDepositsBetweenRow
+	for rows.Next() {
+		var i SumMemberDepositsBetweenRow
+		if err := rows.Scan(&i.MemberID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const sumPendingIncoming = `-- name: SumPendingIncoming :one

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -23,7 +24,9 @@ type SigningStart struct {
 	Recipient  string
 	AmountZat  int64
 	MaxFeeZat  int64
-	Signers    []SigningSigner
+	// Outputs заданы у выплаты при закрытии вместо Recipient; AmountZat равна их сумме.
+	Outputs []domain.Output
+	Signers []SigningSigner
 }
 
 // Signing это то, что нужно от модуля подписи.
@@ -47,9 +50,17 @@ func (s *Service) startSigning(ctx context.Context, p domain.Proposal) error {
 	for _, a := range approvals {
 		signers = append(signers, SigningSigner{MemberID: a.MemberID, Commitment: a.Commitment})
 	}
+	var outputs []domain.Output
+	if p.Kind == domain.KindClosing {
+		byProposal, err := s.repo.Outputs(ctx, []uuid.UUID{p.ID})
+		if err != nil {
+			return err
+		}
+		outputs = byProposal[p.ID]
+	}
 	err = s.signing.Start(ctx, SigningStart{
 		FundID: p.FundID, ProposalID: p.ID, Version: p.Version, Recipient: p.Recipient,
-		AmountZat: p.AmountZat, MaxFeeZat: p.MaxFeeZat, Signers: signers,
+		AmountZat: p.AmountZat, MaxFeeZat: p.MaxFeeZat, Outputs: outputs, Signers: signers,
 	})
 	if err != nil {
 		return fmt.Errorf("start signing for proposal %s: %w", p.ID, err)
@@ -64,6 +75,8 @@ type Payment struct {
 	SourcePotID *uuid.UUID
 	// BorrowerMemberID задан у заявок kind=loan.
 	BorrowerMemberID *uuid.UUID
+	// DueAt это срок возврата займа из заявки kind=loan; nil, если не задан.
+	DueAt *time.Time
 }
 
 // Payment возвращает условия исполнения заявки. Модуль подписи вызывает его при исходе платежа
@@ -73,7 +86,7 @@ func (s *Service) Payment(ctx context.Context, id uuid.UUID) (Payment, error) {
 	if err != nil {
 		return Payment{}, err
 	}
-	return Payment{Kind: p.Kind, SourcePotID: p.SourcePotID, BorrowerMemberID: p.BorrowerMemberID}, nil
+	return Payment{Kind: p.Kind, SourcePotID: p.SourcePotID, BorrowerMemberID: p.BorrowerMemberID, DueAt: p.DueAt}, nil
 }
 
 // fillSigning дополняет заявки, дошедшие до подписи, данными сессии. Заявки без сессии

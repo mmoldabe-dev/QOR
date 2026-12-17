@@ -31,6 +31,11 @@ tags:
 - name: Pots
 - name: Loans
 - name: Splits
+- name: Calendar
+- name: Chat
+- name: Analytics
+- name: Equity
+- name: Closing
 - name: Events
 security:
 - sessionCookie: []
@@ -2091,6 +2096,624 @@ paths:
           $ref: '#/components/responses/DebtConflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/calendar:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Calendar
+      operationId: getCalendar
+      summary: Получить календарь фонда
+      description: |-
+        Объединяет события фонда, личные напоминания пользователя и производные записи:
+        срок голосования открытых заявок, срок возврата займов, дата окончания временного фонда.
+        Диапазон не больше 366 дней.
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/Timestamp'
+      - name: to
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/Timestamp'
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarPage'
+              example:
+                items:
+                - id: 'custom:55555555-5555-4555-8555-555555555551'
+                  source: custom
+                  title: Взнос за январь
+                  starts_at: '2027-01-05T09:00:00Z'
+                  visibility: fund
+                  remind_at: '2027-01-04T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/calendar/events:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    post:
+      tags:
+      - Calendar
+      operationId: createCalendarEvent
+      summary: Создать событие календаря
+      description: |-
+        Событие visibility=personal видит и получает напоминание только автор, visibility=fund все
+        участники. Событие для фонда создают owner, admin и member, личное любой участник.
+        remind_at в будущем и не позже starts_at. У участника не больше 500 будущих событий в фонде,
+        иначе 409 calendar_limit.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCalendarEventRequest'
+            example:
+              title: Взнос за январь
+              starts_at: '2027-01-05T09:00:00Z'
+              remind_at: '2027-01-04T09:00:00Z'
+              visibility: fund
+      responses:
+        '201':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEvent'
+              example:
+                id: 55555555-5555-4555-8555-555555555551
+                fund_id: 22222222-2222-4222-8222-222222222222
+                title: Взнос за январь
+                starts_at: '2027-01-05T09:00:00Z'
+                remind_at: '2027-01-04T09:00:00Z'
+                visibility: fund
+                created_by_member_id: 33333333-3333-4333-8333-333333333333
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CalendarConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /calendar/events/{event_id}:
+    parameters:
+    - name: event_id
+      in: path
+      description: Идентификатор события календаря.
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    delete:
+      tags:
+      - Calendar
+      operationId: deleteCalendarEvent
+      summary: Удалить событие календаря
+      description: |-
+        Автор события, а для событий фонда ещё owner и admin.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Выполнено.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/chat/messages:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Chat
+      operationId: listChatMessages
+      summary: Получить сообщения чата
+      description: |-
+        Сообщения от новых к старым. Читать могут все участники.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessagePage'
+              example:
+                items:
+                - id: 55555555-5555-4555-8555-555555555552
+                  fund_id: 22222222-2222-4222-8222-222222222222
+                  author_member_id: 33333333-3333-4333-8333-333333333333
+                  body: Всем привет
+                  created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+      - Chat
+      operationId: postChatMessage
+      summary: Отправить сообщение
+      description: |-
+        Пишут все активные участники. Сообщение неизменяемо. Текст 1-2000 символов после обрезки
+        пробелов. Не больше 30 сообщений в минуту на участника.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostChatMessageRequest'
+            example:
+              body: Всем привет
+      responses:
+        '201':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+              example:
+                id: 55555555-5555-4555-8555-555555555552
+                fund_id: 22222222-2222-4222-8222-222222222222
+                author_member_id: 33333333-3333-4333-8333-333333333333
+                body: Всем привет
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/analytics:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Analytics
+      operationId: getAnalytics
+      summary: Получить аналитику фонда
+      description: |-
+        Поступления, расходы и комиссии по периодам, остаток на конец каждого периода, пополнения по
+        участникам и крупнейшие получатели. Диапазон не больше 366 дней.
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/Timestamp'
+      - name: to
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/Timestamp'
+      - name: bucket
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          default: month
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analytics'
+              example:
+                bucket: month
+                series:
+                - period_start: '2026-12-01T00:00:00Z'
+                  inflow_zat: '900000000'
+                  outflow_zat: '100000000'
+                  fees_zat: '20000'
+                  balance_zat: '799980000'
+                by_member:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  deposits_zat: '600000000'
+                top_recipients:
+                - recipient: utest1examplerecipientforprism
+                  total_zat: '100000000'
+                  count: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/contributions:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Equity
+      operationId: listContributions
+      summary: Получить чистые вклады участников
+      description: |-
+        Чистый вклад = пополнения участника минус выданные ему займы плюс покрытие по его займам
+        гарантами минус покрытие, оплаченное им как гарантом. По нему делится остаток при закрытии фонда.
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContributionList'
+              example:
+                items:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  deposits_zat: '500000000'
+                  borrowed_zat: '0'
+                  cover_paid_zat: '0'
+                  cover_received_zat: '0'
+                  net_zat: '500000000'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/payout-address:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Closing
+      operationId: getPayoutAddress
+      summary: Получить свой адрес выплаты
+      description: |-
+        Адрес, на который участник получит долю при закрытии фонда. Свой для каждого участника.
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayoutAddress'
+              example:
+                address: utest1ownerpayoutaddress
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+      - Closing
+      operationId: setPayoutAddress
+      summary: Задать свой адрес выплаты
+      description: |-
+        Адрес проверяется для testnet. Менять можно, пока фонд active или closing и нет заявки выплаты в
+        голосовании или подписи.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayoutAddress'
+            example:
+              address: utest1ownerpayoutaddress
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayoutAddress'
+              example:
+                address: utest1ownerpayoutaddress
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ClosingConflict'
+        '422':
+          $ref: '#/components/responses/InvalidProposal'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/close:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    post:
+      tags:
+      - Closing
+      operationId: startFundClosing
+      summary: Начать закрытие временного фонда
+      description: |-
+        Только owner и только временный фонд. Условия: фонд active, копилки пусты и закрыты, нет займов
+        с остатком, нет активных гарантий. Фонд переходит в closing, открытые заявки на голосовании
+        отменяются, новые не принимаются. Закрытие начинается автоматически, когда наступает ends_at.
+        Если выплачивать нечего (свободный остаток не больше комиссии выплаты) и нет заявок в полёте,
+        фонд сразу становится closed. Повторный вызов для фонда в closing безопасен: если выплата
+        невозможна, а ничто не мешает, фонд закрывается, иначе возвращается текущее состояние.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartClosingRequest'
+            example:
+              {}
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundClosing'
+              example:
+                status: closing
+                blockers: []
+                pool_zat: '900000000'
+                max_fee_zat: '20000'
+                payouts:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  net_zat: '600000000'
+                  payout_zat: '599986667'
+                  address: utest1ownerpayoutaddress
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  net_zat: '300000000'
+                  payout_zat: '299993333'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ClosingConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/closing:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    get:
+      tags:
+      - Closing
+      operationId: getFundClosing
+      summary: Получить состояние закрытия и расчёт выплат
+      description: |-
+        Для фонда в closing. blockers перечисляет, что мешает выплате. payouts это расчёт: пул это свободный остаток
+        минус max_fee, доли пропорциональны чистому вкладу (остаток от округления по одному zatoshi получают
+        большие доли первыми). address пуст, если участник не задал адрес выплаты.
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundClosing'
+              example:
+                status: closing
+                blockers: []
+                pool_zat: '900000000'
+                max_fee_zat: '20000'
+                payouts:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  net_zat: '600000000'
+                  payout_zat: '599986667'
+                  address: utest1ownerpayoutaddress
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  net_zat: '300000000'
+                  payout_zat: '299993333'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funds/{fund_id}/closing/payout:
+    parameters:
+    - $ref: '#/components/parameters/FundId'
+    post:
+      tags:
+      - Closing
+      operationId: createClosingPayout
+      summary: Создать заявку на выплату при закрытии
+      description: |-
+        Owner создаёт заявку kind=closing: один перевод с выходами по числу участников с положительной долей.
+        Нужны адреса выплат у всех таких участников и отсутствие заявок в полёте. Дальше обычное
+        голосование порога и подпись. После подтверждения фонд становится closed.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClosingPayoutRequest'
+            example:
+              max_fee_zat: '20000'
+              expires_at: '2027-02-01T00:00:00Z'
+      responses:
+        '201':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+              example:
+                id: 44444444-4444-4444-8444-444444444444
+                fund_id: 22222222-2222-4222-8222-222222222222
+                author_member_id: 33333333-3333-4333-8333-333333333333
+                kind: closing
+                version: 1
+                status: voting
+                amount_zat: '899980000'
+                max_fee_zat: '20000'
+                purpose: Закрытие фонда
+                expires_at: '2027-02-01T00:00:00Z'
+                created_at: '2026-12-16T09:00:00Z'
+                outputs:
+                - member_id: 33333333-3333-4333-8333-333333333333
+                  address: utest1ownerpayoutaddress
+                  amount_zat: '599986667'
+                - member_id: 33333333-3333-4333-8333-333333333334
+                  address: utest1memberpayoutaddress
+                  amount_zat: '299993333'
+                votes:
+                  approvals: 0
+                  rejections: 0
+                  eligible: 3
+                  threshold: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ClosingConflict'
+        '422':
+          $ref: '#/components/responses/InvalidProposal'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /loans/{loan_id}/guarantees:
+    parameters:
+    - $ref: '#/components/parameters/LoanId'
+    get:
+      tags:
+      - Loans
+      operationId: listLoanGuarantees
+      summary: Получить гарантии по займу
+      description: |-
+        Гарантии от новых к старым.
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanGuaranteePage'
+              example:
+                items:
+                - id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                  loan_id: 88888888-8888-4888-8888-888888888888
+                  guarantor_member_id: 33333333-3333-4333-8333-333333333333
+                  amount_zat: '10000000'
+                  status: active
+                  covered_zat: '0'
+                  created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+      - Loans
+      operationId: createLoanGuarantee
+      summary: Дать гарантию по займу
+      description: |-
+        Участник (не заёмщик) блокирует свои деньги в фонде как залог по активному займу. Сумма не больше его
+        свободного чистого вклада (вклад минус уже заложенное) и не больше свободного остатка фонда;
+        сумма всех гарантий по займу не больше остатка долга. Залог снимается при полном возврате займа,
+        при списании долга идёт на покрытие потери.
+      parameters:
+      - $ref: '#/components/parameters/Csrf'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGuaranteeRequest'
+            example:
+              amount_zat: '10000000'
+      responses:
+        '201':
+          description: Успешно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanGuarantee'
+              example:
+                id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                loan_id: 88888888-8888-4888-8888-888888888888
+                guarantor_member_id: 33333333-3333-4333-8333-333333333333
+                amount_zat: '10000000'
+                status: active
+                covered_zat: '0'
+                created_at: '2026-12-16T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/GuaranteeConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     sessionCookie:
@@ -2596,6 +3219,105 @@ components:
                 title: Conflict
                 status: 409
                 code: amount_exceeds_debt
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    ClosingConflict:
+      description: Состояние фонда или заявок не позволяет закрытие.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            closing_not_allowed:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: closing_not_allowed
+            closing_blocked:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: closing_blocked
+            payout_address_missing:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: payout_address_missing
+            payout_in_progress:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: payout_in_progress
+            fund_state_conflict:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: fund_state_conflict
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    GuaranteeConflict:
+      description: Гарантию дать нельзя.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            loan_not_active:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: loan_not_active
+            guarantee_exceeds_equity:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: guarantee_exceeds_equity
+            guarantee_exceeds_outstanding:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: guarantee_exceeds_outstanding
+            insufficient_funds:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: insufficient_funds
+            idempotency_key_reused:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency_key_reused
+    CalendarConflict:
+      description: Достигнут предел событий календаря.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            calendar_limit:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: calendar_limit
             idempotency_key_reused:
               value:
                 type: about:blank
@@ -3239,10 +3961,11 @@ components:
     SigningIntent:
       type: object
       additionalProperties: false
+      description: |-
+        Для обычного платежа заданы recipient и amount_zat. Для заявки kind=closing вместо них
+        передаётся outputs: все выходы одной транзакции, браузер проверяет каждый.
       required:
       - network
-      - recipient
-      - amount_zat
       - max_fee_zat
       properties:
         network:
@@ -3255,6 +3978,11 @@ components:
           $ref: '#/components/schemas/PositiveZatoshi'
         max_fee_zat:
           $ref: '#/components/schemas/Zatoshi'
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProposalOutput'
+          minItems: 1
     CreateProposalRequest:
       type: object
       additionalProperties: false
@@ -3264,7 +3992,10 @@ components:
         direction, без recipient и комиссии, одобрение сразу переносит деньги внутри фонда,
         подпись не нужна. loan: max_fee_zat, recipient и borrower_member_id, после подтверждения
         сетью создаётся заём. reimbursement: max_fee_zat и recipient, payee_member_id по
-        умолчанию автор и только автор может быть получателем. Лишние для вида поля дают 400.
+        умолчанию автор и только автор может быть получателем. loan_writeoff: loan_id, голосование порога
+        без подписи, одобрение сразу списывает остаток долга (гарантии покрывают потерю в порядке
+        выдачи), заявка становится confirmed. У loan необязателен due_at, срок возврата. Заявку closing
+        создаёт только POST /funds/{id}/closing/payout. Лишние для вида поля дают 400.
       required:
       - amount_zat
       - purpose
@@ -3294,6 +4025,10 @@ components:
           $ref: '#/components/schemas/Id'
         payee_member_id:
           $ref: '#/components/schemas/Id'
+        loan_id:
+          $ref: '#/components/schemas/Id'
+        due_at:
+          $ref: '#/components/schemas/Timestamp'
     UpdateProposalRequest:
       type: object
       additionalProperties: false
@@ -3412,6 +4147,13 @@ components:
           $ref: '#/components/schemas/Id'
         loan_id:
           $ref: '#/components/schemas/Id'
+        due_at:
+          $ref: '#/components/schemas/Timestamp'
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProposalOutput'
+          description: Выходы заявки kind=closing.
     ApproveVoteRequest:
       type: object
       additionalProperties: false
@@ -3552,6 +4294,8 @@ components:
       - pot_transfer
       - loan
       - reimbursement
+      - loan_writeoff
+      - closing
       default: spend
     PotDirection:
       type: string
@@ -3655,6 +4399,9 @@ components:
           enum:
           - active
           - repaid
+          - written_off
+        due_at:
+          $ref: '#/components/schemas/Timestamp'
         created_at:
           $ref: '#/components/schemas/Timestamp'
     LoanPage:
@@ -3888,3 +4635,387 @@ components:
           $ref: '#/components/schemas/PositiveZatoshi'
         created_at:
           $ref: '#/components/schemas/Timestamp'
+    ProposalOutput:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - address
+      - amount_zat
+      properties:
+        member_id:
+          $ref: '#/components/schemas/Id'
+        address:
+          $ref: '#/components/schemas/Address'
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+    CalendarEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fund_id
+      - title
+      - starts_at
+      - visibility
+      - created_by_member_id
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        starts_at:
+          $ref: '#/components/schemas/Timestamp'
+        remind_at:
+          $ref: '#/components/schemas/Timestamp'
+        visibility:
+          type: string
+          enum:
+          - personal
+          - fund
+        created_by_member_id:
+          $ref: '#/components/schemas/Id'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    CreateCalendarEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - starts_at
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        starts_at:
+          $ref: '#/components/schemas/Timestamp'
+        remind_at:
+          $ref: '#/components/schemas/Timestamp'
+        visibility:
+          type: string
+          enum:
+          - personal
+          - fund
+          default: personal
+    CalendarEntry:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - source
+      - title
+      - starts_at
+      - visibility
+      properties:
+        id:
+          type: string
+          description: Непрозрачный идентификатор записи.
+        source:
+          type: string
+          enum:
+          - custom
+          - proposal
+          - loan
+          - fund
+        ref_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        starts_at:
+          $ref: '#/components/schemas/Timestamp'
+        remind_at:
+          $ref: '#/components/schemas/Timestamp'
+        visibility:
+          type: string
+          enum:
+          - personal
+          - fund
+    CalendarPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarEntry'
+    ChatMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fund_id
+      - author_member_id
+      - body
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fund_id:
+          $ref: '#/components/schemas/Id'
+        author_member_id:
+          $ref: '#/components/schemas/Id'
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    ChatMessagePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.
+    PostChatMessageRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    AnalyticsPeriod:
+      type: object
+      additionalProperties: false
+      required:
+      - period_start
+      - inflow_zat
+      - outflow_zat
+      - fees_zat
+      - balance_zat
+      properties:
+        period_start:
+          $ref: '#/components/schemas/Timestamp'
+        inflow_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        outflow_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        fees_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        balance_zat:
+          $ref: '#/components/schemas/Zatoshi'
+    AnalyticsMember:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - deposits_zat
+      properties:
+        member_id:
+          $ref: '#/components/schemas/Id'
+        deposits_zat:
+          $ref: '#/components/schemas/Zatoshi'
+    AnalyticsRecipient:
+      type: object
+      additionalProperties: false
+      required:
+      - recipient
+      - total_zat
+      - count
+      properties:
+        recipient:
+          $ref: '#/components/schemas/Address'
+        total_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        count:
+          type: integer
+          format: int32
+          minimum: 1
+    Analytics:
+      type: object
+      additionalProperties: false
+      required:
+      - bucket
+      - series
+      - by_member
+      - top_recipients
+      properties:
+        bucket:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsPeriod'
+        by_member:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsMember'
+        top_recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsRecipient'
+    Contribution:
+      type: object
+      additionalProperties: false
+      description: Поле net_zat не меньше нуля, отрицательный вклад считается нулевым.
+      required:
+      - member_id
+      - deposits_zat
+      - borrowed_zat
+      - cover_paid_zat
+      - cover_received_zat
+      - net_zat
+      properties:
+        member_id:
+          $ref: '#/components/schemas/Id'
+        deposits_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        borrowed_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        cover_paid_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        cover_received_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        net_zat:
+          $ref: '#/components/schemas/Zatoshi'
+    ContributionList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contribution'
+    PayoutAddress:
+      type: object
+      additionalProperties: false
+      required:
+      - address
+      properties:
+        address:
+          $ref: '#/components/schemas/Address'
+    StartClosingRequest:
+      type: object
+      additionalProperties: false
+    ClosingPayout:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - net_zat
+      - payout_zat
+      properties:
+        member_id:
+          $ref: '#/components/schemas/Id'
+        net_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        payout_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        address:
+          $ref: '#/components/schemas/Address'
+    FundClosing:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - blockers
+      - pool_zat
+      - max_fee_zat
+      - payouts
+      properties:
+        status:
+          $ref: '#/components/schemas/FundStatus'
+        blockers:
+          type: array
+          items:
+            type: string
+            enum:
+            - loans_outstanding
+            - pots_not_empty
+            - guarantees_active
+            - proposals_in_flight
+            - payout_address_missing
+            - payout_in_progress
+        pool_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        max_fee_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        payouts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClosingPayout'
+    CreateClosingPayoutRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - max_fee_zat
+      - expires_at
+      properties:
+        max_fee_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+    CreateGuaranteeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - amount_zat
+      properties:
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+    LoanGuarantee:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - loan_id
+      - guarantor_member_id
+      - amount_zat
+      - status
+      - covered_zat
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        loan_id:
+          $ref: '#/components/schemas/Id'
+        guarantor_member_id:
+          $ref: '#/components/schemas/Id'
+        amount_zat:
+          $ref: '#/components/schemas/PositiveZatoshi'
+        status:
+          type: string
+          enum:
+          - active
+          - released
+          - called
+        covered_zat:
+          $ref: '#/components/schemas/Zatoshi'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    LoanGuaranteePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanGuarantee'
+        next_cursor:
+          type: string
+          description: Отсутствует, если это последняя страница.

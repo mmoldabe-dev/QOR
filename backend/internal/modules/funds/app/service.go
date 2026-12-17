@@ -41,6 +41,11 @@ type Repository interface {
 	Lock(ctx context.Context, fundID uuid.UUID) (status string, err error)
 	Update(ctx context.Context, fundID uuid.UUID, in UpdateInput) (domain.Fund, error)
 	ListForUser(ctx context.Context, userID uuid.UUID, after *Cursor, limit int32) ([]domain.Fund, error)
+	// BeginClosing и MarkClosed возвращают domain.ErrFundConflict, если фонд не в том статусе (или не временный).
+	BeginClosing(ctx context.Context, fundID uuid.UUID) error
+	MarkClosed(ctx context.Context, fundID uuid.UUID) error
+	// ListEnded возвращает временные активные фонды с наступившим ends_at по возрастанию id после after.
+	ListEnded(ctx context.Context, now time.Time, after uuid.UUID, limit int32) ([]uuid.UUID, error)
 }
 
 // Members это то, что нужно от модуля участников.
@@ -57,6 +62,10 @@ type Auditor interface {
 	Record(ctx context.Context, chainKey string, fundID, actor *uuid.UUID, action string, payload any) error
 }
 
+type Events interface {
+	Publish(ctx context.Context, fundID uuid.UUID, eventType string, data any, memberIDs []uuid.UUID) error
+}
+
 type Tx interface {
 	Do(ctx context.Context, fn func(ctx context.Context) error) error
 }
@@ -66,12 +75,13 @@ type Service struct {
 	members Members
 	ledger  Ledger
 	audit   Auditor
+	events  Events
 	tx      Tx
 	now     func() time.Time
 }
 
-func NewService(repo Repository, members Members, ledger Ledger, audit Auditor, tx Tx) *Service {
-	return &Service{repo: repo, members: members, ledger: ledger, audit: audit, tx: tx, now: time.Now}
+func NewService(repo Repository, members Members, ledger Ledger, audit Auditor, events Events, tx Tx) *Service {
+	return &Service{repo: repo, members: members, ledger: ledger, audit: audit, events: events, tx: tx, now: time.Now}
 }
 
 func (s *Service) Create(ctx context.Context, actor uuid.UUID, in CreateInput) (domain.Fund, error) {

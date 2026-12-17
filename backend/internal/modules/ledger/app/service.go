@@ -62,6 +62,7 @@ const (
 	KindDisburse  = "disburse"
 	KindTransfer  = "transfer"
 	KindRepayment = "repayment"
+	KindWriteOff  = "writeoff"
 )
 
 // OpenAccounts создаёт стандартные счета фонда. Вызывать при создании фонда.
@@ -69,7 +70,8 @@ func (s *Service) OpenAccounts(ctx context.Context, fundID uuid.UUID) error {
 	return s.repo.OpenAccounts(ctx, fundID)
 }
 
-// OpenAccount открывает счёт копилки (pot:<id>) или займа (receivable:loan:<id>). Повтор безопасен.
+// OpenAccount открывает счёт копилки (pot:<id>), займа (receivable:loan:<id>) или гарантии
+// (hold:guarantee:<id>). Повтор безопасен.
 // Такие счета не уходят в минус.
 func (s *Service) OpenAccount(ctx context.Context, fundID uuid.UUID, code string) error {
 	if !domain.Openable(code) {
@@ -127,8 +129,8 @@ func (s *Service) SettleToAsset(ctx context.Context, fundID uuid.UUID, key, sour
 	return s.apply(ctx, fundID, key, KindDisburse, postings, need{})
 }
 
-// Transfer переносит деньги между свободным остатком и копилкой. Нехватка на from даёт
-// domain.ErrInsufficientFunds.
+// Transfer переносит деньги между свободным остатком и копилкой или счётом гарантии. Нехватка на from
+// даёт domain.ErrInsufficientFunds.
 func (s *Service) Transfer(ctx context.Context, fundID uuid.UUID, key, from, to string, amount domain.Zatoshi) error {
 	postings, err := domain.Transfer(from, to, amount)
 	if err != nil {
@@ -145,6 +147,15 @@ func (s *Service) ApplyRepayment(ctx context.Context, fundID uuid.UUID, key, ass
 		return err
 	}
 	return s.apply(ctx, fundID, key, KindRepayment, postings, need{asset, amount})
+}
+
+// WriteOff списывает остаток долга asset на amount. Как и возврат, не уводит требование в минус.
+func (s *Service) WriteOff(ctx context.Context, fundID uuid.UUID, key, asset string, amount domain.Zatoshi) error {
+	postings, err := domain.WriteOff(asset, amount)
+	if err != nil {
+		return err
+	}
+	return s.apply(ctx, fundID, key, KindWriteOff, postings, need{asset, amount})
 }
 
 func (s *Service) Balances(ctx context.Context, fundID uuid.UUID) ([]AccountBalance, error) {

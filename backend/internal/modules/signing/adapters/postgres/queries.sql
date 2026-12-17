@@ -140,3 +140,11 @@ SELECT DISTINCT ON (s.proposal_id) s.proposal_id, s.id, s.status, s.deadline, s.
 FROM signing_sessions s
 WHERE s.proposal_id = ANY(@proposal_ids::uuid[])
 ORDER BY s.proposal_id, s.attempt DESC;
+
+-- Выходы сессии подписи с несколькими получателями.
+-- name: InsertSessionOutput :exec
+INSERT INTO signing_session_outputs (session_id, idx, member_id, address, amount_zat)
+VALUES (@session_id, @idx, @member_id, @address, @amount_zat);
+
+-- name: ListSessionOutputs :many
+SELECT member_id, address, amount_zat FROM signing_session_outputs WHERE session_id = @session_id ORDER BY idx;

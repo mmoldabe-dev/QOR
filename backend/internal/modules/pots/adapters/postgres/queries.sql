@@ -22,3 +22,7 @@ RETURNING *;
 -- name: ClosePot :one
 UPDATE pots SET status = 'closed', closed_at = now() WHERE id = @id
 RETURNING *;
+
+-- Копилки, которые ещё не закрыты: закрытию фонда мешает любая.
+-- name: HasOpenPots :one
+SELECT EXISTS (SELECT 1 FROM pots WHERE fund_id = @fund_id AND status <> 'closed') AS open;

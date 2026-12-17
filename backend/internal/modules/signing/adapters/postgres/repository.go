@@ -33,6 +33,14 @@ func (r *Repository) Insert(ctx context.Context, s app.NewSession, now time.Time
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("insert signing session: %w", err)
 	}
+	for i, o := range s.Outputs {
+		err := q.InsertSessionOutput(ctx, sqlcgen.InsertSessionOutputParams{
+			SessionID: id, Idx: int32(i), MemberID: o.MemberID, Address: o.Address, AmountZat: o.AmountZat,
+		})
+		if err != nil {
+			return uuid.Nil, fmt.Errorf("insert signing output: %w", err)
+		}
+	}
 	for _, signer := range s.Signers {
 		params := sqlcgen.InsertSignerParams{SessionID: id, MemberID: signer.MemberID}
 		if len(signer.Commitment) > 0 {
@@ -69,7 +77,18 @@ func (r *Repository) Get(ctx context.Context, id uuid.UUID) (domain.Session, err
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("list signing signers: %w", err)
 	}
-	return toSession(row, signers), nil
+	session := toSession(row, signers)
+	// Пустой получатель отличает платёж с несколькими выходами: только ему нужен запрос выходов.
+	if row.Recipient == "" {
+		outputs, err := q.ListSessionOutputs(ctx, id)
+		if err != nil {
+			return domain.Session{}, fmt.Errorf("list signing outputs: %w", err)
+		}
+		for _, o := range outputs {
+			session.Outputs = append(session.Outputs, domain.Output{MemberID: o.MemberID, Address: o.Address, AmountZat: o.AmountZat})
+		}
+	}
+	return session, nil
 }
 
 func (r *Repository) FindByTxid(ctx context.Context, fundID uuid.UUID, txid string) (uuid.UUID, error) {

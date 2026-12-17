@@ -24,6 +24,19 @@ func (q *Queries) ActivateFund(ctx context.Context, id uuid.UUID) (int64, error)
 	return result.RowsAffected(), nil
 }
 
+const beginClosingFund = `-- name: BeginClosingFund :execrows
+UPDATE funds SET status = 'closing', updated_at = now() WHERE id = $1 AND status = 'active' AND type = 'temporary'
+`
+
+// Закрытие допустимо только для временного активного фонда; условие в самом UPDATE держит переход единственным.
+func (q *Queries) BeginClosingFund(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, beginClosingFund, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createFund = `-- name: CreateFund :one
 INSERT INTO funds (name, type, threshold, ends_at, created_by)
 VALUES ($1, $2, $3, $4, $5)
@@ -96,6 +109,41 @@ func (q *Queries) GetFund(ctx context.Context, id uuid.UUID) (GetFundRow, error)
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listEndedFunds = `-- name: ListEndedFunds :many
+SELECT id FROM funds
+WHERE type = 'temporary' AND status = 'active' AND ends_at <= $1::timestamptz AND id > $2
+ORDER BY id
+LIMIT $3
+`
+
+type ListEndedFundsParams struct {
+	Now      time.Time
+	AfterID  uuid.UUID
+	PageSize int32
+}
+
+// Временные активные фонды, у которых наступил ends_at. Страницы идут по id: фонды, которым закрытие
+// мешает, не вытесняют остальные.
+func (q *Queries) ListEndedFunds(ctx context.Context, arg ListEndedFundsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEndedFunds, arg.Now, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listFundsForUser = `-- name: ListFundsForUser :many
@@ -174,6 +222,18 @@ func (q *Queries) LockFund(ctx context.Context, id uuid.UUID) (LockFundRow, erro
 	var i LockFundRow
 	err := row.Scan(&i.ID, &i.Status)
 	return i, err
+}
+
+const markFundClosed = `-- name: MarkFundClosed :execrows
+UPDATE funds SET status = 'closed', updated_at = now() WHERE id = $1 AND status = 'closing'
+`
+
+func (q *Queries) MarkFundClosed(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, markFundClosed, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateFund = `-- name: UpdateFund :one
