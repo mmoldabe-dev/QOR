@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Check, Clock3 } from 'lucide-react'
 import { fundsOptions, meOptions } from '../api/queries'
+import { KeyShareWarning } from '../components/keys/KeyShareWarning'
 import { KeyShareActions, useFreshKeyShareStatus } from '../components/keys/KeyShare'
 import { Avatar } from '../lib/avatars'
 import { useLogout } from '../components/layout/shells'
@@ -45,6 +46,7 @@ export function ProfilePage() {
   }
 
   const me = meQuery.data
+  const closingFunds = fundsQuery.data?.items.filter((fund) => fund.status === 'closing' || fund.status === 'closed') ?? []
 
   return (
     <div className="stagger">
@@ -85,6 +87,7 @@ export function ProfilePage() {
             Секретная доля ключа хранится только в этом браузере. Если очистить данные сайта,
             подписывать с этого устройства будет нельзя — поможет бэкап-файл.
           </p>
+          <KeyShareWarning className="mt-3" />
           <div className="mt-2">
             {(fundsQuery.data?.items ?? []).map((fund) => (
               <KeyFundRow key={fund.id} fundId={fund.id} name={fund.name} />
@@ -92,6 +95,22 @@ export function ProfilePage() {
             {(fundsQuery.data?.items.length ?? 0) === 0 && <p className="py-3 text-sm text-muted-foreground">Фондов пока нет.</p>}
           </div>
         </section>
+
+        {closingFunds.length > 0 && (
+          <section className="card !p-[26px_28px]">
+            <h2 className="text-[19px] font-extrabold">Выплаты при закрытии</h2>
+            <ul className="mt-2 divide-y divide-[#E3EAE4]">
+              {closingFunds.map((fund) => (
+                <li key={fund.id}>
+                  <Link to="/funds/$fundId/closing" params={{ fundId: fund.id }} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+                    <span className="lnk min-w-0 break-words">{fund.name}</span>
+                    <span className="mut text-sm">{fund.status === 'closing' ? 'Идёт закрытие' : 'Фонд закрыт'}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="card !p-[26px_28px]">
           <h2 className="text-[19px] font-extrabold">Сессия</h2>

@@ -77,7 +77,7 @@ export function ProposalsPage() {
                       {proposalKindLabel(p)} · {nameOf(p.author_member_id)} · {formatDateTime(p.created_at)}
                     </div>
                   </div>
-                  <Amount zat={p.amount_zat} className="text-[17px] font-extrabold" />
+                  <Amount zat={p.amount_zat} className="shrink-0 text-[17px] font-extrabold" />
                   <span className="flex items-center gap-2">
                     <ProposalStatusBadge status={p.status} />
                     {p.status === 'voting' && (

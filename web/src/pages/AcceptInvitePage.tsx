@@ -32,7 +32,7 @@ export function AcceptInvitePage() {
                 <path d="m9 12 2 2 4-4" />
               </svg>
             </span>
-            <span className="text-[20px] font-extrabold tracking-[-0.01em]">Zcash Fund</span>
+            <span className="text-[20px] font-extrabold tracking-[-0.01em]">QOR</span>
           </span>
         </Link>
 

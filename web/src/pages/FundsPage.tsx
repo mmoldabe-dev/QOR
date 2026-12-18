@@ -5,7 +5,8 @@ import { balanceOptions, fundsOptions, membersOptions } from '../api/queries'
 import type { components } from '../api/types.gen'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { errorText } from '../api/errors'
-import { formatZec, sumZat } from '../lib/money'
+import { Amount } from '../components/money/Amount'
+import { sumZat } from '../lib/money'
 import { pluralMembers } from '../lib/plural'
 import { FundAvatar } from '../components/fund/FundAvatar'
 import { cn } from '../lib/utils'
@@ -59,7 +60,7 @@ function FundCardItem({ fund }: { fund: Fund }) {
       ) : balanceQuery.isError || total === null ? (
         <div className="mt-0.5 text-xl font-extrabold tracking-[-0.02em] text-muted-foreground">—</div>
       ) : (
-        <div className="mt-0.5 text-[28px] font-extrabold tracking-[-0.02em]">{formatZec(total, { trimTrailingZeros: true })} ZEC</div>
+        <Amount zat={total} className="mt-0.5 block text-[28px] font-extrabold tracking-[-0.02em]" />
       )}
       <div className="row mt-4 flex-wrap justify-between gap-2">
         <span className="mut flex items-center gap-1.5 text-[14px]">

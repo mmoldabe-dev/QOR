@@ -1,3 +1,4 @@
+import { useKztRate } from '../lib/use-kzt-rate'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { ArrowDownLeft, ArrowUpRight, ExternalLink, Plus } from 'lucide-react'
@@ -92,7 +93,7 @@ function BalanceCard({ fundId }: { fundId: string }) {
             </CardHeader>
             <CardContent className="space-y-4">
               <Amount zat={b.available_zat} size="lg" animate />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Stat label="В копилках" zat={b.pots_zat} fundId={fundId} to="/funds/$fundId/pots" />
                 <Stat label="Резерв под выплаты" zat={b.outgoing_hold_zat} fundId={fundId} to="/funds/$fundId/proposals" />
                 <Stat label="Гарантии" zat={b.guarantee_hold_zat} fundId={fundId} to="/funds/$fundId/loans" />
@@ -193,7 +194,7 @@ function TransactionsCard({ fundId }: { fundId: string }) {
             ) : (
               <ArrowUpRight className="size-5 text-destructive" aria-hidden />
             )}
-            <Amount zat={tx.amount_zat} className="font-extrabold" />
+            <Amount zat={tx.amount_zat} className="shrink-0 font-extrabold" />
             <Swap value={tx.status} className="inline-flex">
               <Badge tone={TX_STATUS_TONE[tx.status]}>{TX_STATUS_LABEL[tx.status]}</Badge>
             </Swap>
@@ -238,7 +239,7 @@ function ProposalsCard({ fundId }: { fundId: string }) {
             className={cn('sep block py-3 outline-offset-0 transition-colors duration-150 hover:bg-[#F7FBF8]', fresh.has(proposal.id) && 'flash')}
           >
             <div className="flex items-center gap-2.5 text-[15px]">
-              <Amount zat={proposal.amount_zat} className="font-extrabold" />
+              <Amount zat={proposal.amount_zat} className="shrink-0 font-extrabold" />
               <span className="mut truncate">
                 {proposalKindLabel(proposal)}: {proposal.purpose}
               </span>
@@ -257,6 +258,7 @@ function ProposalsCard({ fundId }: { fundId: string }) {
 }
 
 function FeedCard({ fundId }: { fundId: string }) {
+  const rate = useKztRate()
   const feed = useFundFeed(fundId)
   const fresh = useFreshKeys(feed.map((e) => e.id), 'head')
   return (
@@ -270,7 +272,7 @@ function FeedCard({ fundId }: { fundId: string }) {
         {feed.map((event) => (
           <div key={event.id} className={cn('sep flex flex-wrap gap-x-3 gap-y-0.5 py-2.5 text-[14px]', fresh.has(event.id) && 'enter flash')}>
             <span className="mut text-[13px]">{formatDateTime(event.occurred_at)}</span>
-            <span>{describeEvent(event)}</span>
+            <span>{describeEvent(event, rate)}</span>
           </div>
         ))}
       </CardContent>

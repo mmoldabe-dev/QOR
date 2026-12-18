@@ -10,6 +10,9 @@ import { queryClient } from '../app/query-client'
 import { Avatar } from '../lib/avatars'
 import { loadSigner } from '../lib/signer/signer'
 import { downloadBackup, saveKeyShare, unlockKeyShare } from '../lib/keys/vault'
+import { acknowledgeBackup, isBackupAcknowledged } from '../lib/keys/backup-ack'
+import { KeyShareWarning } from '../components/keys/KeyShareWarning'
+import { useFreshKeyShareStatus } from '../components/keys/KeyShare'
 import { clearKeygenState, getKeygenState, setKeygenState } from '../lib/keys/keygen-state'
 import { Alert, Spinner } from '../components/ui/feedback'
 import { SuccessCheck, Swap } from '../components/ui/motion'
@@ -29,6 +32,11 @@ export function KeygenPage() {
   const meQuery = useQuery(meOptions)
   const membersQuery = useQuery(membersOptions(fundId))
   const [password, setPassword] = useState('')
+  const [passwordRepeat, setPasswordRepeat] = useState('')
+  const [understood, setUnderstood] = useState(false)
+  const [backupDownloaded, setBackupDownloaded] = useState(false)
+  const [backupAck, setBackupAck] = useState(() => isBackupAcknowledged(fundId))
+  const shareStatus = useFreshKeyShareStatus(fundId)
   const [error, setError] = useState<string | null>(null)
 
   const session = sessionQuery.data
@@ -109,6 +117,7 @@ export function KeygenPage() {
       if (password.length < 12) {
         throw new Error('Пароль для доли ключа: минимум 12 символов')
       }
+      if (password !== passwordRepeat) throw new Error('Пароли не совпадают')
       const state = getKeygenState(session.id)
       if (!state) throw new Error('Состояние церемонии потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию')
       const signer = await loadSigner()
@@ -128,6 +137,10 @@ export function KeygenPage() {
     onError: (e) => setError(errorText(e)),
   })
 
+  const passwordMismatch = passwordRepeat.length > 0 && password !== passwordRepeat
+  const passwordReady = password.length >= 12 && password === passwordRepeat && understood
+  // Бэкап требуем, пока доля лежит в этом браузере и подтверждения ещё не было
+  const backupRequired = shareStatus !== 'none' && !backupAck
   const pending = round1Mutation.isPending || round2Mutation.isPending || finalizeMutation.isPending
 
   return (
@@ -210,6 +223,7 @@ export function KeygenPage() {
               )}
               {(session.status === 'finalizing' && !session.my_finalized) && (
                 <div className="space-y-3">
+                  <KeyShareWarning variant="full" />
                   <div>
                     <label className="l" htmlFor="share-password">
                       Пароль доли ключа (минимум 12 символов)
@@ -217,13 +231,38 @@ export function KeygenPage() {
                     <input
                       id="share-password"
                       type="password"
+                      autoComplete="new-password"
                       className="f"
                       placeholder="Придумайте пароль для шифрования доли"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
                   </div>
-                  <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => void finalizeMutation.mutateAsync()} disabled={pending || password.length < 12}>
+                  <div>
+                    <label className="l" htmlFor="share-password-repeat">
+                      Повторите пароль
+                    </label>
+                    <input
+                      id="share-password-repeat"
+                      type="password"
+                      autoComplete="new-password"
+                      className="f"
+                      aria-invalid={passwordMismatch}
+                      aria-describedby={passwordMismatch ? 'share-password-mismatch' : undefined}
+                      value={passwordRepeat}
+                      onChange={(e) => setPasswordRepeat(e.target.value)}
+                    />
+                    {passwordMismatch && (
+                      <p id="share-password-mismatch" role="alert" className="mt-1 text-xs text-destructive">
+                        Пароли не совпадают
+                      </p>
+                    )}
+                  </div>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-[14px] leading-[1.5]">
+                    <input id="share-understood" type="checkbox" className="mt-1 size-4 flex-none accent-[#13804A]" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+                    <span>Я понимаю: пароль восстановить нельзя, а забыв его, я навсегда потеряю свою долю ключа.</span>
+                  </label>
+                  <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => void finalizeMutation.mutateAsync()} disabled={pending || !passwordReady}>
                     {finalizeMutation.isPending && <Spinner />}
                     Завершить церемонию и сохранить долю
                   </button>
@@ -238,15 +277,53 @@ export function KeygenPage() {
                 <SuccessCheck className="size-6 flex-none" label="Ключ создан" />
                 Ключ создан, фонд активен. Доля сохранена в этом браузере.
               </div>
+              {shareStatus !== 'none' && (
+                <section className="rounded-2xl border border-[#F6DFCF] bg-[#FFF6EF] p-4" aria-labelledby="backup-title">
+                  <h3 id="backup-title" className="text-[16px] font-extrabold text-[#8A4B05]">
+                    Сохраните бэкап доли
+                  </h3>
+                  <p className="mt-1 text-[14px] leading-[1.55] text-[#5A3A12]">
+                    Если очистить данные браузера или сменить устройство, доля пропадёт, а бэкап-файл вернёт её. Файл зашифрован вашим паролем: без пароля он бесполезен, а с паролем может вернуть долю, поэтому храните его в надёжном месте.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-bo mt-3"
+                    onClick={() => {
+                      void downloadBackup(fundId, fund?.name).then(() => setBackupDownloaded(true))
+                    }}
+                  >
+                    Скачать бэкап доли
+                  </button>
+                  {!backupAck && (
+                    <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[14px] leading-[1.5]">
+                      <input
+                        id="backup-saved"
+                        type="checkbox"
+                        className="mt-1 size-4 flex-none accent-[#13804A]"
+                        disabled={!backupDownloaded}
+                        onChange={(e) => {
+                          if (!e.target.checked) return
+                          acknowledgeBackup(fundId)
+                          setBackupAck(true)
+                        }}
+                      />
+                      <span className={cn(!backupDownloaded && 'text-[#5B6B62]')}>Я скачал бэкап и сохранил его в надёжном месте{backupDownloaded ? '' : ' (сначала скачайте файл)'}.</span>
+                    </label>
+                  )}
+                </section>
+              )}
               <div className="flex flex-wrap gap-3">
-                <button type="button" onClick={() => void downloadBackup(fundId, fund?.name)} className="btn btn-bo">
-                  Скачать бэкап доли
-                </button>
-                <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bg">
-                  Открыть фонд
-                </Link>
+                {backupRequired ? (
+                  <button type="button" className="btn btn-bg" disabled title="Сначала скачайте бэкап и подтвердите, что сохранили его">
+                    Открыть фонд
+                  </button>
+                ) : (
+                  <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bg">
+                    Открыть фонд
+                  </Link>
+                )}
               </div>
-              <p className="mut text-[13px]">Бэкап содержит зашифрованную долю. Nonces в него не входят. Храните файл в безопасном месте.</p>
+              <KeyShareWarning />
             </div>
           )}
 

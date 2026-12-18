@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRubApprox, formatZatAmount, formatZec, parseZatString, parseZecToZat } from './money'
+import { formatZatAmount, formatZec, parseZatString, parseZecToZat } from './money'
 
 describe('parseZecToZat', () => {
   it('парсит целые и дробные суммы без float', () => {
@@ -65,12 +65,5 @@ describe('formatZec', () => {
 describe('formatZatAmount', () => {
   it('добавляет единицу', () => {
     expect(formatZatAmount('150000000', { trimTrailingZeros: true })).toBe('1,50 ZEC')
-  })
-})
-
-describe('formatRubApprox', () => {
-  it('демо-курс для подсказки', () => {
-    expect(formatRubApprox('100000000')).toBe('≈ 311 ₽')
-    expect(formatRubApprox('124590000000')).toBe('≈ 387\u00A0475 ₽')
   })
 })

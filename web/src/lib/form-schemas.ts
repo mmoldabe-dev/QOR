@@ -1,17 +1,33 @@
 import { z } from 'zod'
 import { parseZecToZat } from './money'
 
-export const loginFormSchema = z.object({
-  email: z.email('Некорректный email'),
+const passwordConfirmationFields = {
   password: z.string().min(1, 'Введите пароль'),
-})
+  passwordRepeat: z.string().min(1, 'Повторите пароль'),
+}
+
+function passwordsMatch({ password, passwordRepeat }: { password: string; passwordRepeat: string }): boolean {
+  return passwordRepeat === '' || password === passwordRepeat
+}
+
+const passwordMismatch = { path: ['passwordRepeat'], message: 'Пароли не совпадают' }
+const normalizedEmail = z.string().trim().toLowerCase().pipe(z.email('Некорректный email'))
+
+export const unlockPasswordFormSchema = z.object(passwordConfirmationFields).refine(passwordsMatch, passwordMismatch)
+export type UnlockPasswordFormValues = z.infer<typeof unlockPasswordFormSchema>
+
+export const loginFormSchema = z.object({
+  email: normalizedEmail,
+  ...passwordConfirmationFields,
+}).refine(passwordsMatch, passwordMismatch)
 export type LoginFormValues = z.infer<typeof loginFormSchema>
 
 export const registerFormSchema = z.object({
   name: z.string().min(1, 'Введите имя').max(100, 'Не больше 100 символов'),
-  email: z.email('Некорректный email'),
+  email: normalizedEmail,
+  ...passwordConfirmationFields,
   password: z.string().min(12, 'Минимум 12 символов').max(128, 'Не больше 128 символов'),
-})
+}).refine(passwordsMatch, passwordMismatch)
 export type RegisterFormValues = z.infer<typeof registerFormSchema>
 
 export const createFundFormSchema = z
@@ -39,9 +55,9 @@ export function localToIso(value: string): string | undefined {
 export const proposalFormSchema = z.object({
   amount: z
     .string()
-    .refine((v) => parseZecToZat(v) !== null, 'Сумма в ZEC, до 8 знаков после запятой')
+    .refine((v) => parseZecToZat(v) !== null, 'Введите корректную сумму')
     .refine((v) => (parseZecToZat(v) ?? 0n) > 0n, 'Сумма должна быть больше нуля'),
-  maxFee: z.string().refine((v) => parseZecToZat(v) !== null, 'Комиссия в ZEC, до 8 знаков'),
+  maxFee: z.string().refine((v) => parseZecToZat(v) !== null, 'Введите корректный лимит комиссии'),
   recipient: z.string().min(8, 'Адрес Zcash testnet').max(512, 'Слишком длинный адрес'),
   purpose: z.string().min(1, 'Укажите цель расхода').max(500, 'Не больше 500 символов'),
 })

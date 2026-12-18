@@ -23,11 +23,13 @@ interface Person {
 
 async function register(browser: Browser, name: string, email: string): Promise<Person> {
   const context = await browser.newContext()
+  await context.route('**/api/v1/rates/zec-kzt', (route) => route.fulfill({ json: { rate: '20000', source: 'fallback', updated_at: '2026-12-01T00:00:00Z' } }))
   const page = await context.newPage()
   await page.goto('/register')
   await page.locator('#name').fill(name)
   await page.locator('#email').fill(email)
   await page.locator('#password').fill(PASSWORD)
+  await page.locator('#password-repeat').fill(PASSWORD)
   await page.locator('button[type=submit]').click()
   await expect(page).toHaveURL(/\/$/)
   return { name, context, page }
@@ -47,6 +49,7 @@ async function dev(path: string, body: Record<string, unknown> = {}): Promise<vo
 async function unlockShare(page: Page): Promise<void> {
   const field = page.locator('input[id^=unlock-]')
   await field.fill(KEY_PASSWORD)
+  await page.getByLabel('Повторите пароль', { exact: true }).fill(KEY_PASSWORD)
   await page.getByRole('button', { name: 'Разблокировать долю' }).click()
   await expect(field).toBeHidden()
 }
@@ -92,6 +95,8 @@ test('фонд «2 из 3» от регистрации до подтвержд�
   }
   for (const person of everyone) {
     await person.page.locator('#share-password').fill(KEY_PASSWORD)
+    await person.page.locator('#share-password-repeat').fill(KEY_PASSWORD)
+    await person.page.locator('#share-understood').check()
     await person.page.getByRole('button', { name: 'Завершить церемонию' }).click({ timeout: 30_000 })
   }
   await expect(owner.page.getByText('Ключ создан, фонд активен')).toBeVisible({ timeout: 60_000 })
@@ -100,12 +105,12 @@ test('фонд «2 из 3» от регистрации до подтвержд�
   await owner.page.goto(`/funds/${fundId}`)
   await expect(owner.page.getByText('Мой адрес пополнения')).toBeVisible()
   await dev(`/dev/funds/${fundId}/deposit`, { amount_zat: 500_000_000 })
-  await expect(owner.page.getByText('Пополнение 5,00 ZEC зачислено')).toBeVisible({ timeout: 20_000 })
+  await expect(owner.page.getByText(/Пополнение ≈ 100\s000\s₸ зачислено/)).toBeVisible({ timeout: 20_000 })
 
   // Заявка на расход
   await owner.page.goto(`/funds/${fundId}/proposals/new`)
   await owner.page.locator('#recipient').fill(RECIPIENT)
-  await owner.page.locator('#amount').fill('1,5')
+  await owner.page.locator('#amount').fill('30 000')
   await owner.page.locator('#purpose').fill('Аренда домика')
   await owner.page.getByRole('button', { name: 'Создать заявку' }).click()
   await expect(owner.page).toHaveURL(/\/proposals\/[0-9a-f-]{36}$/)
@@ -140,6 +145,7 @@ test('фонд «2 из 3» от регистрации до подтвержд�
   await expect(owner.page).toHaveURL(/\/login/)
   await owner.page.locator('#email').fill(`owner${stamp}@example.test`)
   await owner.page.locator('#password').fill(PASSWORD)
+  await owner.page.locator('#password-repeat').fill(PASSWORD)
   await owner.page.locator('button[type=submit]').click()
   await expect(owner.page.getByText('Общий баланс фонда')).toBeVisible()
 

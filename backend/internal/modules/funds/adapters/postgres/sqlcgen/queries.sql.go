@@ -25,7 +25,7 @@ func (q *Queries) ActivateFund(ctx context.Context, id uuid.UUID) (int64, error)
 }
 
 const beginClosingFund = `-- name: BeginClosingFund :execrows
-UPDATE funds SET status = 'closing', updated_at = now() WHERE id = $1 AND status = 'active' AND type = 'temporary'
+UPDATE funds SET status = 'closing', updated_at = now() WHERE id = $1 AND status = 'active'
 `
 
 // Закрытие допустимо только для временного активного фонда; условие в самом UPDATE держит переход единственным.

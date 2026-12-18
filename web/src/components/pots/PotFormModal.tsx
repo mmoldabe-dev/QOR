@@ -1,3 +1,4 @@
+import { FormMoneyInput } from '../money/MoneyInput'
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -43,9 +44,9 @@ export function PotFormModal({ fundId, pot, open, onClose, onSaved }: { fundId: 
         {errors.name && <p role="alert" className="shake mt-1 text-xs text-destructive">{errors.name.message}</p>}
 
         <label className="l mt-4" htmlFor="pot-goal">
-          Цель, ZEC (необязательно)
+          Цель (необязательно)
         </label>
-        <input id="pot-goal" className="f" inputMode="decimal" placeholder="5" {...form.register('goal')} />
+        <FormMoneyInput id="pot-goal" control={form.control} name="goal" placeholder="0,00" />
         {errors.goal ? (
           <p role="alert" className="shake mt-1 text-xs text-destructive">{errors.goal.message}</p>
         ) : (

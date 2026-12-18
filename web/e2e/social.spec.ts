@@ -38,12 +38,15 @@ function watch(page: Page, name: string): void {
 
 async function register(browser: Browser, name: string, email: string): Promise<Person> {
   const context = await browser.newContext()
+  // Эти сценарии проверяют точность до одного zatoshi. Курс отдельно проверяется в аналитике.
+  await context.route('**/api/v1/rates/zec-kzt', (route) => route.fulfill({ status: 404, json: { code: 'not_found', message: 'Курс недоступен' } }))
   const page = await context.newPage()
   watch(page, name)
   await page.goto('/register')
   await page.locator('#name').fill(name)
   await page.locator('#email').fill(email)
   await page.locator('#password').fill(PASSWORD)
+  await page.locator('#password-repeat').fill(PASSWORD)
   await page.locator('button[type=submit]').click()
   await expect(page).toHaveURL(/\/$/)
   return { name, context, page }
@@ -61,6 +64,7 @@ async function dev(path: string, body: Record<string, unknown> = {}): Promise<vo
 async function unlockShare(page: Page): Promise<void> {
   const field = page.locator('input[id^=unlock-]')
   await field.fill(KEY_PASSWORD)
+  await page.getByLabel('Повторите пароль', { exact: true }).fill(KEY_PASSWORD)
   await page.getByRole('button', { name: 'Разблокировать долю' }).click()
   await expect(field).toBeHidden()
 }
@@ -140,6 +144,8 @@ test.beforeAll(async ({ browser }) => {
   for (const p of signers) await p.page.getByRole('button', { name: 'Отправить пакеты раунда 2' }).click({ timeout: 30_000 })
   for (const p of signers) {
     await p.page.locator('#share-password').fill(KEY_PASSWORD)
+    await p.page.locator('#share-password-repeat').fill(KEY_PASSWORD)
+    await p.page.locator('#share-understood').check()
     await p.page.getByRole('button', { name: 'Завершить церемонию' }).click({ timeout: 30_000 })
   }
   await expect(owner.page.getByText('Ключ создан, фонд активен')).toBeVisible({ timeout: 60_000 })
@@ -189,14 +195,14 @@ test.describe('расходы и долги', () => {
     const page = bek.page
     await page.goto(`/funds/${fundId}/splits`)
     await fillSplit(page, 'Такси', '0,9', 'Бек (вы)', 'Суммами')
-    await page.getByLabel('Сумма, ZEC: Алия').fill('0,3')
-    await page.getByLabel('Сумма, ZEC: Бек').fill('0,3')
+    await page.getByLabel('Сумма: Алия').fill('0,3')
+    await page.getByLabel('Сумма: Бек').fill('0,3')
     await expect(page.getByTestId('split-remaining')).toHaveText('Осталось распределить 0,30 ZEC')
     await page.getByRole('button', { name: 'Записать расход' }).click()
     await expect(page.getByRole('alert').filter({ hasText: 'Суммы долей меньше суммы расхода' })).toBeVisible()
-    await page.getByLabel('Сумма, ZEC: Вера').fill('0,4')
+    await page.getByLabel('Сумма: Вера').fill('0,4')
     await expect(page.getByTestId('split-remaining')).toHaveText('Превышение на 0,10 ZEC')
-    await page.getByLabel('Сумма, ZEC: Вера').fill('0,3')
+    await page.getByLabel('Сумма: Вера').fill('0,3')
     await expect(page.getByTestId('split-remaining')).toHaveText('Всё распределено')
     await page.getByRole('button', { name: 'Записать расход' }).click()
     await expect(page.getByTestId('split-item').filter({ hasText: 'Такси' })).toContainText('0,30 ZEC')
@@ -253,7 +259,7 @@ test.describe('расходы и долги', () => {
     await page.getByRole('button', { name: 'Записать расчёт' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Кто вернул деньги').selectOption({ label: 'Бек' })
-    await dialog.getByLabel('Сумма, ZEC').fill('999')
+    await dialog.getByLabel('Сумма', { exact: true }).fill('999')
     await dialog.getByRole('button', { name: 'Записать расчёт' }).click()
     await expect(dialog.getByText(/Не больше .* ZEC: столько сейчас должен/)).toBeVisible()
 
@@ -262,7 +268,7 @@ test.describe('расходы и долги', () => {
     expect(exceed.status).toBe(409)
     expect(exceed.json.code).toBe('amount_exceeds_debt')
 
-    await dialog.getByLabel('Сумма, ZEC').fill('0,1')
+    await dialog.getByLabel('Сумма', { exact: true }).fill('0,1')
     await dialog.getByRole('button', { name: 'Записать расчёт' }).click()
     await expect(dialog).toBeHidden()
     const after = await api<DebtBalances>(page, 'GET', `/funds/${fundId}/debts`)
@@ -433,14 +439,14 @@ test.describe('чат', () => {
     await a.locator('#chat-draft').fill('')
   })
 
-  test('бейдж на вкладке «Чат», ограниченный пишет, лента уведомлений без сообщений', async () => {
+  test('бейдж у пункта «Чат» в меню, ограниченный пишет, лента уведомлений без сообщений', async () => {
     const b = bek.page
     await b.goto(`/funds/${fundId}/calendar`)
-    const tab = b.getByRole('navigation', { name: 'Разделы фонда' }).getByRole('link', { name: /Чат/ })
+    const tab = b.getByRole('navigation', { name: 'Основное меню' }).getByRole('link', { name: /Чат/ })
     await expect(tab.getByLabel(/Непрочитанных/)).toHaveCount(0)
     await owner.page.locator('#chat-draft').fill('Ты тут?')
     await owner.page.locator('#chat-draft').press('Enter')
-    await expect(tab.getByLabel('Непрочитанных сообщений: 1')).toBeVisible({ timeout: 10_000 })
+    await expect(tab.getByLabel('Непрочитанных: 1')).toBeVisible({ timeout: 10_000 })
     await tab.click()
     await expect(tab.getByLabel(/Непрочитанных/)).toHaveCount(0)
     await expect(b.getByText('Ты тут?')).toBeVisible()
@@ -539,7 +545,7 @@ test.describe('аналитика и сроки голосования', () => {
   test('сводка, графики, взносы и получатели', async () => {
     const page = owner.page
     await page.goto(`/funds/${fundId}/analytics`)
-    await expect(page.getByTestId('tile-Поступления')).toHaveText('5,50 ZEC')
+    await expect(page.getByTestId('tile-Поступления')).toContainText('5,50 ZEC')
     await expect(page.getByTestId('tile-Расходы')).toContainText('1,5')
     await expect(page.getByTestId('tile-Комиссии')).toContainText('ZEC')
     await expect(page.getByTestId('tile-Остаток на конец периода')).toContainText('ZEC')
@@ -562,19 +568,32 @@ test.describe('аналитика и сроки голосования', () => {
     // Пресеты и группировка меняют запрос, итоги остаются
     await page.getByRole('radio', { name: '7 дней' }).click()
     await page.getByLabel('Группировка').selectOption('week')
-    await expect(page.getByTestId('tile-Поступления')).toHaveText('5,50 ZEC')
+    await expect(page.getByTestId('tile-Поступления')).toContainText('5,50 ZEC')
     await page.getByRole('radio', { name: 'Свой период' }).click()
     await page.getByLabel('С', { exact: true }).fill('2020-01-01')
     await page.getByLabel('По', { exact: true }).fill('2021-12-31')
     await expect(page.getByText('Период не больше 366 дней')).toBeVisible()
     await page.getByLabel('По', { exact: true }).fill('2020-01-31')
     await expect(page.getByText('За выбранный период движений нет')).toBeVisible()
-    await expect(page.getByTestId('tile-Поступления')).toHaveText('0,00 ZEC')
+    await expect(page.getByTestId('tile-Поступления')).toContainText('0,00 ZEC')
+  })
+
+  test('тенге показаны перед ZEC по курсу бэкенда; без курса остаётся только ZEC', async () => {
+    const page = owner.page
+    const url = `/funds/${fundId}/analytics`
+    await page.route('**/api/v1/rates/zec-kzt', (route) => route.fulfill({ json: { rate: '20000', source: 'fallback', updated_at: '2026-12-01T00:00:00Z' } }))
+    await page.goto(url)
+    await expect(page.getByTestId('tile-Поступления')).toContainText(/≈\s110\s000\s₸\s*5,50 ZEC/)
+    await page.unroute('**/api/v1/rates/zec-kzt')
+    await page.route('**/api/v1/rates/zec-kzt', (route) => route.fulfill({ status: 404, json: { code: 'not_found', message: 'нет' } }))
+    await page.goto(url)
+    await expect(page.getByTestId('tile-Поступления')).toHaveText('5,50 ZEC')
+    await page.unroute('**/api/v1/rates/zec-kzt')
   })
 
   test('аналитика доступна ограниченному участнику', async () => {
     await gosha.page.goto(`/funds/${fundId}/analytics`)
-    await expect(gosha.page.getByTestId('tile-Поступления')).toHaveText('5,50 ZEC')
+    await expect(gosha.page.getByTestId('tile-Поступления')).toContainText('5,50 ZEC')
   })
 })
 

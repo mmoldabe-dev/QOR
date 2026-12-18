@@ -1,7 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { balanceOptions, fundOptions, fundsOptions, meOptions, membersOptions, proposalsOptions, transactionsOptions } from '../api/queries'
+import { balanceOptions, fundOptions, fundsOptions, meOptions, membersOptions, proposalsOptions, transactionsOptions, zecKztRateOptions } from '../api/queries'
 import { IDS, demoBalance, demoFund, demoMembers, demoProposals, demoTransactions } from './dataset'
 
 /** Страницы, которые гость может открыть из демо; остальное требует входа. */
@@ -27,6 +27,8 @@ function createDemoClient(): QueryClient {
   client.setQueryData(balanceOptions(fundId).queryKey, demoBalance())
   client.setQueryData(proposalsOptions(fundId).queryKey, { items: demoProposals() })
   client.setQueryData(transactionsOptions(fundId).queryKey, { items: demoTransactions() })
+  // Демо-курс фиксирован: гость не обращается к API даже за курсом
+  client.setQueryData(zecKztRateOptions.queryKey, { rate: '20000', source: 'fallback', updated_at: '2026-01-01T00:00:00Z' })
   return client
 }
 

@@ -6,7 +6,7 @@ import { errorText } from '../api/errors'
 import { flattenPages, membersOptions, proposalsOptions, transactionsInfiniteOptions } from '../api/queries'
 import { AuditCard } from '../components/audit/AuditCard'
 import { Alert, Skeleton } from '../components/ui/feedback'
-import { formatRubApprox, formatZec } from '../lib/money'
+import { Amount } from '../components/money/Amount'
 import { cn } from '../lib/utils'
 import { Swap } from '../components/ui/motion'
 import { Loadable } from '../components/ui/states'
@@ -96,11 +96,11 @@ function HistoryRow({ entry, fresh }: { entry: Entry; fresh: boolean }) {
         </div>
       </div>
       <div className="flex-none text-right">
-        <div className={cn('text-[17px] font-extrabold', entry.incoming ? 'text-[#13804A]' : 'text-[#14231C]')}>
-          {entry.incoming ? '+' : '\u2212'}
-          {formatZec(entry.amountZat, { trimTrailingZeros: true })} ZEC
-        </div>
-        <div className="mut mt-0.5 text-[13px]">{formatRubApprox(entry.amountZat)}</div>
+        <Amount
+          zat={entry.incoming ? entry.amountZat : -BigInt(entry.amountZat)}
+          prefix={entry.incoming ? '+' : undefined}
+          className={cn('block text-[17px] font-extrabold', entry.incoming ? 'text-[#13804A]' : 'text-[#14231C]')}
+        />
       </div>
       <Swap value={entry.label} className={cn('pill min-w-[120px] justify-center', tone.pill)}>
         {entry.label}

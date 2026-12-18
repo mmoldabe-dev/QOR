@@ -5,7 +5,9 @@ import type { components } from '../../api/types.gen'
 import { createLoanProposal, createLoanWriteoffProposal, createPotTransferProposal, createReimbursementProposal, createSpendProposal } from '../../api/mutations'
 import { balanceOptions, flattenPages, loansInfiniteOptions, membersOptions, potsInfiniteOptions } from '../../api/queries'
 import { DEFAULT_MAX_FEE_ZAT, DEFAULT_VOTING_HOURS, zatToZecInput } from '../../lib/money-forms'
-import { formatRubApprox, formatZec, parseZecToZat } from '../../lib/money'
+import { parseZecToZat } from '../../lib/money'
+import { formatMoneyPrimary } from '../../lib/fiat'
+import { useKztRate } from '../../lib/use-kzt-rate'
 import {
   buildLoanInput,
   buildPotTransferInput,
@@ -25,17 +27,19 @@ import {
 } from '../../lib/proposal-forms'
 import { POT_DIRECTION_META, type PotDirection } from '../../lib/statuses'
 import { cn } from '../../lib/utils'
+import { Amount } from '../money/Amount'
+import { FormMoneyInput, MoneyInput } from '../money/MoneyInput'
+import { RecipientField } from './RecipientField'
 import { ListSkeleton, Note } from '../ui/states'
 import { DurationSelect, Field, FormFrame, ServerError, SubmitButton, SummaryRow, ThresholdCard } from './form-parts'
 import { serverFieldError, useCreateProposal } from './form-helpers'
 
-const zec = (zat: bigint | string) => `${formatZec(zat, { trimTrailingZeros: true })} ZEC`
-const DEFAULT_FEE_INPUT = zatToZecInput(DEFAULT_MAX_FEE_ZAT)
-
-function AmountHint({ value }: { value: string }) {
-  const parsed = parseZecToZat(value || '0')
-  return parsed !== null && parsed > 0n ? <>{formatRubApprox(parsed)}</> : null
+/** Сумма в строке итога наследует её размер. */
+function Zat({ zat }: { zat: bigint | string }) {
+  return <Amount zat={zat} fractional className="block !text-[1em]" />
 }
+
+const DEFAULT_FEE_INPUT = zatToZecInput(DEFAULT_MAX_FEE_ZAT)
 
 function useActivePots(fundId: string) {
   const query = useInfiniteQuery(potsInfiniteOptions(fundId))
@@ -62,12 +66,14 @@ export function SpendForm(props: { fundId: string; initialPotId?: string }) {
 }
 
 function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initialPotId?: string; pots: ActivePot[] }) {
+  const rate = useKztRate()
   const balance = useQuery(balanceOptions(fundId)).data
   const form = useForm<SpendFormValues>({
     resolver: zodResolver(spendFormSchema),
     defaultValues: { recipient: '', amount: '', maxFee: DEFAULT_FEE_INPUT, sourcePotId: initialPotId ?? '', purpose: '', hours: String(DEFAULT_VOTING_HOURS) },
   })
-  const [amount, maxFee, sourcePotId] = form.watch(['amount', 'maxFee', 'sourcePotId'])
+  const [amount, maxFee, sourcePotId, recipient] = form.watch(['amount', 'maxFee', 'sourcePotId', 'recipient'])
+  const pickRecipient = (address: string) => form.setValue('recipient', address, { shouldValidate: true, shouldDirty: true })
   const mutation = useCreateProposal(fundId, (key) => createSpendProposal(fundId, buildSpendInput(form.getValues()), key))
 
   const sourcePot = pots.find((p) => p.id === sourcePotId)
@@ -89,11 +95,11 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
         <>
           <div className="card">
             <h2 className="text-[18px] font-extrabold">Итог</h2>
-            <SummaryRow label={sourcePot ? `В копилке «${sourcePot.name}»` : 'Доступно'}>{zec(available)}</SummaryRow>
-            <SummaryRow label="Сумма">{zec(amountZat)}</SummaryRow>
-            <SummaryRow label="Комиссия (максимум)">{zec(feeZat)}</SummaryRow>
+            <SummaryRow label={sourcePot ? `В копилке «${sourcePot.name}»` : 'Доступно'}><Zat zat={available} /></SummaryRow>
+            <SummaryRow label="Сумма"><Zat zat={amountZat} /></SummaryRow>
+            <SummaryRow label="Комиссия (максимум)"><Zat zat={feeZat} /></SummaryRow>
             <SummaryRow label="Будет зарезервировано" strong>
-              {formatZec(reserved, { trimTrailingZeros: true })} ZEC
+              <Zat zat={reserved} />
             </SummaryRow>
           </div>
           {reserved > available && (
@@ -107,24 +113,21 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
         </>
       }
     >
-      <Field id="recipient" label="Адрес получателя" error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')}>
-        <input id="recipient" className="f mono !text-[13px]" placeholder="utest1…" autoComplete="off" {...form.register('recipient')} />
-      </Field>
+      <RecipientField fundId={fundId} value={recipient} registration={form.register('recipient')} onPick={pickRecipient} error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')} />
       <Field
         id="amount"
-        label="Сумма, ZEC"
+        label="Сумма"
         error={errors.amount?.message}
-        hint={<AmountHint value={amount} />}
         action={
           <button type="button" className="lnk !text-[13px]" onClick={() => form.setValue('amount', zatToZecInput(available > feeZat ? available - feeZat : 0n), { shouldValidate: true })}>
             Весь баланс
           </button>
         }
       >
-        <input id="amount" className="f !h-14 !text-[22px] font-extrabold" inputMode="decimal" placeholder="0,00" {...form.register('amount')} />
+        <FormMoneyInput id="amount" control={form.control} name="amount" className="!h-14 !text-[22px] font-extrabold" placeholder="0,00" />
       </Field>
-      <Field id="maxFee" label="Лимит комиссии, ZEC" error={errors.maxFee?.message} hint="Заявка зарезервирует сумму плюс этот лимит; неиспользованное вернётся.">
-        <input id="maxFee" className="f" inputMode="decimal" {...form.register('maxFee')} />
+      <Field id="maxFee" label="Лимит комиссии" error={errors.maxFee?.message} hint="Заявка зарезервирует сумму плюс этот лимит; неиспользованное вернётся.">
+        <FormMoneyInput id="maxFee" control={form.control} name="maxFee" />
       </Field>
       {pots.length > 0 && (
         <Field id="sourcePotId" label="Списать из копилки" hint="Без выбора деньги берутся из свободного остатка фонда.">
@@ -132,7 +135,7 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
             <option value="">Из свободного остатка</option>
             {pots.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} · {zec(p.balance_zat)}
+                {p.name} · {formatMoneyPrimary(p.balance_zat, rate)}
               </option>
             ))}
           </select>
@@ -162,6 +165,7 @@ export function PotTransferForm(props: PotTransferProps) {
 }
 
 function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirection, pots }: PotTransferProps & { pots: ActivePot[] }) {
+  const rate = useKztRate()
   const balance = useQuery(balanceOptions(fundId)).data
   const form = useForm<PotTransferFormValues>({
     resolver: zodResolver(potTransferFormSchema),
@@ -189,10 +193,10 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
         <>
           <div className="card">
             <h2 className="text-[18px] font-extrabold">Итог</h2>
-            <SummaryRow label="Свободно в фонде">{zec(fundAvailable)}</SummaryRow>
-            <SummaryRow label={pot ? `В копилке «${pot.name}»` : 'В копилке'}>{zec(potBalance)}</SummaryRow>
+            <SummaryRow label="Свободно в фонде"><Zat zat={fundAvailable} /></SummaryRow>
+            <SummaryRow label={pot ? `В копилке «${pot.name}»` : 'В копилке'}><Zat zat={potBalance} /></SummaryRow>
             <SummaryRow label="Переносится" strong>
-              {zec(amountZat)}
+              <Zat zat={amountZat} />
             </SummaryRow>
           </div>
           {amountZat > max && (
@@ -210,7 +214,7 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
             <option value="">Выберите копилку</option>
             {pots.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} · {zec(p.balance_zat)}
+                {p.name} · {formatMoneyPrimary(p.balance_zat, rate)}
               </option>
             ))}
           </select>
@@ -234,16 +238,15 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
       </Field>
       <Field
         id="amount"
-        label="Сумма, ZEC"
+        label="Сумма"
         error={errors.amount?.message}
-        hint={<AmountHint value={amount} />}
         action={
           <button type="button" className="lnk !text-[13px]" onClick={() => form.setValue('amount', zatToZecInput(max), { shouldValidate: true })}>
             Максимум
           </button>
         }
       >
-        <input id="amount" className="f !h-14 !text-[22px] font-extrabold" inputMode="decimal" placeholder="0,00" {...form.register('amount')} />
+        <FormMoneyInput id="amount" control={form.control} name="amount" className="!h-14 !text-[22px] font-extrabold" placeholder="0,00" />
       </Field>
       <Field id="purpose" label="Комментарий" error={errors.purpose?.message}>
         <input id="purpose" className="f" placeholder="Откладываем на билеты" {...form.register('purpose')} />
@@ -264,7 +267,8 @@ export function LoanForm({ fundId }: { fundId: string }) {
     resolver: zodResolver(loanFormSchema),
     defaultValues: { borrowerMemberId: '', recipient: '', amount: '', maxFee: DEFAULT_FEE_INPUT, dueDate: '', purpose: '', hours: String(DEFAULT_VOTING_HOURS) },
   })
-  const [amount, maxFee] = form.watch(['amount', 'maxFee'])
+  const [amount, maxFee, recipient] = form.watch(['amount', 'maxFee', 'recipient'])
+  const pickRecipient = (address: string) => form.setValue('recipient', address, { shouldValidate: true, shouldDirty: true })
   const mutation = useCreateProposal(fundId, (key) => createLoanProposal(fundId, buildLoanInput(form.getValues()), key))
   const available = balance ? BigInt(balance.available_zat) : 0n
   const amountZat = parseZecToZat(amount || '0') ?? 0n
@@ -283,11 +287,11 @@ export function LoanForm({ fundId }: { fundId: string }) {
         <>
           <div className="card">
             <h2 className="text-[18px] font-extrabold">Итог</h2>
-            <SummaryRow label="Доступно">{zec(available)}</SummaryRow>
-            <SummaryRow label="Сумма займа">{zec(amountZat)}</SummaryRow>
-            <SummaryRow label="Комиссия (максимум)">{zec(feeZat)}</SummaryRow>
+            <SummaryRow label="Доступно"><Zat zat={available} /></SummaryRow>
+            <SummaryRow label="Сумма займа"><Zat zat={amountZat} /></SummaryRow>
+            <SummaryRow label="Комиссия (максимум)"><Zat zat={feeZat} /></SummaryRow>
             <SummaryRow label="Будет зарезервировано" strong>
-              {formatZec(amountZat + feeZat, { trimTrailingZeros: true })} ZEC
+              <Zat zat={amountZat + feeZat} />
             </SummaryRow>
           </div>
           <ThresholdCard fundId={fundId}>
@@ -306,14 +310,12 @@ export function LoanForm({ fundId }: { fundId: string }) {
           ))}
         </select>
       </Field>
-      <Field id="recipient" label="Адрес получателя" error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')}>
-        <input id="recipient" className="f mono !text-[13px]" placeholder="utest1…" autoComplete="off" {...form.register('recipient')} />
+      <RecipientField fundId={fundId} value={recipient} registration={form.register('recipient')} onPick={pickRecipient} error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')} />
+      <Field id="amount" label="Сумма" error={errors.amount?.message}>
+        <FormMoneyInput id="amount" control={form.control} name="amount" className="!h-14 !text-[22px] font-extrabold" placeholder="0,00" />
       </Field>
-      <Field id="amount" label="Сумма, ZEC" error={errors.amount?.message} hint={<AmountHint value={amount} />}>
-        <input id="amount" className="f !h-14 !text-[22px] font-extrabold" inputMode="decimal" placeholder="0,00" {...form.register('amount')} />
-      </Field>
-      <Field id="maxFee" label="Лимит комиссии, ZEC" error={errors.maxFee?.message}>
-        <input id="maxFee" className="f" inputMode="decimal" {...form.register('maxFee')} />
+      <Field id="maxFee" label="Лимит комиссии" error={errors.maxFee?.message}>
+        <FormMoneyInput id="maxFee" control={form.control} name="maxFee" />
       </Field>
       <Field id="dueDate" label="Вернуть до (необязательно)" error={errors.dueDate?.message}>
         <input id="dueDate" type="date" className="f" {...form.register('dueDate')} />
@@ -336,7 +338,8 @@ export function ReimbursementForm({ fundId }: { fundId: string }) {
     resolver: zodResolver(reimbursementFormSchema),
     defaultValues: { recipient: '', amount: '', maxFee: DEFAULT_FEE_INPUT, purpose: '', hours: String(DEFAULT_VOTING_HOURS) },
   })
-  const [amount, maxFee] = form.watch(['amount', 'maxFee'])
+  const [amount, maxFee, recipient] = form.watch(['amount', 'maxFee', 'recipient'])
+  const pickRecipient = (address: string) => form.setValue('recipient', address, { shouldValidate: true, shouldDirty: true })
   const mutation = useCreateProposal(fundId, (key) => createReimbursementProposal(fundId, buildReimbursementInput(form.getValues()), key))
   const available = balance ? BigInt(balance.available_zat) : 0n
   const amountZat = parseZecToZat(amount || '0') ?? 0n
@@ -355,11 +358,11 @@ export function ReimbursementForm({ fundId }: { fundId: string }) {
         <>
           <div className="card">
             <h2 className="text-[18px] font-extrabold">Итог</h2>
-            <SummaryRow label="Доступно">{zec(available)}</SummaryRow>
-            <SummaryRow label="К возмещению">{zec(amountZat)}</SummaryRow>
-            <SummaryRow label="Комиссия (максимум)">{zec(feeZat)}</SummaryRow>
+            <SummaryRow label="Доступно"><Zat zat={available} /></SummaryRow>
+            <SummaryRow label="К возмещению"><Zat zat={amountZat} /></SummaryRow>
+            <SummaryRow label="Комиссия (максимум)"><Zat zat={feeZat} /></SummaryRow>
             <SummaryRow label="Будет зарезервировано" strong>
-              {formatZec(amountZat + feeZat, { trimTrailingZeros: true })} ZEC
+              <Zat zat={amountZat + feeZat} />
             </SummaryRow>
           </div>
           <ThresholdCard fundId={fundId}>Участники голосуют за возмещение, затем подписывают перевод на ваш адрес. В комментарии опишите, что именно вы оплатили.</ThresholdCard>
@@ -369,14 +372,12 @@ export function ReimbursementForm({ fundId }: { fundId: string }) {
       <Field id="purpose" label="Что вы оплатили" error={errors.purpose?.message}>
         <input id="purpose" className="f" placeholder="Продукты для поездки" {...form.register('purpose')} />
       </Field>
-      <Field id="amount" label="Сумма, ZEC" error={errors.amount?.message} hint={<AmountHint value={amount} />}>
-        <input id="amount" className="f !h-14 !text-[22px] font-extrabold" inputMode="decimal" placeholder="0,00" {...form.register('amount')} />
+      <Field id="amount" label="Сумма" error={errors.amount?.message}>
+        <FormMoneyInput id="amount" control={form.control} name="amount" className="!h-14 !text-[22px] font-extrabold" placeholder="0,00" />
       </Field>
-      <Field id="recipient" label="Ваш адрес Zcash testnet" error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')}>
-        <input id="recipient" className="f mono !text-[13px]" placeholder="utest1…" autoComplete="off" {...form.register('recipient')} />
-      </Field>
-      <Field id="maxFee" label="Лимит комиссии, ZEC" error={errors.maxFee?.message}>
-        <input id="maxFee" className="f" inputMode="decimal" {...form.register('maxFee')} />
+      <RecipientField fundId={fundId} label="Ваш адрес Zcash testnet" value={recipient} registration={form.register('recipient')} onPick={pickRecipient} error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')} />
+      <Field id="maxFee" label="Лимит комиссии" error={errors.maxFee?.message}>
+        <FormMoneyInput id="maxFee" control={form.control} name="maxFee" />
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} fieldCodes={['invalid_recipient']} />
@@ -398,6 +399,7 @@ export function WriteoffForm(props: { fundId: string; initialLoanId?: string }) 
 }
 
 function WriteoffFormBody({ fundId, initialLoanId, activeLoans }: { fundId: string; initialLoanId?: string; activeLoans: ActiveLoan[] }) {
+  const rate = useKztRate()
   const members = useQuery(membersOptions(fundId)).data?.items ?? []
   const form = useForm<WriteoffFormValues>({
     resolver: zodResolver(writeoffFormSchema),
@@ -424,7 +426,7 @@ function WriteoffFormBody({ fundId, initialLoanId, activeLoans }: { fundId: stri
         <>
           <div className="card">
             <h2 className="text-[18px] font-extrabold">Что будет</h2>
-            <SummaryRow label="Остаток долга">{loan ? zec(loan.outstanding_zat) : '—'}</SummaryRow>
+            <SummaryRow label="Остаток долга">{loan ? <Zat zat={loan.outstanding_zat} /> : '—'}</SummaryRow>
             <SummaryRow label="Заёмщик">{loan ? nameOf(loan.borrower_member_id) : '—'}</SummaryRow>
           </div>
           <ThresholdCard fundId={fundId}>
@@ -438,14 +440,14 @@ function WriteoffFormBody({ fundId, initialLoanId, activeLoans }: { fundId: stri
           <option value="">Выберите заём</option>
           {activeLoans.map((l) => (
             <option key={l.id} value={l.id}>
-              {nameOf(l.borrower_member_id)} · остаток {zec(l.outstanding_zat)}
+              {nameOf(l.borrower_member_id)} · остаток {formatMoneyPrimary(l.outstanding_zat, rate)}
             </option>
           ))}
         </select>
       </Field>
       {activeLoans.length === 0 && <p className="mut mt-2 text-[13px]">Действующих займов нет: списывать нечего.</p>}
-      <Field id="amount" label="Сумма списания, ZEC" hint="Равна остатку долга по займу.">
-        <input id="amount" className="f" readOnly value={loan ? zatToZecInput(loan.outstanding_zat) : ''} placeholder="Выберите заём" />
+      <Field id="amount" label="Сумма списания" hint="Равна остатку долга по займу.">
+        <MoneyInput id="amount" readOnly value={loan ? zatToZecInput(loan.outstanding_zat) : ''} placeholder="Выберите заём" />
       </Field>
       <Field id="purpose" label="Причина" error={errors.purpose?.message}>
         <input id="purpose" className="f" placeholder="Заёмщик не сможет вернуть" {...form.register('purpose')} />

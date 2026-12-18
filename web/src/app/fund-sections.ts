@@ -1,10 +1,7 @@
-import { ArrowDownToLine, BarChart3, CalendarClock, CalendarDays, ClipboardList, Clock3, HandCoins, LayoutDashboard, MessageCircle, PiggyBank, Receipt, Scale, Users, type LucideIcon } from 'lucide-react'
+import { ArrowDownToLine, BarChart3, CalendarClock, CalendarDays, ClipboardList, Clock3, HandCoins, LayoutDashboard, PiggyBank, Receipt, Scale, Users, type LucideIcon } from 'lucide-react'
 import type { components } from '../api/types.gen'
 
 type Fund = components['schemas']['Fund']
-type Role = components['schemas']['Role']
-
-export type FundSectionContext = { fund: Fund; role: Role; isTemporary: boolean }
 
 /** Маршруты раздела внутри фонда: параметр один, $fundId. */
 export type FundSectionPath =
@@ -18,7 +15,6 @@ export type FundSectionPath =
   | '/funds/$fundId/deposit'
   | '/funds/$fundId/splits'
   | '/funds/$fundId/calendar'
-  | '/funds/$fundId/chat'
   | '/funds/$fundId/analytics'
   | '/funds/$fundId/history'
 
@@ -26,7 +22,6 @@ type SectionBase = {
   key: string
   label: string
   icon: LucideIcon
-  show?: (ctx: FundSectionContext) => boolean
 }
 
 export type FundSection = SectionBase & { to: FundSectionPath }
@@ -42,9 +37,8 @@ export const FUND_SECTIONS: readonly FundSection[] = [
   { key: 'loans', label: 'Займы', icon: HandCoins, to: '/funds/$fundId/loans' },
   { key: 'contributions', label: 'Вклады', icon: Scale, to: '/funds/$fundId/contributions' },
   { key: 'splits', label: 'Долги', icon: Receipt, to: '/funds/$fundId/splits' },
-  { key: 'closing', label: 'Закрытие', icon: CalendarClock, to: '/funds/$fundId/closing', show: (ctx) => ctx.isTemporary },
+  { key: 'closing', label: 'Закрытие', icon: CalendarClock, to: '/funds/$fundId/closing' },
   { key: 'calendar', label: 'Календарь', icon: CalendarDays, to: '/funds/$fundId/calendar' },
-  { key: 'chat', label: 'Чат', icon: MessageCircle, to: '/funds/$fundId/chat' },
   { key: 'analytics', label: 'Аналитика', icon: BarChart3, to: '/funds/$fundId/analytics' },
   { key: 'members', label: 'Участники', icon: Users, to: '/funds/$fundId/members' },
   { key: 'deposit', label: 'Пополнить', icon: ArrowDownToLine, to: '/funds/$fundId/deposit' },
@@ -52,7 +46,8 @@ export const FUND_SECTIONS: readonly FundSection[] = [
 ]
 
 /** Разделы, доступные в этом контексте. До создания ключа денежные разделы недоступны. */
-export function visibleFundSections(ctx: FundSectionContext): FundSection[] {
-  const keygenOnly = new Set(['overview', 'members'])
-  return FUND_SECTIONS.filter((s) => (ctx.fund.status === 'keygen' ? keygenOnly.has(s.key) : true) && (s.show?.(ctx) ?? true))
+export function visibleFundSections(fund: Fund): readonly FundSection[] {
+  return fund.status === 'keygen'
+    ? FUND_SECTIONS.filter((section) => section.key === 'overview' || section.key === 'members')
+    : FUND_SECTIONS
 }

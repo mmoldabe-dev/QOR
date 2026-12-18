@@ -13,7 +13,7 @@ function Root() {
 export const rootRoute = createRootRoute({ component: Root })
 
 /** Разделы только для вошедших: гостя ведём на вход, а не показываем пустой экран с ошибкой. */
-const MEMBERS_ONLY = /^\/(?:funds|history|notifications)(?:\/|$)/
+const MEMBERS_ONLY = /^\/(?:funds|history|notifications|chat)(?:\/|$)/
 
 /**
  * Оболочка приложения живёт одной на все экраны внутри неё: сайдбар и шапка фонда не пересоздаются

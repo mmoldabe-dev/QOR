@@ -42,6 +42,7 @@ async function register(browser: Browser, name: string, email: string): Promise<
   await page.locator('#name').fill(name)
   await page.locator('#email').fill(email)
   await page.locator('#password').fill(PASSWORD)
+  await page.locator('#password-repeat').fill(PASSWORD)
   await page.locator('button[type=submit]').click()
   await expect(page).toHaveURL(/\/$/)
   return { name, context, page }
@@ -130,6 +131,8 @@ test.beforeAll(async ({ browser }) => {
   for (const p of signers) await p.page.getByRole('button', { name: 'Отправить пакеты раунда 2' }).click({ timeout: 30_000 })
   for (const p of signers) {
     await p.page.locator('#share-password').fill(KEY_PASSWORD)
+    await p.page.locator('#share-password-repeat').fill(KEY_PASSWORD)
+    await p.page.locator('#share-understood').check()
     await p.page.getByRole('button', { name: 'Завершить церемонию' }).click({ timeout: 30_000 })
   }
   await expect(owner.page.getByText('Ключ создан, фонд активен')).toBeVisible({ timeout: 60_000 })
@@ -332,7 +335,7 @@ test('нет долгих задач на дашборде и в чате пос
   await dev(`/dev/funds/${fundId}/deposit`, { amount_zat: 250_000_000, member_id: ownerMemberId })
   await expect.poll(async () => await total.textContent(), { timeout: 15_000 }).not.toBe(before)
   await page.getByRole('link', { name: /^Ещё/ }).click()
-  await page.getByRole('navigation', { name: 'Разделы фонда' }).getByRole('link', { name: 'Чат' }).click()
+  await page.getByRole('navigation', { name: 'Основное меню' }).getByRole('link', { name: 'Чат' }).click()
   await expect(page.getByTestId('chat-message').first()).toBeVisible()
   await settle(page)
   await page.getByRole('link', { name: 'Главная' }).first().click()

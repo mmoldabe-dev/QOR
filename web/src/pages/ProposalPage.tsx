@@ -14,13 +14,13 @@ import { explorerTxUrl, formatDateTime, formatDayTime, timeLeft } from '../lib/d
 import { errorText, isNotFound } from '../api/errors'
 import { KeyShareGate } from '../components/keys/KeyShare'
 import { ProposalStatusBadge } from '../components/status/StatusBadge'
+import { Amount } from '../components/money/Amount'
 import { BarFill } from '../components/money/ProgressBar'
 import { Skeleton } from '../components/ui/feedback'
 import { Pulse, SuccessCheck, Swap } from '../components/ui/motion'
 import { EntityNotFound } from '../components/ui/not-found'
 import { ErrorState, Loadable } from '../components/ui/states'
 import { useFreshKeys } from '../lib/motion/hooks'
-import { formatRubApprox, formatZec } from '../lib/money'
 import { intentOutputs, kindNeedsSignature, outputsMatch, proposalKindLabel, proposalOutputs } from '../lib/proposals'
 import type { components } from '../api/types.gen'
 import { useFundFeed } from '../lib/ws/feed'
@@ -159,11 +159,7 @@ function ProposalView({ fundId, proposalId, proposal }: { fundId: string; propos
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[28px] font-extrabold">
-                  {signed && '\u2212'}
-                  {formatZec(proposal.amount_zat, { trimTrailingZeros: true })} ZEC
-                </div>
-                <div className="mut text-[14px]">{formatRubApprox(proposal.amount_zat)}</div>
+                <Amount zat={signed ? -BigInt(proposal.amount_zat) : proposal.amount_zat} className="text-[28px] font-extrabold" />
               </div>
             </div>
 
@@ -575,7 +571,7 @@ function ProposalDetails({ proposal, members }: { proposal: Proposal; members: M
         proposal.outputs?.map((output) => (
           <DetailRow key={output.member_id} label={nameOf(output.member_id)}>
             <b className="mono break-all text-[13px]">{output.address}</b>
-            <span className="mut block text-[13px]">{formatZec(output.amount_zat, { trimTrailingZeros: true })} ZEC</span>
+            <Amount zat={output.amount_zat} fiat="inline" className="mut block text-[13px]" />
           </DetailRow>
         ))}
       {proposal.kind === 'pot_transfer' && (
@@ -608,12 +604,20 @@ function ProposalDetails({ proposal, members }: { proposal: Proposal; members: M
       )}
       {proposal.kind === 'loan_writeoff' && (
         <DetailRow label="Заём">
-          <b>{loanQuery.data ? `${nameOf(loanQuery.data.borrower_member_id)}, остаток ${formatZec(loanQuery.data.outstanding_zat, { trimTrailingZeros: true })} ZEC` : 'Заём фонда'}</b>
+          <b>
+            {loanQuery.data ? (
+              <>
+                {nameOf(loanQuery.data.borrower_member_id)}, остаток <Amount zat={loanQuery.data.outstanding_zat} fiat="inline" className="text-base font-bold" />
+              </>
+            ) : (
+              'Заём фонда'
+            )}
+          </b>
         </DetailRow>
       )}
       {proposal.max_fee_zat !== undefined && (
         <DetailRow label="Комиссия (максимум)">
-          <b>{formatZec(proposal.max_fee_zat, { trimTrailingZeros: true })} ZEC</b>
+          <Amount zat={proposal.max_fee_zat} fiat="inline" className="text-base font-bold" />
         </DetailRow>
       )}
       <DetailRow label="Голосование до">

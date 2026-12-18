@@ -1,6 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render as rtlRender, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactElement } from 'react'
+import { zecKztRateOptions } from '../../api/queries'
 import { Amount } from './Amount'
+
+/** Клиент с готовым курсом или без него: сеть в тестах не нужна (свежий кэш не перезапрашивается). */
+function clientWith(rate?: string): QueryClient {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (rate) client.setQueryData(zecKztRateOptions.queryKey, { rate, source: 'live', updated_at: '2026-12-16T09:00:00Z' })
+  else client.setQueryData(zecKztRateOptions.queryKey, undefined)
+  return client
+}
+const wrap = (ui: ReactElement, client: QueryClient) => <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+const render = (ui: ReactElement, rate?: string) => {
+  const client = clientWith(rate)
+  const result = rtlRender(wrap(ui, client))
+  return { ...result, rerender: (next: ReactElement) => result.rerender(wrap(next, client)) }
+}
 
 describe('Amount', () => {
   it('форматирует zatoshi в ZEC', () => {
@@ -32,5 +49,23 @@ describe('Amount', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('с курсом: тенге первой строкой, точная сумма в ZEC второй', () => {
+    const { container } = render(<Amount zat="124590000000" />, '20000')
+    expect(container.textContent).toBe('≈ 24\u00A0918\u00A0000\u00A0₸1\u00A0245,90 ZEC')
+  })
+
+  it('fiat="none" и пустой курс: только ZEC, без ошибок', () => {
+    const hidden = render(<Amount zat="100000000" fiat="none" />, '20000')
+    expect(hidden.container.textContent).toBe('1,00 ZEC')
+    hidden.unmount()
+    const noRate = render(<Amount zat="100000000" />)
+    expect(noRate.container.textContent).toBe('1,00 ZEC')
+  })
+
+  it('курс-мусор от сервера не ломает суммы', () => {
+    const { container } = render(<Amount zat="100000000" />, 'abc')
+    expect(container.textContent).toBe('1,00 ZEC')
   })
 })

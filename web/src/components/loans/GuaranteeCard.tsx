@@ -1,3 +1,4 @@
+import { FormMoneyInput } from '../money/MoneyInput'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -70,7 +71,7 @@ export function GuaranteeCard({ loan, fundId, myMemberId, canGuarantee, nameOf }
             </div>
             <div className="text-right">
               <Amount zat={g.amount_zat} className="font-extrabold" />
-              {BigInt(g.covered_zat) > 0n && <div className="mut text-[13px]">покрыто <Amount zat={g.covered_zat} size="sm" /></div>}
+              {BigInt(g.covered_zat) > 0n && <div className="mut text-[13px]">покрыто <Amount fiat="inline" zat={g.covered_zat} size="sm" /></div>}
             </div>
             <GuaranteeStatusBadge status={g.status} />
           </div>
@@ -93,21 +94,21 @@ export function GuaranteeCard({ loan, fundId, myMemberId, canGuarantee, nameOf }
             <form onSubmit={(e) => void form.handleSubmit(() => mutation.mutate())(e)} noValidate className="mt-3">
               <div className="row justify-between">
                 <label className="l !mb-0" htmlFor="guarantee-amount">
-                  Сумма гарантии, ZEC
+                  Сумма гарантии
                 </label>
                 <button type="button" className="lnk !text-[13px]" onClick={() => form.setValue('amount', zatToZecInput(room), { shouldValidate: true })}>
                   Весь остаток под гарантии
                 </button>
               </div>
-              <input id="guarantee-amount" className="f mt-1.5" inputMode="decimal" placeholder="0,00" {...form.register('amount')} />
+              <FormMoneyInput id="guarantee-amount" control={form.control} name="amount" className="mt-1.5" placeholder="0,00" />
               {form.formState.errors.amount ? (
                 <p role="alert" className="shake mt-1 text-xs text-destructive">{form.formState.errors.amount.message}</p>
               ) : (
                 <p className="mut mt-1.5 text-[13px]">
-                  Свободно под гарантии: <Amount zat={room} size="sm" />
+                  Свободно под гарантии: <Amount fiat="inline" zat={room} size="sm" />
                   {myEquity !== undefined && (
                     <>
-                      {' '}· ваш чистый вклад: <Amount zat={myEquity} size="sm" />
+                      {' '}· ваш чистый вклад: <Amount fiat="inline" zat={myEquity} size="sm" />
                     </>
                   )}
                 </p>

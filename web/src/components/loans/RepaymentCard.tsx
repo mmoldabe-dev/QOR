@@ -1,3 +1,4 @@
+import { FormMoneyInput } from '../money/MoneyInput'
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -97,8 +98,8 @@ function RepaymentForm({ loan, fundId, repayments, isBorrower }: { loan: Loan; f
                 <span className="mono text-[13px]">{shortTxid(d.txid)}</span>
                 <span className="mut text-[13px]">{formatDateTime(d.detectedAt)}</span>
                 <span className="ml-auto text-[14px]">
-                  доступно <Amount zat={d.remainingZat} size="md" className="font-extrabold" />
-                  {d.usedZat > 0n && <span className="mut"> из {zatToZecInput(d.depositZat)}</span>}
+                  доступно <Amount fiat="inline" zat={d.remainingZat} size="md" className="font-extrabold" />
+                  {d.usedZat > 0n && <span className="mut"> из <Amount zat={d.depositZat} fiat="inline" /></span>}
                 </span>
               </button>
             ))}
@@ -137,13 +138,13 @@ function RepaymentForm({ loan, fundId, repayments, isBorrower }: { loan: Loan; f
       <div className="mt-4">
         <div className="row justify-between">
           <label className="l !mb-0" htmlFor="repay-amount">
-            Сумма возврата, ZEC
+            Сумма возврата
           </label>
           <button type="button" className="lnk !text-[13px]" onClick={() => form.setValue('amount', zatToZecInput(outstanding), { shouldValidate: true })}>
             Весь остаток
           </button>
         </div>
-        <input id="repay-amount" className="f mt-1.5" inputMode="decimal" placeholder="0,00" {...form.register('amount')} />
+        <FormMoneyInput id="repay-amount" control={form.control} name="amount" className="mt-1.5" placeholder="0,00" />
         {errors.amount ? <p role="alert" className="shake mt-1 text-xs text-destructive">{errors.amount.message}</p> : <p className="mut mt-1.5 text-[13px]">Не больше остатка долга: <Amount zat={loan.outstanding_zat} size="sm" /></p>}
       </div>
 

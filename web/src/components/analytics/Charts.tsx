@@ -1,6 +1,9 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { usePrefersReducedMotion } from '../../lib/motion/hooks'
-import { formatZatAmount, formatZec } from '../../lib/money'
+import { zatToKzt } from '../../lib/fiat'
+import { useKztRate } from '../../lib/use-kzt-rate'
+import { formatZec } from '../../lib/money'
+import { Amount } from '../money/Amount'
 import type { ChartRow } from '../../lib/analytics'
 
 const GRID = '#E3EAE4'
@@ -9,9 +12,14 @@ const GREEN = '#13804A'
 const ORANGE = '#C26A3D'
 const PURPLE = '#7A6BC4'
 
-/** Подпись оси: из числа zatoshi обратно в ZEC через bigint. */
-function tick(value: number): string {
-  return formatZec(BigInt(Math.round(value)), { trimTrailingZeros: true })
+const compactKzt = new Intl.NumberFormat('ru-KZ', { notation: 'compact', maximumFractionDigits: 1 })
+
+function useMoneyTick(): (value: number) => string {
+  const rate = useKztRate()
+  return (value) => {
+    const zat = BigInt(Math.round(value))
+    return rate ? `${compactKzt.format(zatToKzt(zat, rate))} ₸` : formatZec(zat, { trimTrailingZeros: true })
+  }
 }
 
 type TipEntry = { payload: ChartRow }
@@ -28,7 +36,7 @@ function ChartTooltip({ active, payload, keys }: { active?: boolean; payload?: T
             <span className="size-2.5 rounded-full" style={{ background: k.color }} />
             {k.label}
           </span>
-          <b className="tabular">{formatZatAmount(row[k.field], { trimTrailingZeros: true })}</b>
+          <b className="text-right"><Amount zat={row[k.field]} className="block !text-[13px]" /></b>
         </div>
       ))}
     </div>
@@ -45,6 +53,7 @@ const axisProps = { tick: { fill: AXIS, fontSize: 12 }, tickLine: false, axisLin
 
 export function BalanceChart({ rows }: { rows: ChartRow[] }) {
   const draw = useDraw()
+  const tick = useMoneyTick()
   return (
     <ResponsiveContainer width="100%" height={260}>
       <AreaChart data={rows} margin={margin}>
@@ -56,7 +65,7 @@ export function BalanceChart({ rows }: { rows: ChartRow[] }) {
         </defs>
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" {...axisProps} minTickGap={24} />
-        <YAxis {...axisProps} width={64} tickFormatter={tick} />
+        <YAxis {...axisProps} width={76} tickFormatter={tick} />
         <Tooltip content={<ChartTooltip keys={[{ field: 'balanceZat', label: 'Остаток', color: GREEN }]} />} />
         <Area type="monotone" dataKey="balance" stroke={GREEN} strokeWidth={2.5} fill="url(#balance-fill)" {...draw} />
       </AreaChart>
@@ -66,12 +75,13 @@ export function BalanceChart({ rows }: { rows: ChartRow[] }) {
 
 export function FlowChart({ rows }: { rows: ChartRow[] }) {
   const draw = useDraw()
+  const tick = useMoneyTick()
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart data={rows} margin={margin} barCategoryGap="8%" barGap={1}>
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" {...axisProps} minTickGap={24} />
-        <YAxis {...axisProps} width={64} tickFormatter={tick} />
+        <YAxis {...axisProps} width={76} tickFormatter={tick} />
         <Tooltip
           cursor={{ fill: '#F1F5F2' }}
           content={
@@ -93,12 +103,13 @@ export function FlowChart({ rows }: { rows: ChartRow[] }) {
 
 export function FeesChart({ rows }: { rows: ChartRow[] }) {
   const draw = useDraw()
+  const tick = useMoneyTick()
   return (
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={rows} margin={margin} barCategoryGap="12%">
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" {...axisProps} minTickGap={24} />
-        <YAxis {...axisProps} width={64} tickFormatter={tick} />
+        <YAxis {...axisProps} width={76} tickFormatter={tick} />
         <Tooltip cursor={{ fill: '#F1F5F2' }} content={<ChartTooltip keys={[{ field: 'feesZat', label: 'Комиссии', color: PURPLE }]} />} />
         <Bar dataKey="fees" name="Комиссии" fill={PURPLE} radius={[3, 3, 0, 0]} {...draw} />
       </BarChart>

@@ -335,7 +335,7 @@ export async function postChatMessage(fundId: string, body: string, idempotencyK
 
 // ——— Закрытие фонда ———
 
-/** Только владелец и только временный фонд; повтор для closing безопасен. */
+/** Владелец может начать закрытие фонда любого типа. Повтор для closing безопасен. */
 export async function startFundClosing(fundId: string, idempotencyKey: string): Promise<FundClosing> {
   return unwrap(
     await api.POST('/funds/{fund_id}/close', { params: { path: { fund_id: fundId }, header: withKey(idempotencyKey) }, body: {} }),

@@ -7,7 +7,7 @@ type FundClosing = components['schemas']['FundClosing']
 export type ClosingBlocker = FundClosing['blockers'][number]
 
 /** Куда вести человека, чтобы снять препятствие. */
-export type BlockerTarget = 'loans' | 'pots' | 'proposals' | 'payout' | null
+export type BlockerTarget = 'loans' | 'pots' | 'proposals' | 'contributions' | 'payout' | null
 
 export const BLOCKER_META: Record<ClosingBlocker, { title: string; text: string; target: BlockerTarget; linkLabel?: string }> = {
   loans_outstanding: {
@@ -33,6 +33,12 @@ export const BLOCKER_META: Record<ClosingBlocker, { title: string; text: string;
     text: 'Дождитесь, пока открытые заявки будут подтверждены, отклонены или отменены.',
     target: 'proposals',
     linkLabel: 'К заявкам',
+  },
+  payout_recipients_missing: {
+    title: 'У участников нет положительных чистых вкладов',
+    text: 'По учтённым вкладам невозможно определить получателей остатка. Проверьте подтверждённые пополнения и расчёт вкладов.',
+    target: 'contributions',
+    linkLabel: 'Проверить вклады',
   },
   payout_address_missing: {
     title: 'Не у всех указан адрес выплаты',
@@ -76,7 +82,7 @@ export function buildClosingPayoutBody(v: ClosingPayoutFormValues, now?: number)
   return { max_fee_zat: fee.toString(), expires_at: votingDeadline(Number(v.hours), now) }
 }
 
-/** Этапы жизни временного фонда для индикатора на экране закрытия; -1 для фонда без ключа. */
+/** Этапы закрытия фонда для индикатора на экране закрытия; -1 для фонда без ключа. */
 export function closingStage(status: components['schemas']['FundStatus']): number {
   return status === 'active' ? 0 : status === 'closing' ? 1 : status === 'closed' ? 2 : -1
 }

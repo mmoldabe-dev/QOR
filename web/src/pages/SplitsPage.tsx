@@ -1,6 +1,7 @@
 import { useParams } from '@tanstack/react-router'
 import { PageHeader } from '../components/layout/PageHeader'
 import { errorText } from '../api/errors'
+import { DebtsExplainer } from '../components/splits/DebtsExplainer'
 import { DebtsCard } from '../components/splits/DebtsCard'
 import { SplitForm } from '../components/splits/SplitForm'
 import { SplitsList } from '../components/splits/SplitsList'
@@ -26,6 +27,8 @@ export function SplitsPage() {
           </button>
         </Alert>
       )}
+
+      <DebtsExplainer />
 
       <div className="stagger no-enter grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">

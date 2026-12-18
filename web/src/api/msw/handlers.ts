@@ -86,14 +86,16 @@ const handlers = [
   http.post('/api/v1/auth/register', async ({ request }) => {
     await delay(150)
     const body = (await request.json()) as { email?: string; password?: string; name?: string }
-    if (!body.email || !body.password || body.password.length < 12 || !body.name) {
+    const email = body.email?.trim().toLowerCase()
+    const name = body.name?.trim()
+    if (!email || !body.password || body.password.length < 12 || !name) {
       return problem(400, 'invalid_request', 'Bad Request')
     }
-    if (mockState.me.email === body.email) {
-      return problem(409, 'email_in_use', 'Conflict')
+    if (mockState.accounts.has(email)) {
+      return problem(409, 'email_taken', 'Conflict')
     }
-    const user = { id: uuid(), email: body.email, name: body.name }
-    mockState.users.push(user)
+    const user = { id: uuid(), email, name }
+    mockState.accounts.set(email, { user, password: body.password })
     mockState.me = user
     mockState.loggedIn = true
     return HttpResponse.json(user, { status: 201 })
@@ -102,7 +104,11 @@ const handlers = [
   http.post('/api/v1/auth/login', async ({ request }) => {
     await delay(150)
     const body = (await request.json()) as { email?: string; password?: string }
-    if (!body.email || !body.password) return problem(400, 'invalid_request', 'Bad Request')
+    const email = body.email?.trim().toLowerCase()
+    if (!email || !body.password) return problem(400, 'invalid_request', 'Bad Request')
+    const account = mockState.accounts.get(email)
+    if (!account || account.password !== body.password) return problem(401, 'invalid_credentials', 'Unauthorized')
+    mockState.me = account.user
     mockState.loggedIn = true
     return HttpResponse.json(mockState.me)
   }),
@@ -270,6 +276,8 @@ const handlers = [
     emit('keygen.completed', session.fund_id, { keygen_session_id: session.id })
     return HttpResponse.json(session)
   }),
+
+  http.get('/api/v1/rates/zec-kzt', () => HttpResponse.json({ rate: '20000', source: 'fallback', updated_at: '2026-01-01T00:00:00Z' })),
 
   http.get('/api/v1/funds/:fund_id/balance', ({ params }) => {
     const fundId = String(params['fund_id'])

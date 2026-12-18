@@ -30,6 +30,7 @@ import type { components } from './types.gen'
  *   ['contributions', fundId]                 чистые вклады участников
  *   ['closing', fundId]                       состояние закрытия и расчёт выплат
  *   ['payoutAddress', fundId]                 свой адрес выплаты (404 пока не задан)
+ *   ['rate', 'zec-kzt']                       курс для отображения и ввода сумм в тенге
  *
  * Постраничные списки идут курсором (cursor/limit). Бесконечные выборки читаются
  * через useInfiniteQuery, элементы собирает flattenPages.
@@ -58,11 +59,25 @@ export function flattenPages<T>(data: InfiniteData<CursorPage<T>> | undefined): 
 export type CalendarEntry = components['schemas']['CalendarEntry']
 export type AnalyticsBucket = components['schemas']['Analytics']['bucket']
 
+export async function fetchCurrentUser(signal?: AbortSignal) {
+  return unwrap(await api.GET('/me', { signal }), 'GET /me')
+}
+
 export const meOptions = queryOptions({
   queryKey: ['me'],
-  queryFn: async () => unwrap(await api.GET('/me'), 'GET /me'),
+  queryFn: ({ signal }) => fetchCurrentUser(signal),
   // 401 у гостя ожидаем: повтор только шумит
   retry: false,
+})
+
+/** Курс для отображения и конвертации ввода. Сохранённые суммы остаются в zatoshi. */
+export const zecKztRateOptions = queryOptions({
+  queryKey: ['rate', 'zec-kzt'],
+  queryFn: async () => unwrap(await api.GET('/rates/zec-kzt'), 'GET /rates/zec-kzt'),
+  staleTime: 5 * 60_000,
+  gcTime: 30 * 60_000,
+  retry: false,
+  refetchOnWindowFocus: false,
 })
 
 export const fundsOptions = queryOptions({

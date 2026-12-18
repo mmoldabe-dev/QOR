@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Bell, Clock3, Database, Home, Plus, User } from 'lucide-react'
+import { Bell, Database, Home, MessageCircle, Plus, User } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { fundOptions, fundsOptions, meOptions } from '../../api/queries'
@@ -8,6 +8,9 @@ import { logout } from '../../api/mutations'
 import { queryClient } from '../../app/query-client'
 import { startFundSocket, stopFundSocket } from '../../app/fund-socket'
 import { useFeedCount } from '../../lib/ws/feed'
+import { useTotalChatUnread } from '../../lib/chat-unread'
+import { rememberFundId } from '../../lib/last-fund'
+import { ChatDrawer } from '../chat/ChatDrawer'
 import { cn } from '../../lib/utils'
 import { primaryFund } from '../../lib/primary-fund'
 import { FundSectionNav } from './FundSectionNav'
@@ -20,15 +23,15 @@ import { Pulse } from '../ui/motion'
  * на мобильных — верхняя панель и нижний таб-бар с зелёным FAB (макет «Главная телефон»).
  */
 
-type NavEntry = { to: '/' | '/funds' | '/notifications' | '/history' | '/profile'; label: string; icon: typeof Home; exact?: boolean }
+type NavEntry = { to: '/' | '/funds' | '/notifications' | '/chat' | '/profile'; label: string; icon: typeof Home; exact?: boolean }
 
 const HOME_ITEM: NavEntry = { to: '/', label: 'Главная', icon: Home, exact: true }
 const FUNDS_ITEM: NavEntry = { to: '/funds', label: 'Фонды', icon: Database }
 const NOTIFICATIONS_ITEM: NavEntry = { to: '/notifications', label: 'Уведомления', icon: Bell }
 const PROFILE_ITEM: NavEntry = { to: '/profile', label: 'Профиль', icon: User }
-const HISTORY_ITEM: NavEntry = { to: '/history', label: 'История', icon: Clock3 }
+const CHAT_ITEM: NavEntry = { to: '/chat', label: 'Чат', icon: MessageCircle }
 
-const NAV: NavEntry[] = [HOME_ITEM, FUNDS_ITEM, NOTIFICATIONS_ITEM]
+const NAV: NavEntry[] = [HOME_ITEM, FUNDS_ITEM, CHAT_ITEM, NOTIFICATIONS_ITEM]
 
 function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -39,14 +42,14 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
           <path d="m9 12 2 2 4-4" />
         </svg>
       </span>
-      <span className={cn('font-extrabold tracking-[-0.01em]', compact ? 'text-[17px]' : 'text-[20px]')}>Zcash Fund</span>
+      <span className={cn('font-extrabold tracking-[-0.01em]', compact ? 'text-[17px]' : 'text-[20px]')}>QOR</span>
     </span>
   )
 }
 
 function NavItem({ item, mobile, badge }: { item: NavEntry; mobile?: boolean; badge?: number }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const active = item.to === '/history' ? pathname.endsWith('/history') : item.exact ? pathname === item.to : pathname.startsWith(item.to)
+  const active = item.exact ? pathname === item.to : pathname.startsWith(item.to)
   const Icon = item.icon
   return (
     <Link
@@ -60,11 +63,18 @@ function NavItem({ item, mobile, badge }: { item: NavEntry; mobile?: boolean; ba
         mobile ? (active ? 'text-[#0F6B45]' : 'text-[#3A4A41]') : active ? 'bg-[#DDF0E1]' : 'hover:bg-[#EEF4EF]',
       )}
     >
-      <Icon className="size-6" strokeWidth={1.8} aria-hidden />
+      <span className="relative grid">
+        <Icon className="size-6" strokeWidth={1.8} aria-hidden />
+        {mobile && badge !== undefined && badge > 0 && (
+          <span className="pop-in absolute -right-2 -top-1.5 min-w-4 rounded-full bg-[#D92D20] px-1 text-center text-[10px] font-bold leading-4 text-white" aria-label={`Непрочитанных: ${badge}`}>
+            {Math.min(badge, 9)}
+          </span>
+        )}
+      </span>
       <span>{item.label}</span>
       {!mobile && badge !== undefined && badge > 0 && (
         <Pulse value={badge} className="ml-auto rounded-full bg-[#FFE1DC] px-2 py-[3px] text-[12px] font-bold leading-[1.2] text-[#A5200F]">
-          {Math.min(badge, 9)}
+          {item.to === '/chat' ? <span aria-label={`Непрочитанных: ${badge}`}>{Math.min(badge, 99)}</span> : Math.min(badge, 9)}
         </Pulse>
       )}
     </Link>
@@ -131,12 +141,23 @@ export function AppShell() {
 function PageShell() {
   const { data: me } = useQuery(meOptions)
   const feedCount = useFeedCount()
+  const chatUnread = useTotalChatUnread()
   const fundsQuery = useQuery(fundsOptions)
   // Сокет нужен только вошедшему: гостю сервер его не откроет
   const signedIn = me !== undefined
   useEffect(() => {
     if (signedIn) startFundSocket()
   }, [signedIn])
+
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const inChat = pathname === '/chat' || pathname === '/chat/'
+  const routeFundId = FUND_PATH.exec(pathname)?.[1]
+  const inFund = routeFundId !== undefined && routeFundId !== 'new'
+  const currentFund = useQuery({ ...fundOptions(routeFundId ?? ''), enabled: inFund }).data
+  // Последний открытый фонд: по умолчанию в нём открывается чат
+  useEffect(() => {
+    if (currentFund) rememberFundId(currentFund.id)
+  }, [currentFund])
 
   const firstFund = primaryFund(fundsQuery.data?.items)
   const fabTarget = firstFund
@@ -153,12 +174,12 @@ function PageShell() {
       </a>
       {/* Сайдбар — десктоп */}
       <aside className="sticky top-0 hidden h-dvh w-[249px] shrink-0 flex-col gap-8 border-r border-[#E3EAE4] bg-[#FBFCFB] px-4 pb-6 pt-7 md:flex">
-        <Link to="/" className="rounded-xl px-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring" aria-label="Zcash Fund: главная">
+        <Link to="/" className="rounded-xl px-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring" aria-label="QOR: главная">
           <BrandMark />
         </Link>
         <nav className="flex flex-col gap-1.5" aria-label="Основное меню">
           {NAV.map((item) => (
-            <NavItem key={item.to} item={item} badge={item.to === '/notifications' ? feedCount : undefined} />
+            <NavItem key={item.to} item={item} badge={item.to === '/notifications' ? feedCount : item.to === '/chat' ? chatUnread : undefined} />
           ))}
           <NavItem item={PROFILE_ITEM} />
         </nav>
@@ -170,7 +191,7 @@ function PageShell() {
       <div className="min-w-0 flex-1">
         {/* Верхняя панель — мобильные */}
         <header className="sticky top-0 z-10 flex h-16 items-center gap-3 bg-[#F4F7F4]/95 px-4 backdrop-blur md:hidden">
-          <Link to="/" aria-label="Zcash Fund: главная" className="flex min-h-11 items-center rounded-xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+          <Link to="/" aria-label="QOR: главная" className="flex min-h-11 items-center rounded-xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
             <BrandMark compact />
           </Link>
           <span className="ml-auto flex items-center gap-3">
@@ -196,7 +217,14 @@ function PageShell() {
           </span>
         </header>
 
-        <main id="main" tabIndex={-1} className="mx-auto min-w-0 outline-none max-w-[1240px] px-4 pb-28 pt-2 md:px-8 md:pb-12 md:pt-7">
+        <main
+          id="main"
+          tabIndex={-1}
+          className={cn(
+            'mx-auto min-w-0 max-w-[1240px] px-4 pt-2 outline-none md:px-8 md:pt-7',
+            inChat ? 'pb-[calc(69px+max(8px,env(safe-area-inset-bottom)))] md:pb-7' : 'pb-36 md:pb-24',
+          )}
+        >
           <FundSectionNav />
           <RouteView />
         </main>
@@ -207,20 +235,21 @@ function PageShell() {
         <div className="relative mx-auto grid max-w-lg grid-cols-5 items-end">
           <NavItem item={HOME_ITEM} mobile />
           <NavItem item={FUNDS_ITEM} mobile />
-          <div className="relative flex justify-center">
+          <div className="relative flex min-h-[52px] justify-center">
             <Link
               to={fabTarget.to}
               params={'params' in fabTarget ? fabTarget.params : undefined}
               aria-label="Новая заявка"
-              className="absolute -top-[26px] grid size-[60px] place-items-center rounded-full bg-[#0F6B45] text-white shadow-[0_8px_20px_-6px_rgba(15,100,60,0.6)] outline-offset-2 transition-transform duration-150 ease-out focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
+              className="absolute bottom-1 grid size-[60px] place-items-center rounded-full bg-[#0F6B45] text-white shadow-[0_8px_20px_-6px_rgba(15,100,60,0.6)] outline-offset-2 transition-transform duration-150 ease-out focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
             >
               <Plus className="size-[30px]" strokeWidth={2.4} aria-hidden />
             </Link>
           </div>
-          <NavItem item={HISTORY_ITEM} mobile />
+          <NavItem item={CHAT_ITEM} mobile badge={chatUnread} />
           <NavItem item={PROFILE_ITEM} mobile />
         </div>
       </nav>
+      {currentFund && <ChatDrawer key={currentFund.id} fundId={currentFund.id} fundName={currentFund.name} />}
       <Toaster />
     </div>
   )

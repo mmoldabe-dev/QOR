@@ -37,6 +37,7 @@ tags:
 - name: Equity
 - name: Closing
 - name: Events
+- name: Rates
 security:
 - sessionCookie: []
 paths:
@@ -1542,6 +1543,38 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /rates/zec-kzt:
+    get:
+      tags:
+      - Rates
+      operationId: getZecKztRate
+      summary: Получить курс ZEC к тенге
+      description: |-
+        Справочный курс для показа приблизительной суммы в тенге рядом с суммой в ZEC.
+        Деньги фонда всегда считаются в zatoshi, курс влияет только на отображение.
+        Сессия не нужна. Сервер берёт курс у публичного провайдера, держит его в памяти
+        около 5 минут и при недоступности провайдера отдаёт последнее удачное значение, а
+        если его не было, настроенный фиксированный курс (source=fallback). Ответ не
+        бывает 5xx из-за сбоя провайдера.
+      security: []
+      responses:
+        '200':
+          description: Текущий курс.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: public, max-age=60
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZecKztRate'
+              example:
+                rate: '18250.37'
+                source: live
+                updated_at: '2026-12-16T09:00:00Z'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /funds/{fund_id}/pots:
     parameters:
     - $ref: '#/components/parameters/FundId'
@@ -2471,11 +2504,11 @@ paths:
       tags:
       - Closing
       operationId: startFundClosing
-      summary: Начать закрытие временного фонда
+      summary: Начать закрытие фонда
       description: |-
-        Только owner и только временный фонд. Условия: фонд active, копилки пусты и закрыты, нет займов
+        Только владелец, для любого типа фонда. Условия: фонд active, копилки пусты и закрыты, нет займов
         с остатком, нет активных гарантий. Фонд переходит в closing, открытые заявки на голосовании
-        отменяются, новые не принимаются. Закрытие начинается автоматически, когда наступает ends_at.
+        отменяются, новые не принимаются. У временного фонда закрытие также начинается автоматически после ends_at.
         Если выплачивать нечего (свободный остаток не больше комиссии выплаты) и нет заявок в полёте,
         фонд сразу становится closed. Повторный вызов для фонда в closing безопасен: если выплата
         невозможна, а ничто не мешает, фонд закрывается, иначе возвращается текущее состояние.
@@ -2533,7 +2566,8 @@ paths:
       description: |-
         Для фонда в closing. blockers перечисляет, что мешает выплате. payouts это расчёт: пул это свободный остаток
         минус max_fee, доли пропорциональны чистому вкладу (остаток от округления по одному zatoshi получают
-        большие доли первыми). address пуст, если участник не задал адрес выплаты.
+        большие дробные остатки первыми). При положительном остатке и отсутствии участников с положительным
+        чистым вкладом выплата заблокирована. address пуст, если участник не задал адрес выплаты.
       responses:
         '200':
           description: Успешно.
@@ -2571,7 +2605,7 @@ paths:
       description: |-
         Owner создаёт заявку kind=closing: один перевод с выходами по числу участников с положительной долей.
         Нужны адреса выплат у всех таких участников и отсутствие заявок в полёте. Дальше обычное
-        голосование порога и подпись. После подтверждения фонд становится closed.
+        голосование порога и подпись. После подтверждения фонд становится closed, если больше нечего выплачивать.
       parameters:
       - $ref: '#/components/parameters/Csrf'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3393,6 +3427,30 @@ components:
         instance:
           type: string
           format: uri-reference
+    ZecKztRate:
+      type: object
+      description: |-
+        Справочный курс ZEC к тенге. Строка десятичная, без экспоненты и знака; для расчёта
+        на клиенте используйте целочисленную арифметику, не числа с плавающей точкой.
+      required:
+      - rate
+      - source
+      - updated_at
+      properties:
+        rate:
+          type: string
+          pattern: ^[0-9]{1,12}(\.[0-9]{1,8})?$
+          description: Тенге за 1 ZEC.
+          example: '18250.37'
+        source:
+          type: string
+          enum:
+          - live
+          - fallback
+          description: live это значение публичного провайдера, fallback это курс из настроек сервера.
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+          description: Время последнего удачного запроса к провайдеру или запуска сервера для fallback.
     Id:
       type: string
       format: uuid
@@ -4948,6 +5006,7 @@ components:
             - guarantees_active
             - proposals_in_flight
             - payout_address_missing
+            - payout_recipients_missing
             - payout_in_progress
         pool_zat:
           $ref: '#/components/schemas/Zatoshi'

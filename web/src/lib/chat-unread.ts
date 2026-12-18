@@ -38,6 +38,12 @@ class ChatUnread {
     return () => this.listeners.delete(listener)
   }
 
+  getTotal = (): number => {
+    let sum = 0
+    for (const n of this.snapshot.values()) sum += n
+    return sum
+  }
+
   getSnapshot = (): ReadonlyMap<string, number> => this.snapshot
 
   private publish(): void {
@@ -54,4 +60,18 @@ export function useChatUnread(fundId: string): number {
     () => chatUnread.getSnapshot().get(fundId) ?? 0,
     () => 0,
   )
+}
+
+/** Сумма непрочитанных по всем фондам: бейдж пункта «Чат» в основном меню. */
+export function useTotalChatUnread(): number {
+  return useSyncExternalStore(
+    chatUnread.subscribe,
+    () => chatUnread.getTotal(),
+    () => 0,
+  )
+}
+
+/** Непрочитанные по фондам, чтобы подписать их в выборе фонда. */
+export function useChatUnreadByFund(): ReadonlyMap<string, number> {
+  return useSyncExternalStore(chatUnread.subscribe, chatUnread.getSnapshot, () => new Map())
 }

@@ -1,4 +1,4 @@
-// Package domain содержит правила закрытия временного фонда: препятствия и расчёт долей выплаты.
+// Package domain содержит правила закрытия фонда: препятствия и расчёт долей выплаты.
 // Суммы это целые zatoshi.
 package domain
 
@@ -32,12 +32,13 @@ const (
 type Blocker string
 
 const (
-	LoansOutstanding     Blocker = "loans_outstanding"
-	PotsNotEmpty         Blocker = "pots_not_empty"
-	GuaranteesActive     Blocker = "guarantees_active"
-	ProposalsInFlight    Blocker = "proposals_in_flight"
-	PayoutAddressMissing Blocker = "payout_address_missing"
-	PayoutInProgress     Blocker = "payout_in_progress"
+	LoansOutstanding        Blocker = "loans_outstanding"
+	PotsNotEmpty            Blocker = "pots_not_empty"
+	GuaranteesActive        Blocker = "guarantees_active"
+	ProposalsInFlight       Blocker = "proposals_in_flight"
+	PayoutRecipientsMissing Blocker = "payout_recipients_missing"
+	PayoutAddressMissing    Blocker = "payout_address_missing"
+	PayoutInProgress        Blocker = "payout_in_progress"
 )
 
 // Комиссия по умолчанию для расчёта: ZIP-317 берёт 5000 zatoshi за логическое действие, а транзакции
@@ -57,14 +58,13 @@ func DefaultMaxFee(members int) int64 {
 }
 
 var (
-	ErrClosingNotAllowed = apperr.New(apperr.Conflict, "closing_not_allowed", "only a temporary fund can be closed")
-	ErrFundState         = apperr.New(apperr.Conflict, "fund_state_conflict", "the fund state does not allow this operation")
-	ErrAddressMissing    = apperr.New(apperr.Conflict, "payout_address_missing", "a member with a share has no payout address")
-	ErrPayoutInProgress  = apperr.New(apperr.Conflict, "payout_in_progress", "a closing payout is already being voted on or signed")
-	ErrNothingToPay      = apperr.New(apperr.Unprocessable, "invalid_amount", "nothing to pay out: the free balance does not exceed the fee limit, close the fund with POST /funds/{id}/close")
-	ErrInvalidAddress    = apperr.New(apperr.Unprocessable, "invalid_recipient", "payout address is not a valid testnet address")
-	ErrAddressNotSet     = apperr.New(apperr.NotFound, "payout_address_not_set", "the member has not set a payout address")
-	ErrUnavailable       = apperr.New(apperr.Unavailable, "service_unavailable", "the payment provider is temporarily unavailable")
+	ErrFundState        = apperr.New(apperr.Conflict, "fund_state_conflict", "the fund state does not allow this operation")
+	ErrAddressMissing   = apperr.New(apperr.Conflict, "payout_address_missing", "a member with a share has no payout address")
+	ErrPayoutInProgress = apperr.New(apperr.Conflict, "payout_in_progress", "a closing payout is already being voted on or signed")
+	ErrNothingToPay     = apperr.New(apperr.Unprocessable, "invalid_amount", "nothing to pay out: the free balance does not exceed the fee limit, close the fund with POST /funds/{id}/close")
+	ErrInvalidAddress   = apperr.New(apperr.Unprocessable, "invalid_recipient", "payout address is not a valid testnet address")
+	ErrAddressNotSet    = apperr.New(apperr.NotFound, "payout_address_not_set", "the member has not set a payout address")
+	ErrUnavailable      = apperr.New(apperr.Unavailable, "service_unavailable", "the payment provider is temporarily unavailable")
 	// ErrEquityTooLarge: суммарный вклад не помещается в 64 бита; на реальных суммах невозможно.
 	ErrEquityTooLarge = errors.New("total equity overflows")
 )
@@ -96,10 +96,7 @@ type Payout struct {
 // Allocate делит pool между участниками пропорционально чистому вкладу. Каждому достаётся floor(pool * net / сумма),
 // оставшиеся zatoshi раздаются по одному тем, у кого больше дробный остаток; равные остатки разрешаются по
 // возрастанию идентификатора участника, поэтому результат не зависит от порядка shares. Сумма выплат
-// всегда равна pool, если есть кого платить.
-//
-// Если общий вклад нулевой, а pool положителен, pool делится поровну между участниками с адресом выплаты.
-// Если и таких нет, платить некому: все выплаты нулевые.
+// всегда равна pool, если есть участники с положительным вкладом. При нулевом общем вкладе выплаты нулевые.
 func Allocate(pool int64, shares []Share) ([]Payout, error) {
 	weights := make([]uint64, len(shares))
 	var total uint64
@@ -108,14 +105,6 @@ func Allocate(pool int64, shares []Share) ([]Payout, error) {
 		var carry uint64
 		if total, carry = bits.Add64(total, weights[i], 0); carry != 0 {
 			return nil, ErrEquityTooLarge
-		}
-	}
-	if total == 0 {
-		for i, s := range shares {
-			if s.Address != "" {
-				weights[i] = 1
-				total++
-			}
 		}
 	}
 	out := make([]Payout, len(shares))

@@ -30,6 +30,7 @@ type Server struct {
 	svc    *services.Services
 	idem   *idempotency.Store
 	hub    *wshub.Hub
+	rates  RateSource
 	logger *slog.Logger
 	origin string
 	// Secure у cookie включён всегда: имя с префиксом __Host- этого требует.
@@ -38,12 +39,13 @@ type Server struct {
 type Options struct {
 	Services *services.Services
 	Hub      *wshub.Hub
+	Rates    RateSource
 	Logger   *slog.Logger
 	Origin   string
 }
 
 func New(o Options) *Server {
-	return &Server{svc: o.Services, idem: idempotency.NewStore(o.Services.DB), hub: o.Hub, logger: o.Logger, origin: o.Origin}
+	return &Server{svc: o.Services, idem: idempotency.NewStore(o.Services.DB), hub: o.Hub, rates: o.Rates, logger: o.Logger, origin: o.Origin}
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
@@ -70,7 +72,7 @@ func (s *Server) Mount(r chi.Router) {
 // authenticate проверяет сессию для всех операций, кроме register, login и logout.
 func (s *Server) authenticate(next api.StrictHandlerFunc, operationID string) api.StrictHandlerFunc {
 	switch operationID {
-	case "Register", "Login", "Logout":
+	case "Register", "Login", "Logout", "GetZecKztRate":
 		return next
 	}
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {

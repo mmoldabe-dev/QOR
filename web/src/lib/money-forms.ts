@@ -21,16 +21,16 @@ export function votingDeadline(hours: number, now: number = Date.now()): string 
 /** Положительная сумма в ZEC из поля ввода. */
 export const positiveZecField = z
   .string()
-  .refine((v) => parseZecToZat(v) !== null, 'Сумма в ZEC, до 8 знаков после запятой')
+  .refine((v) => parseZecToZat(v) !== null, 'Введите корректную сумму')
   .refine((v) => (parseZecToZat(v) ?? 0n) > 0n, 'Сумма должна быть больше нуля')
 
 /** Сумма в ZEC, ноль допустим (комиссия). */
-export const zecFeeField = z.string().refine((v) => parseZecToZat(v) !== null, 'Комиссия в ZEC, до 8 знаков')
+export const zecFeeField = z.string().refine((v) => parseZecToZat(v) !== null, 'Введите корректный лимит комиссии')
 
 /** Необязательная положительная сумма: пустая строка означает «не задана». */
 export const optionalPositiveZecField = z
   .string()
-  .refine((v) => v.trim() === '' || parseZecToZat(v) !== null, 'Сумма в ZEC, до 8 знаков после запятой')
+  .refine((v) => v.trim() === '' || parseZecToZat(v) !== null, 'Введите корректную сумму')
   .refine((v) => v.trim() === '' || (parseZecToZat(v) ?? 0n) > 0n, 'Сумма должна быть больше нуля')
 
 export const addressField = z.string().trim().min(8, 'Адрес Zcash testnet').max(512, 'Слишком длинный адрес')

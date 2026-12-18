@@ -1,4 +1,5 @@
-import { formatZatAmount, parseZecToZat } from './money'
+import { parseZecToZat } from './money'
+import { formatKztInput, formatMoneyPrimary, parseKztToZat, zatToKztMinor, type KztRate } from './fiat'
 
 /** Четыре режима раздела расхода из ТЗ: поровну между всеми, суммами, процентами, между выбранными. */
 export type SplitMode = 'equal' | 'exact' | 'percent' | 'selected'
@@ -68,6 +69,7 @@ export type SplitInput = {
   selected: ReadonlySet<string>
   /** Ввод по участникам: ZEC для «суммами», проценты для «процентами». */
   values: Readonly<Record<string, string>>
+  rate?: KztRate
 }
 
 export type SplitPreview = {
@@ -107,7 +109,7 @@ export function buildShares(mode: SplitMode, total: bigint | null, input: SplitI
     else if (value > 0n) parsed.push({ memberId, amount: value })
   }
   if (invalid.size > 0) {
-    return empty(mode === 'exact' ? 'Проверьте суммы: ZEC, до 8 знаков' : 'Проверьте проценты: до двух знаков, от 0 до 100', null, invalid)
+    return empty(mode === 'exact' ? 'Проверьте суммы долей' : 'Проверьте проценты: до двух знаков, от 0 до 100', null, invalid)
   }
 
   if (mode === 'exact') {
@@ -115,10 +117,13 @@ export function buildShares(mode: SplitMode, total: bigint | null, input: SplitI
     const remaining = total === null ? null : total - sum
     if (total === null) return empty('Укажите сумму расхода', remaining)
     if (parsed.length === 0) return empty('Укажите доли участников', remaining)
+    const shares = parsed.map((p) => ({ memberId: p.memberId, shareZat: p.amount }))
     if (remaining !== 0n) {
+      const rounded = input.rate && reconcileKztShares(shares, total, input.rate)
+      if (rounded) return { shares: rounded, problem: null, remaining: 0n, invalid }
       return empty(remaining! > 0n ? 'Суммы долей меньше суммы расхода' : 'Суммы долей больше суммы расхода', remaining)
     }
-    return { shares: parsed.map((p) => ({ memberId: p.memberId, shareZat: p.amount })), problem: null, remaining, invalid }
+    return { shares, problem: null, remaining, invalid }
   }
 
   const sumBps = parsed.reduce((acc, p) => acc + p.amount, 0n)
@@ -135,14 +140,31 @@ export function buildShares(mode: SplitMode, total: bigint | null, input: SplitI
   return { shares, problem: null, remaining, invalid }
 }
 
+/** Когда введённые тиыны сходятся, распределяем разницу округления по одному zatoshi. */
+function reconcileKztShares(shares: ShareDraft[], total: bigint, rate: KztRate): ShareDraft[] | null {
+  const amounts = [total, ...shares.map((share) => share.shareZat)]
+  if (amounts.some((zat) => parseKztToZat(formatKztInput(zat, rate), rate) !== zat)) return null
+  const minorSum = shares.reduce((sum, share) => sum + zatToKztMinor(share.shareZat, rate), 0n)
+  if (minorSum !== zatToKztMinor(total, rate)) return null
+
+  let remainder = total - sumShares(shares)
+  const step = remainder > 0n ? 1n : -1n
+  const adjusted = shares.map((share) => {
+    if (remainder === 0n || share.shareZat + step <= 0n) return share
+    remainder -= step
+    return { ...share, shareZat: share.shareZat + step }
+  })
+  return remainder === 0n ? adjusted : null
+}
+
 /** Подпись остатка под полями: «Осталось распределить 1,5 ZEC» / «Превышение 0,2 ZEC». */
-export function remainingText(mode: SplitMode, remaining: bigint | null): string | null {
+export function remainingText(mode: SplitMode, remaining: bigint | null, rate?: KztRate): string | null {
   if (remaining === null) return null
   if (mode === 'exact') {
     if (remaining === 0n) return 'Всё распределено'
     return remaining > 0n
-      ? `Осталось распределить ${formatZatAmount(remaining, { trimTrailingZeros: true })}`
-      : `Превышение на ${formatZatAmount(-remaining, { trimTrailingZeros: true })}`
+      ? `Осталось распределить ${formatMoneyPrimary(remaining, rate, true)}`
+      : `Превышение на ${formatMoneyPrimary(-remaining, rate, true)}`
   }
   if (mode === 'percent') {
     if (remaining === 0n) return 'Всё распределено'

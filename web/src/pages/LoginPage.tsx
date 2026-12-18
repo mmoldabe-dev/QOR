@@ -3,9 +3,10 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Spinner } from '../components/ui/feedback'
+import { PasswordRepeatField } from '../components/ui/PasswordRepeatField'
 import { login } from '../api/mutations'
 import { errorText } from '../api/errors'
-import { queryClient } from '../app/query-client'
+import { confirmSession } from '../app/confirm-session'
 import { safeRedirect } from '../lib/safe-redirect'
 import { loginFormSchema, type LoginFormValues } from '../lib/form-schemas'
 import { AuthSidePanel } from '../components/layout/AuthLayout'
@@ -18,14 +19,11 @@ export function LoginPage() {
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', passwordRepeat: '' },
   })
   const mutation = useMutation({
-    mutationFn: (values: LoginFormValues) => login(values),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['me'] })
-      void navigate({ to: redirect, replace: true })
-    },
+    mutationFn: async (credentials: Parameters<typeof login>[0]) => confirmSession(await login(credentials)),
+    onSuccess: () => navigate({ to: redirect, replace: true }),
   })
 
   return (
@@ -33,7 +31,7 @@ export function LoginPage() {
       <div className="card w-full max-w-[420px] !p-8">
         <h1 className="text-[28px] font-extrabold tracking-[-0.02em]">Вход</h1>
         <p className="mut mt-1.5 text-[15px]">Введите почту и пароль</p>
-        <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} noValidate className="mt-[18px]">
+        <form onSubmit={form.handleSubmit(({ email, password }) => mutation.mutate({ email, password }))} noValidate className="mt-[18px]">
           <div>
             <label className="l" htmlFor="email">
               Email
@@ -45,9 +43,16 @@ export function LoginPage() {
             <label className="l" htmlFor="password">
               Пароль
             </label>
-            <input id="password" className="f" type="password" autoComplete="current-password" placeholder="Ваш пароль" {...form.register('password')} />
+            <input id="password" className="f" type="password" autoComplete="current-password" placeholder="Ваш пароль" {...form.register('password', { deps: 'passwordRepeat' })} />
             {form.formState.errors.password && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.password.message}</p>}
           </div>
+          <PasswordRepeatField
+            id="password-repeat"
+            autoComplete="current-password"
+            registration={form.register('passwordRepeat')}
+            error={form.formState.errors.passwordRepeat?.message}
+            className="mt-[18px]"
+          />
           {mutation.isError && (
             <div className="mt-4">
               <Alert variant="destructive">{errorText(mutation.error)}</Alert>

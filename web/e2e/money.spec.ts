@@ -24,11 +24,13 @@ interface Person {
 
 async function register(browser: Browser, name: string, email: string): Promise<Person> {
   const context = await browser.newContext()
+  await context.route('**/api/v1/rates/zec-kzt', (route) => route.fulfill({ json: { rate: '20000', source: 'fallback', updated_at: '2026-12-01T00:00:00Z' } }))
   const page = await context.newPage()
   await page.goto('/register')
   await page.locator('#name').fill(name)
   await page.locator('#email').fill(email)
   await page.locator('#password').fill(PASSWORD)
+  await page.locator('#password-repeat').fill(PASSWORD)
   await page.locator('button[type=submit]').click()
   await expect(page).toHaveURL(/\/$/)
   return { name, context, page }
@@ -53,6 +55,7 @@ async function unlockShare(page: Page): Promise<void> {
   const needed = await field.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)
   if (needed) {
     await field.fill(KEY_PASSWORD)
+    await page.getByLabel('Повторите пароль', { exact: true }).fill(KEY_PASSWORD)
     await page.getByRole('button', { name: 'Разблокировать долю' }).click()
     await expect(field).toBeHidden()
   }
@@ -116,6 +119,8 @@ test('временный фонд: копилки, займы, вклады, з�
   for (const person of everyone) await person.page.getByRole('button', { name: 'Отправить пакеты раунда 2' }).click({ timeout: 30_000 })
   for (const person of everyone) {
     await person.page.locator('#share-password').fill(KEY_PASSWORD)
+    await person.page.locator('#share-password-repeat').fill(KEY_PASSWORD)
+    await person.page.locator('#share-understood').check()
     await person.page.getByRole('button', { name: 'Завершить церемонию' }).click({ timeout: 30_000 })
   }
   await expect(owner.page.getByText('Ключ создан, фонд активен')).toBeVisible({ timeout: 60_000 })
@@ -142,14 +147,14 @@ test('временный фонд: копилки, займы, вклады, з�
   await shot(owner.page, '02-pots-empty')
   await owner.page.getByRole('button', { name: 'Создать копилку' }).first().click()
   await owner.page.locator('#pot-name').fill('Отпуск')
-  await owner.page.locator('#pot-goal').fill('4')
+  await owner.page.locator('#pot-goal').fill('80000')
   await owner.page.getByRole('dialog').getByRole('button', { name: 'Создать' }).click()
   await owner.page.getByRole('link', { name: /Отпуск/ }).click()
   await expect(owner.page).toHaveURL(/\/pots\/[0-9a-f-]{36}$/)
   const potUrl = owner.page.url()
 
   await owner.page.getByRole('radio', { name: 'В копилку' }).click()
-  await owner.page.locator('#amount').fill('1')
+  await owner.page.locator('#amount').fill('20000')
   await owner.page.locator('#purpose').fill('Откладываем на отпуск')
   await owner.page.getByRole('button', { name: 'Создать заявку на перенос' }).click()
   await expect(owner.page).toHaveURL(/\/proposals\/[0-9a-f-]{36}$/)
@@ -160,7 +165,7 @@ test('временный фонд: копилки, займы, вклады, з�
   await expect(owner.page.getByText('25\u202F%').first()).toBeVisible()
   await shot(owner.page, '03-pot-one-zec')
   await owner.page.getByRole('radio', { name: 'Из копилки' }).click()
-  await owner.page.locator('#amount').fill('0,4')
+  await owner.page.locator('#amount').fill('8000')
   await owner.page.locator('#purpose').fill('Вернуть часть в фонд')
   await owner.page.getByRole('button', { name: 'Создать заявку на перенос' }).click()
   await expect(owner.page).toHaveURL(/\/proposals\/[0-9a-f-]{36}$/)
@@ -177,7 +182,7 @@ test('временный фонд: копилки, займы, вклады, з�
   await owner.page.getByRole('link', { name: 'Потратить из копилки' }).click()
   await expect(owner.page.locator('#sourcePotId')).not.toHaveValue('')
   await owner.page.locator('#recipient').fill(RECIPIENT)
-  await owner.page.locator('#amount').fill('0,5')
+  await owner.page.locator('#amount').fill('10000')
   await owner.page.locator('#purpose').fill('Билеты на поезд')
   await owner.page.getByRole('button', { name: 'Создать заявку' }).click()
   await expect(owner.page).toHaveURL(/\/proposals\/[0-9a-f-]{36}$/)
@@ -190,10 +195,8 @@ test('временный фонд: копилки, займы, вклады, з�
   // Остаток копилки возвращается в фонд, после чего копилка закрывается
   await owner.page.goto(potUrl)
   await expect(owner.page.getByText('0,09990000 ZEC').or(owner.page.getByText('0,0999 ZEC')).first()).toBeVisible({ timeout: 15_000 })
-  const potBalanceText = (await owner.page.locator('section').first().textContent()) ?? ''
-  const left = /([0-9]+(?:,[0-9]+)?)\s*ZEC/.exec(potBalanceText)?.[1] ?? '0,1'
   await owner.page.getByRole('radio', { name: 'Из копилки' }).click()
-  await owner.page.locator('#amount').fill(left)
+  await owner.page.getByRole('button', { name: 'Максимум' }).click()
   await owner.page.locator('#purpose').fill('Закрываем копилку')
   await owner.page.getByRole('button', { name: 'Создать заявку на перенос' }).click()
   await expect(owner.page).toHaveURL(/\/proposals\/[0-9a-f-]{36}$/)
@@ -209,7 +212,7 @@ test('временный фонд: копилки, займы, вклады, з�
   await owner.page.goto(`/funds/${fundId}/proposals/new?kind=loan`)
   await owner.page.locator('#borrowerMemberId').selectOption({ label: 'Вера' })
   await owner.page.locator('#recipient').fill(RECIPIENT)
-  await owner.page.locator('#amount').fill('1')
+  await owner.page.locator('#amount').fill('20000')
   await owner.page.locator('#purpose').fill('До зарплаты')
   await shot(owner.page, '05-new-loan-form')
   await owner.page.getByRole('button', { name: 'Создать заявку на заём' }).click()
@@ -229,7 +232,7 @@ test('временный фонд: копилки, займы, вклады, з�
   await vera.page.goto(loanUrl)
   await expect(vera.page.getByText('Подтверждённые пополнения заёмщика')).toBeVisible({ timeout: 15_000 })
   await vera.page.getByRole('radio').first().click()
-  await vera.page.locator('#repay-amount').fill('0,5')
+  await vera.page.locator('#repay-amount').fill('10000')
   await vera.page.getByRole('button', { name: 'Засчитать возврат' }).click()
   await expect(vera.page.getByText('Возвращено 50\u202F%').first()).toBeVisible({ timeout: 15_000 })
 
@@ -239,7 +242,7 @@ test('временный фонд: копилки, займы, вклады, з�
 
   // Гарантия Бека
   await bek.page.goto(loanUrl)
-  await bek.page.locator('#guarantee-amount').fill('0,2')
+  await bek.page.locator('#guarantee-amount').fill('4000')
   await bek.page.getByRole('button', { name: 'Дать гарантию' }).click()
   await expect(bek.page.getByText('Действует').nth(1)).toBeVisible({ timeout: 15_000 })
   await shot(bek.page, '07-loan-guarantee')
@@ -264,7 +267,7 @@ test('временный фонд: копилки, займы, вклады, з�
 
   // ——— Закрытие ———
   await owner.page.goto(`/funds/${fundId}/closing`)
-  await expect(owner.page.getByText('Перед закрытием')).toBeVisible()
+  await expect(owner.page.getByRole('heading', { name: 'Мой адрес выплаты' })).toBeVisible()
   await shot(owner.page, '09-closing-active')
   for (const person of everyone) {
     await person.page.goto(`/funds/${fundId}/closing`)

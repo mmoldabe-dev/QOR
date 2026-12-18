@@ -1,3 +1,6 @@
+import { formatMoneyPrimary } from '../../lib/fiat'
+import { useKztRate } from '../../lib/use-kzt-rate'
+import { FormMoneyInput } from '../money/MoneyInput'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowRight } from 'lucide-react'
@@ -26,7 +29,7 @@ const settleSchema = z.object({
   fromMemberId: z.string().min(1, 'Выберите должника'),
   amount: z
     .string()
-    .refine((v) => parseZecToZat(v) !== null, 'Сумма в ZEC, до 8 знаков после запятой')
+    .refine((v) => parseZecToZat(v) !== null, 'Введите корректную сумму')
     .refine((v) => (parseZecToZat(v) ?? 0n) > 0n, 'Сумма должна быть больше нуля'),
 })
 
@@ -58,6 +61,7 @@ function SettleDialog({
   })
   const fromId = useWatch({ control: form.control, name: 'fromMemberId' })
   const max = maxFor(fromId)
+  const rate = useKztRate()
 
   const mutation = useMutation({
     mutationFn: (input: z.output<typeof settleSchema>) =>
@@ -78,13 +82,13 @@ function SettleDialog({
       onSubmit={form.handleSubmit((input) => {
         const zat = parseZecToZat(input.amount)!
         if (zat > maxFor(input.fromMemberId)) {
-          form.setError('amount', { message: `Не больше ${zatToInputValue(maxFor(input.fromMemberId))} ZEC: столько сейчас должен этот участник` })
+          form.setError('amount', { message: `Не больше ${formatMoneyPrimary(maxFor(input.fromMemberId), rate)}: столько сейчас должен этот участник` })
           return
         }
         mutation.mutate(input)
       })}
     >
-      <p className="mut -mt-1 mb-4 text-[14px] leading-[1.5]">Укажите, что вам вернули долг вне фонда. Запись неизменяема.</p>
+      <p className="mut -mt-1 mb-4 text-[14px] leading-[1.5]">Вы отмечаете, что вам вернули долг вне QOR (наличными, в банке, как договорились). Деньги по блокчейну не двигаются и баланс фонда не меняется: это только запись в учёте. Запись нельзя изменить.</p>
       <label className="l" htmlFor="settle-from">
         Кто вернул деньги
       </label>
@@ -102,11 +106,11 @@ function SettleDialog({
         ))}
       </select>
       <label className="l mt-4" htmlFor="settle-amount">
-        Сумма, ZEC
+        Сумма
       </label>
-      <input id="settle-amount" className="f tabular font-bold" inputMode="decimal" autoComplete="off" aria-describedby="settle-hint" {...form.register('amount')} />
+      <FormMoneyInput id="settle-amount" control={form.control} name="amount" className="tabular font-bold" autoComplete="off" aria-describedby="settle-hint" />
       <p id="settle-hint" className="mut mt-1.5 text-[13px]">
-        Не больше {zatToInputValue(max)} ZEC: столько должен этот участник и столько должны вам.
+        Не больше <Amount zat={max} fiat="inline" size="sm" />: столько должен этот участник и столько должны вам.
       </p>
       {amountError && <p className="shake mt-1 text-xs text-destructive">{amountError}</p>}
       {mutation.isError && (
@@ -150,6 +154,7 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
     setSettling(from ? { fromMemberId: from } : 'open')
   }
 
+  const allEven = members.every((m) => (owes.get(m.id) ?? 0n) === 0n && (owed.get(m.id) ?? 0n) === 0n)
   const transfers = useExitingItems(debtsQuery.data?.transfers ?? [], (t) => `${t.from_member_id}-${t.to_member_id}`)
 
   let reason: string | null = null
@@ -189,11 +194,11 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
                   </span>
                   {o > 0n ? (
                     <Swap value={`owed-${o}`} className="pill whitespace-normal">
-                      Ему должны <Amount zat={o} className="text-[13px] font-bold" />
+                      Ему должны <Amount fiat="inline" zat={o} className="text-[13px] font-bold" />
                     </Swap>
                   ) : w > 0n ? (
                     <Swap value={`owes-${w}`} className="pill pill-warn">
-                      Должен <Amount zat={w} className="text-[13px] font-bold" />
+                      Должен <Amount fiat="inline" zat={w} className="text-[13px] font-bold" />
                     </Swap>
                   ) : (
                     <Swap value="even" className="pill !bg-[#ECEFEC] !text-[#3A4A41]">
@@ -206,8 +211,13 @@ export function DebtsCard({ fundId, directory }: { fundId: string; directory: Fu
           </ul>
 
           <h3 className="mt-5 text-[16px] font-extrabold">Как рассчитаться</h3>
+          <p className="mut mt-1 text-[13px] leading-[1.5]">Минимум переводов между людьми, чтобы все стали квитами. Переводите вне QOR, затем кредитор записывает расчёт.</p>
           {debtsQuery.data.transfers.length === 0 && transfers.length === 0 ? (
-            <p className="mut mt-2 text-[14px]">Все в расчёте: переводить ничего не нужно.</p>
+            <p className="mut mt-2 text-[14px] leading-[1.55]">
+              {allEven
+                ? 'Долгов пока нет. Они появятся, когда вы разделите расход через форму «Разделить расход»: оплатил один, а доли записаны на всех. Тогда здесь будет видно, кто кому сколько должен.'
+                : 'Все в расчёте: возвращать ничего не нужно.'}
+            </p>
           ) : (
             <ul className="mt-1 list-none p-0" aria-label="Минимальные переводы">
               {transfers.map(({ item: t, key, exiting }) => (

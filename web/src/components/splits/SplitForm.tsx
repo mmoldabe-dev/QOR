@@ -1,3 +1,4 @@
+import { FormMoneyInput, MoneyInput } from '../money/MoneyInput'
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useState } from 'react'
@@ -12,6 +13,7 @@ import type { FundMembers } from '../../lib/members'
 import { parseZecToZat } from '../../lib/money'
 import { buildShares, remainingText, sumShares, type SplitMode } from '../../lib/splits'
 import { cn } from '../../lib/utils'
+import { useKztRate } from '../../lib/use-kzt-rate'
 import { Amount } from '../money/Amount'
 import { Alert, Spinner } from '../ui/feedback'
 
@@ -26,7 +28,7 @@ const formSchema = z.object({
   title: z.string().trim().min(1, 'Введите название расхода').max(200, 'Не больше 200 символов'),
   amount: z
     .string()
-    .refine((v) => parseZecToZat(v) !== null, 'Сумма в ZEC, до 8 знаков после запятой')
+    .refine((v) => parseZecToZat(v) !== null, 'Введите корректную сумму')
     .refine((v) => (parseZecToZat(v) ?? 0n) > 0n, 'Сумма должна быть больше нуля'),
   payerId: z.string().min(1, 'Выберите плательщика'),
 })
@@ -37,7 +39,10 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
   const form = useForm({ resolver: zodResolver(formSchema), defaultValues: { title: '', amount: '', payerId: '' } })
   const [mode, setMode] = useState<SplitMode>('equal')
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null)
-  const [values, setValues] = useState<Record<string, string>>({})
+  const [amounts, setAmounts] = useState<Record<string, string>>({})
+  const [percentages, setPercentages] = useState<Record<string, string>>({})
+  const rate = useKztRate()
+  const values = mode === 'exact' ? amounts : percentages
   const [done, setDone] = useState(false)
 
   useEffect(() => {
@@ -50,11 +55,11 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
   const total = parseZecToZat(amountText || '0')
   const totalZat = total !== null && total > 0n ? total : null
   const preview = useMemo(
-    () => buildShares(mode, totalZat, { memberIds, selected: selectedSet, values }),
-    [mode, totalZat, memberIds, selectedSet, values],
+    () => buildShares(mode, totalZat, { memberIds, selected: selectedSet, values, rate }),
+    [mode, totalZat, memberIds, selectedSet, values, rate],
   )
   const shareOf = useMemo(() => new Map(preview.shares.map((s) => [s.memberId, s.shareZat])), [preview.shares])
-  const remaining = remainingText(mode, preview.remaining)
+  const remaining = remainingText(mode, preview.remaining, rate)
 
   const mutation = useMutation({
     mutationFn: (input: z.output<typeof formSchema>) => {
@@ -69,7 +74,8 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
     },
     onSuccess: async () => {
       form.reset({ title: '', amount: '', payerId: me?.id ?? '' })
-      setValues({})
+      setAmounts({})
+      setPercentages({})
       setDone(true)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['splits', fundId] }),
@@ -108,9 +114,9 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
         </div>
         <div>
           <label className="l" htmlFor="split-amount">
-            Сумма, ZEC
+            Сумма
           </label>
-          <input id="split-amount" className="f tabular font-bold" inputMode="decimal" placeholder="0,00" autoComplete="off" {...form.register('amount')} />
+          <FormMoneyInput id="split-amount" control={form.control} name="amount" className="tabular font-bold" placeholder="0,00" autoComplete="off" />
           {errors.amount && <p className="shake mt-1 text-xs text-destructive">{errors.amount.message}</p>}
         </div>
       </div>
@@ -179,19 +185,31 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
                 {m.name}
                 {m.id === me?.id && <span className="mut font-medium"> (вы)</span>}
               </label>
-              {(mode === 'exact' || mode === 'percent') && (
+              {mode === 'exact' && (
+                <MoneyInput
+                  id={`split-val-${m.id}`}
+                  className={cn('!h-10 !w-[120px] text-right', isInvalid && '!border-destructive')}
+                  placeholder="0"
+                  aria-label={`Сумма: ${m.name}`}
+                  aria-invalid={isInvalid}
+                  value={values[m.id] ?? ''}
+                  showConversion={false}
+                  onChange={(value) => setAmounts((prev) => ({ ...prev, [m.id]: value }))}
+                />
+              )}
+              {mode === 'percent' && (
                 <div className="flex items-center gap-1.5">
                   <input
                     id={`split-val-${m.id}`}
                     className={cn('f tabular !h-10 !w-[110px] text-right', isInvalid && '!border-destructive')}
                     inputMode="decimal"
                     placeholder="0"
-                    aria-label={mode === 'exact' ? `Сумма, ZEC: ${m.name}` : `Процент: ${m.name}`}
+                    aria-label={`Процент: ${m.name}`}
                     aria-invalid={isInvalid}
                     value={values[m.id] ?? ''}
-                    onChange={(e) => setValues((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                    onChange={(e) => setPercentages((prev) => ({ ...prev, [m.id]: e.target.value }))}
                   />
-                  <span className="mut text-[13px]">{mode === 'exact' ? 'ZEC' : '%'}</span>
+                  <span className="mut text-[13px]">%</span>
                 </div>
               )}
               <span className="w-[130px] text-right text-[14px] font-bold" data-testid={`split-share-${m.id}`}>
@@ -205,7 +223,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
       <div className="sep row mt-1 flex-wrap justify-between gap-2 pt-3 text-[14px]" aria-live="polite">
         <span className="mut">Итого по долям</span>
         <b className="tabular">
-          <Amount zat={sumShares(preview.shares)} className="text-[14px]" /> из {totalZat === null ? '—' : <Amount zat={totalZat} className="text-[14px]" />}
+          <Amount fiat="inline" zat={sumShares(preview.shares)} className="text-[14px]" /> из {totalZat === null ? '—' : <Amount fiat="inline" zat={totalZat} className="text-[14px]" />}
         </b>
       </div>
       {remaining && (

@@ -6,7 +6,7 @@ import { BarFill } from '../components/money/ProgressBar'
 import { Reveal, ScrollReveal } from '../components/ui/motion'
 
 /**
- * Лендинг «О программе» — разметка 1:1 по макету Zcash Fund дизайн экранов.
+ * Лендинг «О программе» — разметка 1:1 по макету «дизайн экранов» (в макете бренд назывался иначе, в продукте — QOR).
  * Своя шапка с якорями (без сайдбара приложения), герой с мини-моком фонда,
  * секции «Что умеет», «Как это работает», «Безопасность» и футер.
  * Показывается только гостям; авторизованные сразу попадают на дашборд.
@@ -36,8 +36,8 @@ function HeroPreviewCard() {
         </svg>
         <div className="relative">
           <div className="text-[14px] font-semibold opacity-90">Общий баланс фонда</div>
-          <div className="mt-1 text-[38px] font-extrabold tracking-[-0.02em]">1 245,90 ZEC</div>
-          <div className="text-[14px] font-medium opacity-85">≈ 387 600 ₽</div>
+          <div className="mt-1 text-[clamp(24px,6.7vw,38px)] font-extrabold tracking-[-0.02em]">≈ 24{'\u00A0'}918{'\u00A0'}000 ₸</div>
+          <div className="text-[14px] font-medium opacity-85">1 245,90 ZEC</div>
         </div>
       </div>
       <div className="mt-[14px] rounded-2xl border border-[#F6DFCF] bg-[#FFF6EF] p-[14px_16px]">
@@ -54,7 +54,7 @@ function HeroPreviewCard() {
           <span>
             <b>Проживание</b> · 1 из 2 голосов
           </span>
-          <b>−480,00 ZEC</b>
+          <b className="text-right">≈ −9 600 000 ₸<span className="mut block text-xs font-medium">−480,00 ZEC</span></b>
         </div>
         <div className="mt-2.5 h-2 rounded-full bg-[#F0DCCB]">
           <BarFill percent={50} />
@@ -150,7 +150,7 @@ export function WelcomePage() {
               <path d="m9 12 2 2 4-4" />
             </svg>
           </span>
-          <span className="text-[20px] font-extrabold tracking-[-0.01em]">Zcash Fund</span>
+          <span className="text-[20px] font-extrabold tracking-[-0.01em]">QOR</span>
         </div>
         <nav aria-label="Разделы" className="flex gap-7 text-[15px] font-semibold max-md:hidden">
           <a href="#features" className="flex min-h-10 items-center">Возможности</a>
@@ -205,7 +205,7 @@ export function WelcomePage() {
       {/* Что умеет */}
       <section id="features" className="mx-auto max-w-[1200px] px-8 pb-[84px] max-md:px-4">
         <ScrollReveal>
-          <h2 className="text-[34px] font-extrabold tracking-[-0.02em]">Что умеет Zcash Fund</h2>
+          <h2 className="text-[34px] font-extrabold tracking-[-0.02em]">Что умеет QOR</h2>
           <p className="mut mt-2.5 max-w-[620px] text-[17px]">Всё, чтобы вести общий бюджет без доверия к одному человеку.</p>
         </ScrollReveal>
         <div className="mt-8 flex flex-wrap gap-[18px]">
@@ -293,7 +293,7 @@ export function WelcomePage() {
       {/* Футер */}
       <footer className="border-t border-[#E3EAE4]">
         <div className="mut mx-auto flex max-w-[1200px] flex-wrap justify-between gap-4 px-8 pb-[30px] pt-[26px] max-md:px-4">
-          <span className="text-[14px]">Zcash Fund · проект хакатона, работает в тестовой сети</span>
+          <span className="text-[14px]">QOR · проект хакатона, работает в тестовой сети</span>
           <span className="text-[14px]">Не является финансовой услугой</span>
         </div>
       </footer>

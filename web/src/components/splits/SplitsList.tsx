@@ -71,7 +71,7 @@ export function SplitsList({ fundId, directory }: { fundId: string; directory: F
                     >
                       <Avatar name={nameOf(share.member_id)} size="sm" className="!size-7 !text-[11px]" />
                       <span className="font-bold">{nameOf(share.member_id)}</span>
-                      <Amount zat={share.share_zat} className="text-[13px]" />
+                      <Amount fiat="inline" zat={share.share_zat} className="text-[13px]" />
                     </li>
                   ))}
                 </ul>

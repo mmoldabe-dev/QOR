@@ -88,6 +88,15 @@ describe('buildShares', () => {
     expect(ok.problem).toBeNull()
     expect(ok.shares).toHaveLength(2)
   })
+  it('распределяет остаток округления только при совпадении сумм в тиынах', () => {
+    const rate = { numerator: 300_000n, denominator: 1n }
+    const input = { ...base, rate, values: { a: '0,00000333', b: '0,00000333' } }
+    const rounded = buildShares('exact', 667n, input)
+    expect(rounded.problem).toBeNull()
+    expect(rounded.shares.map((share) => share.shareZat)).toEqual([334n, 333n])
+    expect(buildShares('exact', 1_000n, input).problem).toBe('Суммы долей меньше суммы расхода')
+  })
+
   it('суммами: нечитаемая строка помечается', () => {
     const p = buildShares('exact', 100n, { ...base, values: { a: 'abc' } })
     expect(p.invalid.has('a')).toBe(true)

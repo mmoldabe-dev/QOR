@@ -130,15 +130,7 @@ func TestStartIsBlockedByEachPrecondition(t *testing.T) {
 	})
 }
 
-func TestStartRequiresTemporaryFundOwnerAndActiveStatus(t *testing.T) {
-	for _, fundType := range []fundsdomain.Type{fundsdomain.Permanent, fundsdomain.Family} {
-		f := newFixture(t, fundType)
-		wantCode(t, f.startErr(), "closing_not_allowed")
-		if f.fundStatus() != "active" {
-			t.Errorf("%s fund changed status", fundType)
-		}
-	}
-
+func TestStartRequiresFundOwnerAndActiveStatus(t *testing.T) {
 	f := newFixture(t, fundsdomain.Temporary)
 	stranger := f.user("stranger")
 	_, err := f.svc.Closing.Start(ctx, f.users[alice], f.fundID)

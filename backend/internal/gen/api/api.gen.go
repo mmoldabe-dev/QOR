@@ -229,12 +229,13 @@ func (e DepositAddressNetwork) Valid() bool {
 
 // Defines values for FundClosingBlockers.
 const (
-	GuaranteesActive     FundClosingBlockers = "guarantees_active"
-	LoansOutstanding     FundClosingBlockers = "loans_outstanding"
-	PayoutAddressMissing FundClosingBlockers = "payout_address_missing"
-	PayoutInProgress     FundClosingBlockers = "payout_in_progress"
-	PotsNotEmpty         FundClosingBlockers = "pots_not_empty"
-	ProposalsInFlight    FundClosingBlockers = "proposals_in_flight"
+	GuaranteesActive        FundClosingBlockers = "guarantees_active"
+	LoansOutstanding        FundClosingBlockers = "loans_outstanding"
+	PayoutAddressMissing    FundClosingBlockers = "payout_address_missing"
+	PayoutInProgress        FundClosingBlockers = "payout_in_progress"
+	PayoutRecipientsMissing FundClosingBlockers = "payout_recipients_missing"
+	PotsNotEmpty            FundClosingBlockers = "pots_not_empty"
+	ProposalsInFlight       FundClosingBlockers = "proposals_in_flight"
 )
 
 // Valid indicates whether the value is a known member of the FundClosingBlockers enum.
@@ -247,6 +248,8 @@ func (e FundClosingBlockers) Valid() bool {
 	case PayoutAddressMissing:
 		return true
 	case PayoutInProgress:
+		return true
+	case PayoutRecipientsMissing:
 		return true
 	case PotsNotEmpty:
 		return true
@@ -602,6 +605,24 @@ func (e VoteDecision) Valid() bool {
 	case VoteDecisionApprove:
 		return true
 	case VoteDecisionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ZecKztRateSource.
+const (
+	Fallback ZecKztRateSource = "fallback"
+	Live     ZecKztRateSource = "live"
+)
+
+// Valid indicates whether the value is a known member of the ZecKztRateSource enum.
+func (e ZecKztRateSource) Valid() bool {
+	switch e {
+	case Fallback:
+		return true
+	case Live:
 		return true
 	default:
 		return false
@@ -2055,6 +2076,22 @@ type VoteSummary struct {
 // Zatoshi Целое число от 0 до 9223372036854775807 в виде десятичной строки.
 type Zatoshi = string
 
+// ZecKztRate Справочный курс ZEC к тенге. Строка десятичная, без экспоненты и знака; для расчёта
+// на клиенте используйте целочисленную арифметику, не числа с плавающей точкой.
+type ZecKztRate struct {
+	// Rate Тенге за 1 ZEC.
+	//
+	// Example: 18250.37
+	Rate string `json:"rate"`
+
+	// Source live это значение публичного провайдера, fallback это курс из настроек сервера.
+	Source    ZecKztRateSource `json:"source"`
+	UpdatedAt Timestamp        `json:"updated_at"`
+}
+
+// ZecKztRateSource live это значение публичного провайдера, fallback это курс из настроек сервера.
+type ZecKztRateSource string
+
 // Csrf defines model for Csrf.
 type Csrf string
 
@@ -2897,7 +2934,7 @@ type ServerInterface interface {
 	// PostChatMessage Отправить сообщение
 	// (POST /funds/{fund_id}/chat/messages)
 	PostChatMessage(w http.ResponseWriter, r *http.Request, fundId FundId, params PostChatMessageParams)
-	// StartFundClosing Начать закрытие временного фонда
+	// StartFundClosing Начать закрытие фонда
 	// (POST /funds/{fund_id}/close)
 	StartFundClosing(w http.ResponseWriter, r *http.Request, fundId FundId, params StartFundClosingParams)
 	// GetFundClosing Получить состояние закрытия и расчёт выплат
@@ -3014,6 +3051,9 @@ type ServerInterface interface {
 	// CastVote Проголосовать по заявке
 	// (POST /proposals/{proposal_id}/votes)
 	CastVote(w http.ResponseWriter, r *http.Request, proposalId ProposalId, params CastVoteParams)
+	// GetZecKztRate Получить курс ZEC к тенге
+	// (GET /rates/zec-kzt)
+	GetZecKztRate(w http.ResponseWriter, r *http.Request)
 	// GetSigningSession Получить состояние сессии подписи
 	// (GET /signing/{signing_session_id})
 	GetSigningSession(w http.ResponseWriter, r *http.Request, signingSessionId SigningSessionId)
@@ -3124,7 +3164,7 @@ func (_ Unimplemented) PostChatMessage(w http.ResponseWriter, r *http.Request, f
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// StartFundClosing Начать закрытие временного фонда
+// StartFundClosing Начать закрытие фонда
 // (POST /funds/{fund_id}/close)
 func (_ Unimplemented) StartFundClosing(w http.ResponseWriter, r *http.Request, fundId FundId, params StartFundClosingParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -3355,6 +3395,12 @@ func (_ Unimplemented) CancelProposal(w http.ResponseWriter, r *http.Request, pr
 // CastVote Проголосовать по заявке
 // (POST /proposals/{proposal_id}/votes)
 func (_ Unimplemented) CastVote(w http.ResponseWriter, r *http.Request, proposalId ProposalId, params CastVoteParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetZecKztRate Получить курс ZEC к тенге
+// (GET /rates/zec-kzt)
+func (_ Unimplemented) GetZecKztRate(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6354,6 +6400,20 @@ func (siw *ServerInterfaceWrapper) CastVote(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetZecKztRate operation middleware
+func (siw *ServerInterfaceWrapper) GetZecKztRate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetZecKztRate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSigningSession operation middleware
 func (siw *ServerInterfaceWrapper) GetSigningSession(w http.ResponseWriter, r *http.Request) {
 
@@ -6783,6 +6843,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/ws", wrapper.ConnectEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/rates/zec-kzt", wrapper.GetZecKztRate)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/funds/{fund_id}/pots", wrapper.ListPots)
@@ -12577,6 +12640,59 @@ func (response CastVote500ApplicationProblemPlusJSONResponse) VisitCastVoteRespo
 	return err
 }
 
+type GetZecKztRateRequestObject struct {
+}
+
+type GetZecKztRateResponseObject interface {
+	VisitGetZecKztRateResponse(w http.ResponseWriter) error
+}
+
+type GetZecKztRate200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetZecKztRate200JSONResponse struct {
+	Body    ZecKztRate
+	Headers GetZecKztRate200ResponseHeaders
+}
+
+func (response GetZecKztRate200JSONResponse) VisitGetZecKztRateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetZecKztRate500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetZecKztRate500ApplicationProblemPlusJSONResponse) VisitGetZecKztRateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSigningSessionRequestObject struct {
 	SigningSessionId SigningSessionId `json:"signing_session_id"`
 }
@@ -13197,7 +13313,7 @@ type StrictServerInterface interface {
 	// PostChatMessage Отправить сообщение
 	// (POST /funds/{fund_id}/chat/messages)
 	PostChatMessage(ctx context.Context, request PostChatMessageRequestObject) (PostChatMessageResponseObject, error)
-	// StartFundClosing Начать закрытие временного фонда
+	// StartFundClosing Начать закрытие фонда
 	// (POST /funds/{fund_id}/close)
 	StartFundClosing(ctx context.Context, request StartFundClosingRequestObject) (StartFundClosingResponseObject, error)
 	// GetFundClosing Получить состояние закрытия и расчёт выплат
@@ -13314,6 +13430,9 @@ type StrictServerInterface interface {
 	// CastVote Проголосовать по заявке
 	// (POST /proposals/{proposal_id}/votes)
 	CastVote(ctx context.Context, request CastVoteRequestObject) (CastVoteResponseObject, error)
+	// GetZecKztRate Получить курс ZEC к тенге
+	// (GET /rates/zec-kzt)
+	GetZecKztRate(ctx context.Context, request GetZecKztRateRequestObject) (GetZecKztRateResponseObject, error)
 	// GetSigningSession Получить состояние сессии подписи
 	// (GET /signing/{signing_session_id})
 	GetSigningSession(ctx context.Context, request GetSigningSessionRequestObject) (GetSigningSessionResponseObject, error)
@@ -14993,6 +15112,30 @@ func (sh *strictHandler) CastVote(w http.ResponseWriter, r *http.Request, propos
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CastVoteResponseObject); ok {
 		if err := validResponse.VisitCastVoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetZecKztRate operation middleware
+func (sh *strictHandler) GetZecKztRate(w http.ResponseWriter, r *http.Request) {
+	var request GetZecKztRateRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetZecKztRate(ctx, request.(GetZecKztRateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetZecKztRate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetZecKztRateResponseObject); ok {
+		if err := validResponse.VisitGetZecKztRateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

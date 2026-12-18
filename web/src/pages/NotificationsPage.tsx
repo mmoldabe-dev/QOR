@@ -1,3 +1,4 @@
+import { useKztRate } from '../lib/use-kzt-rate'
 import { useQuery } from '@tanstack/react-query'
 import { BellRing, Clock3, PlusCircle, Receipt } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
@@ -25,6 +26,7 @@ function iconFor(type: string) {
 
 /** Экран «Уведомления» — лента событий по макету: чипсы «Все/Непрочитанные», точки непрочитанного. */
 export function NotificationsPage() {
+  const rate = useKztRate()
   const events = useAllEvents()
   const funds = useQuery(fundsOptions).data?.items ?? []
   const fresh = useFreshKeys(events.map((e) => e.id), 'head')
@@ -72,9 +74,9 @@ export function NotificationsPage() {
                 {icon.icon}
               </div>
               <div className="min-w-0 flex-[1_1_240px]">
-                <div className="truncate text-base font-bold">{describeEvent(event)}</div>
+                <div className="truncate text-base font-bold">{describeEvent(event, rate)}</div>
                 <div className="mut mt-[3px] text-[14px]">
-                  {funds.find((f) => f.id === event.fund_id)?.name ?? 'Zcash Fund'}
+                  {funds.find((f) => f.id === event.fund_id)?.name ?? 'QOR'}
                 </div>
               </div>
               <span className="mut whitespace-nowrap text-[13px]">{formatDateTime(event.occurred_at)}</span>

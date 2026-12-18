@@ -31,7 +31,7 @@ UPDATE funds SET status = 'active', updated_at = now() WHERE id = @id AND status
 
 -- Закрытие допустимо только для временного активного фонда; условие в самом UPDATE держит переход единственным.
 -- name: BeginClosingFund :execrows
-UPDATE funds SET status = 'closing', updated_at = now() WHERE id = @id AND status = 'active' AND type = 'temporary';
+UPDATE funds SET status = 'closing', updated_at = now() WHERE id = @id AND status = 'active';
 
 -- name: MarkFundClosed :execrows
 UPDATE funds SET status = 'closed', updated_at = now() WHERE id = @id AND status = 'closing';

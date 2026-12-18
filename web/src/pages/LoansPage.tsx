@@ -50,7 +50,7 @@ export function LoansPage() {
       />
       {all.length > 0 && (
         <p className="mut mb-4 text-sm">
-          Невозвращено по действующим займам: <Amount zat={outstanding} className="font-extrabold text-[#14231C]" />
+          Невозвращено по действующим займам: <Amount fiat="inline" zat={outstanding} className="font-extrabold text-[#14231C]" />
         </p>
       )}
       <div role="group" aria-label="Фильтр займов" className="mb-4 flex gap-2">
@@ -92,7 +92,7 @@ export function LoansPage() {
                   <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
                     <Amount zat={loan.outstanding_zat} animate className="text-[22px] font-extrabold" />
                     <span className="mut text-[13px]">
-                      из <Amount zat={loan.principal_zat} size="sm" />
+                      из <Amount fiat="inline" zat={loan.principal_zat} size="sm" />
                     </span>
                   </div>
                   <ProgressBar className="mt-2" part={loan.repaid_zat} total={loan.principal_zat} label={`Возвращено ${formatBps(shareBps(loan.repaid_zat, loan.principal_zat))}`} tone={overdue ? 'amber' : 'green'} />

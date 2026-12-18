@@ -5,7 +5,7 @@ import { Alert, Skeleton } from '../components/ui/feedback'
 import { depositAddressOptions, fundOptions, transactionsOptions } from '../api/queries'
 import { errorText } from '../api/errors'
 import { useCopyFeedback } from '../lib/use-copy'
-import { formatZec } from '../lib/money'
+import { Amount } from '../components/money/Amount'
 import { formatDateShort } from '../lib/dates'
 import { CopyGlyph, Collapse, ExitItem, SuccessCheck } from '../components/ui/motion'
 import { Loadable } from '../components/ui/states'
@@ -92,7 +92,7 @@ export function DepositPage() {
               <div className="row sep py-[14px]">
                 {fresh.has(tx.txid) && <SuccessCheck label="Перевод получен" />}
                 <div className="min-w-0 flex-1">
-                  <b className="text-base">{formatZec(tx.amount_zat, { trimTrailingZeros: true })} ZEC</b>
+                  <Amount zat={tx.amount_zat} className="block text-right text-base font-bold" />
                   <p className="mut mt-0.5 text-[13px]">
                     {formatDateShort(tx.detected_at)} · {tx.confirmations} подтв.
                   </p>

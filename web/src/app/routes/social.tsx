@@ -1,4 +1,4 @@
-import { createRoute } from '@tanstack/react-router'
+import { createRoute, redirect } from '@tanstack/react-router'
 import { AnalyticsPage } from '../../pages/AnalyticsPage'
 import { CalendarPage } from '../../pages/CalendarPage'
 import { ChatPage } from '../../pages/ChatPage'
@@ -20,11 +20,25 @@ const calendarRoute = createRoute({
   component: CalendarPage,
 })
 
+/** Чат живёт в основном меню: выбор фонда внутри, `?fund=` открывает нужный. */
 const chatRoute = createRoute({
   getParentRoute: () => shellRoute,
-  path: '/funds/$fundId/chat',
+  path: '/chat',
   beforeLoad: requireSession,
+  validateSearch: (search: Record<string, unknown>): { fund?: string } => ({
+    fund: typeof search['fund'] === 'string' && search['fund'] !== '' ? search['fund'] : undefined,
+  }),
   component: ChatPage,
+})
+
+/** Старый адрес чата конкретного фонда ведёт на общий экран с этим фондом. */
+const fundChatRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/funds/$fundId/chat',
+  beforeLoad: ({ params }) => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- так работает redirect TanStack Router
+    throw redirect({ to: '/chat', search: { fund: params.fundId }, replace: true })
+  },
 })
 
 const analyticsRoute = createRoute({
@@ -34,4 +48,4 @@ const analyticsRoute = createRoute({
   component: AnalyticsPage,
 })
 
-export const socialRoutes = [splitsRoute, calendarRoute, chatRoute, analyticsRoute]
+export const socialRoutes = [splitsRoute, calendarRoute, chatRoute, fundChatRoute, analyticsRoute]

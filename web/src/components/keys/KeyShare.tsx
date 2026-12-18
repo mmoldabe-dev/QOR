@@ -1,7 +1,12 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { errorText } from '../../api/errors'
+import { unlockPasswordFormSchema, type UnlockPasswordFormValues } from '../../lib/form-schemas'
 import { importBackup, lockKeyShare, refreshKeyShareStatus, unlockKeyShare, useKeyShareStatus, type KeyShareStatus } from '../../lib/keys/vault'
 import { Alert, Spinner } from '../ui/feedback'
+import { PasswordRepeatField } from '../ui/PasswordRepeatField'
+import { KeyShareWarning } from './KeyShareWarning'
 import { ExitItem } from '../ui/motion'
 import { useDelayedUnmount } from '../../lib/motion/hooks'
 
@@ -14,32 +19,26 @@ export function useFreshKeyShareStatus(fundId: string): KeyShareStatus {
 }
 
 /** Форма разблокировки доли паролем; нужна после перезагрузки страницы перед голосом и подписью. */
-export function UnlockKeyShare({ fundId }: { fundId: string }) {
-  const [password, setPassword] = useState('')
+export function UnlockKeyShare({ fundId, warning = true }: { fundId: string; warning?: boolean }) {
+  const form = useForm<UnlockPasswordFormValues>({
+    resolver: zodResolver(unlockPasswordFormSchema),
+    defaultValues: { password: '', passwordRepeat: '' },
+  })
   const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
+  const { errors, isSubmitting } = form.formState
 
-  const submit = async () => {
-    setPending(true)
+  const submit = async ({ password }: UnlockPasswordFormValues) => {
     setError(null)
     try {
       await unlockKeyShare(fundId, password)
-      setPassword('')
+      form.reset()
     } catch (e) {
       setError(errorText(e))
-    } finally {
-      setPending(false)
     }
   }
 
   return (
-    <form
-      className="space-y-2"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void submit()
-      }}
-    >
+    <form className="space-y-2" noValidate onSubmit={form.handleSubmit(submit)}>
       <label className="l" htmlFor={`unlock-${fundId}`}>
         Пароль доли ключа
       </label>
@@ -48,14 +47,23 @@ export function UnlockKeyShare({ fundId }: { fundId: string }) {
         type="password"
         autoComplete="current-password"
         className="f"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        aria-invalid={Boolean(errors.password)}
+        aria-describedby={errors.password ? `unlock-error-${fundId}` : undefined}
+        {...form.register('password', { deps: 'passwordRepeat' })}
       />
-      <button type="submit" className="btn btn-bo w-full" disabled={pending || password.length === 0}>
-        {pending && <Spinner />}
+      {errors.password && <p id={`unlock-error-${fundId}`} role="alert" className="mt-1 text-xs text-destructive">{errors.password.message}</p>}
+      <PasswordRepeatField
+        id={`repeat-unlock-${fundId}`}
+        autoComplete="current-password"
+        registration={form.register('passwordRepeat')}
+        error={errors.passwordRepeat?.message}
+      />
+      <button type="submit" className="btn btn-bo w-full" disabled={isSubmitting}>
+        {isSubmitting && <Spinner />}
         Разблокировать долю
       </button>
       {error && <Alert variant="destructive">{error}</Alert>}
+      {warning && <KeyShareWarning className="!mt-3" />}
     </form>
   )
 }
@@ -95,7 +103,7 @@ export function KeyShareActions({ fundId }: { fundId: string }) {
 
   return (
     <div className="w-full space-y-2 pb-3">
-      {status === 'locked' && <UnlockKeyShare fundId={fundId} />}
+      {status === 'locked' && <UnlockKeyShare fundId={fundId} warning={false} />}
       {status === 'unlocked' && (
         <button type="button" className="btn btn-bo !min-h-[38px] !px-[14px] !text-[14px]" onClick={() => lockKeyShare(fundId)}>
           Заблокировать

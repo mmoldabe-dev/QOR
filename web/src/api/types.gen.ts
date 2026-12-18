@@ -673,6 +673,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rates/zec-kzt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Получить курс ZEC к тенге
+         * @description Справочный курс для показа приблизительной суммы в тенге рядом с суммой в ZEC.
+         *     Деньги фонда всегда считаются в zatoshi, курс влияет только на отображение.
+         *     Сессия не нужна. Сервер берёт курс у публичного провайдера, держит его в памяти
+         *     около 5 минут и при недоступности провайдера отдаёт последнее удачное значение, а
+         *     если его не было, настроенный фиксированный курс (source=fallback). Ответ не
+         *     бывает 5xx из-за сбоя провайдера.
+         */
+        get: operations["getZecKztRate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/funds/{fund_id}/pots": {
         parameters: {
             query?: never;
@@ -1091,10 +1116,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Начать закрытие временного фонда
-         * @description Только owner и только временный фонд. Условия: фонд active, копилки пусты и закрыты, нет займов
+         * Начать закрытие фонда
+         * @description Только владелец, для любого типа фонда. Условия: фонд active, копилки пусты и закрыты, нет займов
          *     с остатком, нет активных гарантий. Фонд переходит в closing, открытые заявки на голосовании
-         *     отменяются, новые не принимаются. Закрытие начинается автоматически, когда наступает ends_at.
+         *     отменяются, новые не принимаются. У временного фонда закрытие также начинается автоматически после ends_at.
          *     Если выплачивать нечего (свободный остаток не больше комиссии выплаты) и нет заявок в полёте,
          *     фонд сразу становится closed. Повторный вызов для фонда в closing безопасен: если выплата
          *     невозможна, а ничто не мешает, фонд закрывается, иначе возвращается текущее состояние.
@@ -1120,7 +1145,8 @@ export interface paths {
          * Получить состояние закрытия и расчёт выплат
          * @description Для фонда в closing. blockers перечисляет, что мешает выплате. payouts это расчёт: пул это свободный остаток
          *     минус max_fee, доли пропорциональны чистому вкладу (остаток от округления по одному zatoshi получают
-         *     большие доли первыми). address пуст, если участник не задал адрес выплаты.
+         *     большие дробные остатки первыми). При положительном остатке и отсутствии участников с положительным
+         *     чистым вкладом выплата заблокирована. address пуст, если участник не задал адрес выплаты.
          */
         get: operations["getFundClosing"];
         put?: never;
@@ -1147,7 +1173,7 @@ export interface paths {
          * Создать заявку на выплату при закрытии
          * @description Owner создаёт заявку kind=closing: один перевод с выходами по числу участников с положительной долей.
          *     Нужны адреса выплат у всех таких участников и отсутствие заявок в полёте. Дальше обычное
-         *     голосование порога и подпись. После подтверждения фонд становится closed.
+         *     голосование порога и подпись. После подтверждения фонд становится closed, если больше нечего выплачивать.
          */
         post: operations["createClosingPayout"];
         delete?: never;
@@ -1201,6 +1227,24 @@ export interface components {
             detail?: string;
             /** Format: uri-reference */
             instance?: string;
+        };
+        /**
+         * @description Справочный курс ZEC к тенге. Строка десятичная, без экспоненты и знака; для расчёта
+         *     на клиенте используйте целочисленную арифметику, не числа с плавающей точкой.
+         */
+        ZecKztRate: {
+            /**
+             * @description Тенге за 1 ZEC.
+             * @example 18250.37
+             */
+            rate: string;
+            /**
+             * @description live это значение публичного провайдера, fallback это курс из настроек сервера.
+             * @enum {string}
+             */
+            source: "live" | "fallback";
+            /** @description Время последнего удачного запроса к провайдеру или запуска сервера для fallback. */
+            updated_at: components["schemas"]["Timestamp"];
         };
         /** Format: uuid */
         Id: string;
@@ -1785,7 +1829,7 @@ export interface components {
         };
         FundClosing: {
             status: components["schemas"]["FundStatus"];
-            blockers: ("loans_outstanding" | "pots_not_empty" | "guarantees_active" | "proposals_in_flight" | "payout_address_missing" | "payout_in_progress")[];
+            blockers: ("loans_outstanding" | "pots_not_empty" | "guarantees_active" | "proposals_in_flight" | "payout_address_missing" | "payout_recipients_missing" | "payout_in_progress")[];
             pool_zat: components["schemas"]["Zatoshi"];
             max_fee_zat: components["schemas"]["Zatoshi"];
             payouts: components["schemas"]["ClosingPayout"][];
@@ -3943,6 +3987,36 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getZecKztRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Текущий курс. */
+            200: {
+                headers: {
+                    /** @example public, max-age=60 */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rate": "18250.37",
+                     *       "source": "live",
+                     *       "updated_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ZecKztRate"];
+                };
+            };
             500: components["responses"]["InternalError"];
         };
     };

@@ -9,10 +9,10 @@ import { ExitItem, Reveal, Swap } from '../components/ui/motion'
 import { Loadable } from '../components/ui/states'
 import { BarFill } from '../components/money/ProgressBar'
 import { Amount } from '../components/money/Amount'
-import { useCountUp, useExitingItems, useFreshKeys } from '../lib/motion/hooks'
+import { useExitingItems, useFreshKeys } from '../lib/motion/hooks'
 import { Avatar } from '../lib/avatars'
 import { formatDateShort, formatDayTime } from '../lib/dates'
-import { formatRubApprox, formatZec, sumZat } from '../lib/money'
+import { sumZat } from '../lib/money'
 import { FundHeader } from '../components/fund/FundHeader'
 import type { components } from '../api/types.gen'
 import { primaryFund } from '../lib/primary-fund'
@@ -27,11 +27,7 @@ type Fund = components['schemas']['Fund']
 
 const APPROVAL_ICONS: ComponentType<{ className?: string; strokeWidth?: number }>[] = [BedDouble, MountainSnow, ShoppingCart, TrainFront]
 
-/** Подпись суммы в рублях (демо-курс из макета, в деньгах не участвует). */
-function Rub({ zat }: { zat: string }) {
-  return <span className="mut mt-0.5 block text-[13px] max-md:text-[11px]">{formatRubApprox(zat)}</span>
-}
-
+/** Подпись суммы в тенге (курс с бэкенда, в деньгах не участвует). */
 function DashboardSkeleton() {
   return (
     <div className="space-y-6">
@@ -212,29 +208,19 @@ function BalanceCard({ fundId, guest, status, canPropose }: { fundId: string; gu
   )
 }
 
-/** Итог и «доступно»: при изменении баланса числа докручиваются, рубли идут за ними. */
+/** Итог и «доступно»: при изменении баланса числа докручиваются, тенге идут за ними. */
 function BalanceFigures({ total, available }: { total: bigint; available: string }) {
-  const shown = useCountUp(total)
   return (
     <>
-      <div className="mt-1.5 text-[38px] font-extrabold tracking-[-0.02em] tabular-nums md:text-[56px] md:tracking-[-0.025em]">
-        {formatZec(shown, { trimTrailingZeros: true })} ZEC
-      </div>
+      <Amount zat={total} size="xl" animate className="mt-1.5 block text-[clamp(28px,8vw,38px)] md:text-[clamp(32px,4.2vw,56px)]" />
       <div className="mt-1 text-[15px] font-medium opacity-85 md:text-[17px]">
-        {formatRubApprox(shown)}
-        <span className="ml-3 opacity-75">
-          Доступно <Amount zat={available} withUnit={false} animate className="!text-[1em]" />
-        </span>
+        Доступно <Amount zat={available} animate fiat="inline" className="!text-[1em]" />
       </div>
     </>
   )
 }
 
 const RECENT_ICONS = [ShoppingCart, TrainFront]
-
-function short(zat: string): string {
-  return formatZec(zat, { trimTrailingZeros: true })
-}
 
 function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
   const proposalsQuery = useQuery(proposalsOptions(fundId))
@@ -293,8 +279,7 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
                   </div>
                 </div>
                 <div className="flex-none text-right">
-                  <div className="text-[17px] font-extrabold text-[#14231C] max-md:text-sm">{'\u2212'}{short(p.amount_zat)} ZEC</div>
-                  <Rub zat={p.amount_zat} />
+                  <Amount zat={-BigInt(p.amount_zat)} className="block text-[17px] font-extrabold text-[#14231C] max-md:text-sm" />
                 </div>
                 {(guest || (canVote && !p.votes.my_decision)) && <VoteButtonsInline fundId={fundId} proposalId={p.id} version={p.version} guest={guest} />}
               </div>
@@ -351,11 +336,11 @@ function RecentCard({ fundId }: { fundId: string }) {
               </div>
             </div>
             <div className="flex-none text-right">
-              <div className={cn('text-[17px] font-extrabold text-[#14231C] max-md:text-sm', incoming && 'text-[#13804A]')}>
-                {incoming ? '+' : '\u2212'}
-                {short(tx.amount_zat)} ZEC
-              </div>
-              <Rub zat={tx.amount_zat} />
+              <Amount
+                zat={incoming ? tx.amount_zat : -BigInt(tx.amount_zat)}
+                prefix={incoming ? '+' : undefined}
+                className={cn('block text-[17px] font-extrabold max-md:text-sm', incoming ? 'text-[#13804A]' : 'text-[#14231C]')}
+              />
             </div>
             <Swap value={chip} className={cn(chipClass, 'min-w-[104px] justify-center max-md:h-[26px] max-md:min-w-0 max-md:px-2 max-md:text-[11px]')}>
               <Check className="size-[14px]" strokeWidth={2.6} aria-hidden />

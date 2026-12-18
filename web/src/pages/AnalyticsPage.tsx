@@ -14,7 +14,7 @@ import { Avatar } from '../lib/avatars'
 import { BUCKETS, isEmptySeries, PRESETS, resolveRange, sharePercent, summarize, toChartRows, type ChartRow, type RangePreset } from '../lib/analytics'
 import { dayKey } from '../lib/calendar'
 import { useFundMembers } from '../lib/members'
-import { parseZatString, formatZatAmount } from '../lib/money'
+import { parseZatString } from '../lib/money'
 import { cn } from '../lib/utils'
 
 // Recharts тяжёлый: график грузится отдельным чанком, когда он нужен
@@ -82,7 +82,7 @@ function ChartCard({ title, subtitle, rows, columns, children }: { title: string
                     </th>
                     {columns.map((c) => (
                       <td key={c.key} className="tabular py-2 pl-3 text-right">
-                        {formatZatAmount(row[c.key] as string, { trimTrailingZeros: true })}
+                        <Amount zat={row[c.key] as string} className="block !text-[1em]" />
                       </td>
                     ))}
                   </tr>

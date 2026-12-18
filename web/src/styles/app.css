@@ -397,6 +397,18 @@
     transform: translateY(32px);
   }
 }
+@keyframes drawer-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+@keyframes drawer-out {
+  to {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
 @keyframes collapse-in {
   from {
     grid-template-rows: 0fr;
@@ -843,6 +855,12 @@
   }
   .reveal-pending {
     transform: none;
+  }
+  .drawer-panel {
+    animation-name: fade-in !important;
+  }
+  .drawer-panel[data-closing='true'] {
+    animation-name: fade-out !important;
   }
   .modal[open],
   .modal[open]::backdrop {

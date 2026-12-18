@@ -3,7 +3,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { fundOptions, meOptions } from '../api/queries'
 
-const BRAND = 'Zcash Fund'
+const BRAND = 'QOR'
 
 /** Название экрана по пути; порядок важен: более конкретные пути выше. */
 const PAGE_TITLES: [RegExp, string][] = [
@@ -32,13 +32,13 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/funds\/[^/]+\/closing\/?$/, 'Закрытие фонда'],
   [/^\/funds\/[^/]+\/splits\/?$/, 'Расходы и долги'],
   [/^\/funds\/[^/]+\/calendar\/?$/, 'Календарь'],
-  [/^\/funds\/[^/]+\/chat\/?$/, 'Чат'],
+  [/^\/chat\/?$/, 'Чат'],
   [/^\/funds\/[^/]+\/analytics\/?$/, 'Аналитика'],
 ]
 
 const FUND_PATH = /^\/funds\/([^/]+)\/.+/
 
-/** Заголовок вкладки: «Копилки · Поездка в горы — Zcash Fund». Корень: лендинг для гостя, «Главная» для вошедшего. */
+/** Заголовок вкладки: «Копилки · Поездка в горы — QOR». Корень: лендинг для гостя, «Главная» для вошедшего. */
 export function pageTitle(pathname: string, signedIn: boolean, fundName?: string): string {
   if (pathname === '/') return signedIn ? `Главная — ${BRAND}` : `${BRAND}: общие деньги, которые никто не потратит в одиночку`
   const page = PAGE_TITLES.find(([pattern]) => pattern.test(pathname))?.[1]

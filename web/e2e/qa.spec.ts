@@ -29,6 +29,7 @@ async function register(browser: Browser, name: string, email: string): Promise<
   await page.locator('#name').fill(name)
   await page.locator('#email').fill(email)
   await page.locator('#password').fill(PASSWORD)
+  await page.locator('#password-repeat').fill(PASSWORD)
   await page.locator('button[type=submit]').click()
   await expect(page).toHaveURL(/\/$/)
   return { name, email, context, page }
@@ -57,6 +58,7 @@ async function api<T = Record<string, unknown>>(person: Person, method: 'GET' | 
 async function unlockShare(page: Page): Promise<void> {
   const field = page.locator('input[id^=unlock-]')
   await field.fill(KEY_PASSWORD)
+  await page.getByLabel('Повторите пароль', { exact: true }).fill(KEY_PASSWORD)
   await page.getByRole('button', { name: 'Разблокировать долю' }).click()
   await expect(field).toBeHidden()
 }
@@ -123,6 +125,8 @@ test.beforeAll(async ({ browser }) => {
   for (const person of signers) await person.page.getByRole('button', { name: 'Отправить пакеты раунда 2' }).click({ timeout: 30_000 })
   for (const person of signers) {
     await person.page.locator('#share-password').fill(KEY_PASSWORD)
+    await person.page.locator('#share-password-repeat').fill(KEY_PASSWORD)
+    await person.page.locator('#share-understood').check()
     await person.page.getByRole('button', { name: 'Завершить церемонию' }).click({ timeout: 30_000 })
   }
   await expect(owner.page.getByText('Ключ создан, фонд активен')).toBeVisible({ timeout: 60_000 })
@@ -155,6 +159,7 @@ test.describe('адреса и вход', () => {
     await expect(page).toHaveURL(/\/login\?redirect=/)
     await page.locator('#email').fill(owner.email)
     await page.locator('#password').fill(PASSWORD)
+    await page.locator('#password-repeat').fill(PASSWORD)
     await page.locator('button[type=submit]').click()
     await expect(page).toHaveURL(new RegExp(`/funds/${fundId}/pots$`))
     await expect(page.getByRole('heading', { name: 'Копилки', exact: true })).toBeVisible()
@@ -166,6 +171,7 @@ test.describe('адреса и вход', () => {
     expect(decodeURIComponent(new URL(page.url()).search)).toContain(`/funds/${fundId}/`)
     await page.locator('#email').fill(owner.email)
     await page.locator('#password').fill(PASSWORD)
+    await page.locator('#password-repeat').fill(PASSWORD)
     await page.locator('button[type=submit]').click()
     await expect(page).toHaveURL(new RegExp(`/funds/${fundId}/(pots|proposals)$`))
     await context.close()

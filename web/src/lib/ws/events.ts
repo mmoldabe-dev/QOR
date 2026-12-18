@@ -1,4 +1,5 @@
-import { formatZatAmount, parseZatString } from '../money'
+import { formatMoneyPrimary, type KztRate } from '../fiat'
+import { parseZatString } from '../money'
 
 /** Типы событий из api/events/envelope.schema.json. */
 export const FUND_EVENT_TYPES = [
@@ -54,8 +55,8 @@ export function toFundEvent(envelope: unknown): FundEvent | null {
   return envelope as FundEvent
 }
 
-/** Сумма из data события в формате «1,5 ZEC»; нет или не zatoshi — пустая строка. */
-function zatText(data: Record<string, unknown>, key = 'amount_zat'): string {
+/** Сумма из события в основной валюте интерфейса. */
+function zatText(data: Record<string, unknown>, key: string, rate?: KztRate): string {
   const value = data[key]
   if (typeof value !== 'string') return ''
   try {
@@ -63,7 +64,7 @@ function zatText(data: Record<string, unknown>, key = 'amount_zat'): string {
   } catch {
     return ''
   }
-  return formatZatAmount(value, { trimTrailingZeros: true })
+  return formatMoneyPrimary(value, rate)
 }
 
 const TX_FAILED_REASONS: Record<string, string> = {
@@ -73,9 +74,9 @@ const TX_FAILED_REASONS: Record<string, string> = {
 }
 
 /** Короткий человекочитаемый текст для ленты фонда. */
-export function describeEvent(event: FundEvent): string {
+export function describeEvent(event: FundEvent, rate?: KztRate): string {
   const data = event.data
-  const zat = zatText(data)
+  const zat = zatText(data, 'amount_zat', rate)
   switch (event.type) {
     case 'member.joined':
       return typeof data['name'] === 'string' ? `${data['name']} присоединился к фонду` : 'Новый участник'
@@ -122,7 +123,7 @@ export function describeEvent(event: FundEvent): string {
     case 'pot.updated':
       return data['status'] === 'closed' ? 'Копилка закрыта' : 'Копилка изменена'
     case 'loan.created': {
-      const principal = zatText(data, 'principal_zat')
+      const principal = zatText(data, 'principal_zat', rate)
       return principal ? `Выдан заём на ${principal}` : 'Выдан заём'
     }
     case 'loan.repayment_recorded':
@@ -132,14 +133,14 @@ export function describeEvent(event: FundEvent): string {
           ? `Возврат по займу ${zat} засчитан`
           : 'Возврат по займу засчитан'
     case 'loan.written_off': {
-      const written = zatText(data, 'written_off_zat')
+      const written = zatText(data, 'written_off_zat', rate)
       return written ? `Долг по займу списан: ${written}` : 'Долг по займу списан'
     }
     case 'guarantee.created':
       return zat ? `Участник поручился по займу на ${zat}` : 'Участник поручился по займу'
     case 'split.created': {
       const title = typeof data['title'] === 'string' ? `«${data['title']}» ` : ''
-      const total = zatText(data, 'total_zat')
+      const total = zatText(data, 'total_zat', rate)
       return `Расход разделён: ${title}${total}`.trimEnd()
     }
     case 'debt.settled':

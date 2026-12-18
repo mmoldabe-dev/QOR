@@ -4,9 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { visibleFundSections, type FundSection } from '../../app/fund-sections'
 import { fundOptions } from '../../api/queries'
 import { cn } from '../../lib/utils'
-import { useChatUnread } from '../../lib/chat-unread'
 import { FundHeader } from '../fund/FundHeader'
-import { Pulse } from '../ui/motion'
 import { prefersReducedMotion } from '../../lib/motion/hooks'
 
 const FUND_PATH = /^\/funds\/([^/]+)(?:\/|$)/
@@ -28,12 +26,11 @@ export function FundSectionNav() {
   const fundId = FUND_PATH.exec(pathname)?.[1]
   const enabled = fundId !== undefined && fundId !== 'new'
   const fundQuery = useQuery({ ...fundOptions(fundId ?? ''), enabled })
-  const unreadChat = useChatUnread(fundId ?? '')
   const listRef = useRef<HTMLUListElement>(null)
   const [pill, setPill] = useState<PillRect | null>(null)
   const [armed, setArmed] = useState(false)
   const fund = fundQuery.data
-  const sections = fund ? visibleFundSections({ fund, role: fund.my_role, isTemporary: fund.type === 'temporary' }) : []
+  const sections = fund ? visibleFundSections(fund) : []
   const activeKey = enabled ? sections.find((section) => isActive(section, fundId, pathname))?.key : undefined
 
   // Положение плашки: из геометрии активной ссылки; пересчитывается при смене вкладки и размера
@@ -91,11 +88,6 @@ export function FundSectionNav() {
                 <Link to={section.to} params={{ fundId }} activeOptions={{ exact: section.to === '/funds/$fundId' }} className={className} aria-current={active ? 'page' : undefined}>
                   <Icon className="size-4" strokeWidth={1.8} aria-hidden />
                   {section.label}
-                  {section.key === 'chat' && unreadChat > 0 && (
-                    <Pulse value={unreadChat} className="rounded-full bg-[#FFE1DC] px-[7px] py-[2px] text-[11px] font-bold leading-none text-[#A5200F]">
-                      <span aria-label={`Непрочитанных сообщений: ${unreadChat}`}>{Math.min(unreadChat, 99)}</span>
-                    </Pulse>
-                  )}
                 </Link>
               </li>
             )

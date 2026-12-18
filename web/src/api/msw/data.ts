@@ -22,7 +22,7 @@ type KeygenSession = components['schemas']['KeygenSession']
 export interface MockState {
   loggedIn: boolean
   me: User
-  users: User[]
+  accounts: Map<string, { user: User; password: string }>
   funds: Fund[]
   members: Member[]
   invites: { id: string; fund_id: string; role: 'member' | 'restricted'; token: string; expires_at: string }[]
@@ -38,10 +38,11 @@ export interface MockState {
 }
 
 export function initialMockState(): MockState {
+  const demoUser = { id: IDS.userMe, email: 'madiyar@example.test', name: 'Мадияр' }
   return {
     loggedIn: false,
-    me: { id: IDS.userMe, email: 'madiyar@example.test', name: 'Мадияр' },
-    users: [],
+    me: demoUser,
+    accounts: new Map([[demoUser.email, { user: demoUser, password: 'example-password' }]]),
     funds: [demoFund()],
     members: demoMembers(),
     invites: [],

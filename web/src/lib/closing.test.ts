@@ -15,7 +15,7 @@ describe('payoutTotals', () => {
 describe('BLOCKER_META', () => {
   it('покрывает все коды контракта', () => {
     expect(Object.keys(BLOCKER_META).sort()).toEqual(
-      ['guarantees_active', 'loans_outstanding', 'payout_address_missing', 'payout_in_progress', 'pots_not_empty', 'proposals_in_flight'],
+      ['guarantees_active', 'loans_outstanding', 'payout_address_missing', 'payout_in_progress', 'payout_recipients_missing', 'pots_not_empty', 'proposals_in_flight'],
     )
   })
 })

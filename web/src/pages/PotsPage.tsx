@@ -41,7 +41,7 @@ function PotCard({ fundId, pot, fresh }: { fundId: string; pot: Pot; fresh: bool
           <ProgressBar part={pot.balance_zat} total={pot.target_zat} label={`Накоплено ${formatBps(shareBps(pot.balance_zat, pot.target_zat))} цели`} tone={closed ? 'gray' : 'green'} />
           <div className="mut mt-2 flex flex-wrap justify-between gap-x-3 text-[13px]">
             <span>
-              Цель <Amount zat={pot.target_zat} size="sm" />
+              Цель <Amount fiat="inline" zat={pot.target_zat} size="sm" />
             </span>
             <b className="text-[#14231C]">{formatBps(shareBps(pot.balance_zat, pot.target_zat))}</b>
           </div>
@@ -106,7 +106,7 @@ export function PotsPage() {
           {pots.length > 0 && (
             <>
               <p className="mut mb-3 text-sm">
-                Всего в активных копилках: <Amount zat={sumZat(active.map((p) => p.balance_zat))} size="md" className="font-extrabold text-[#14231C]" />
+                Всего в активных копилках: <Amount fiat="inline" zat={sumZat(active.map((p) => p.balance_zat))} size="md" className="font-extrabold text-[#14231C]" />
               </p>
               <div className="stagger grid gap-4 md:grid-cols-2">
                 {active.map((p) => (

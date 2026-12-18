@@ -15,18 +15,20 @@ const (
 	ClosingBySchedule = "schedule"
 )
 
-// BeginClosing переводит временный активный фонд в closing. Права и препятствия проверяет вызывающий
+// BeginClosing переводит активный фонд в closing. Права и препятствия проверяет вызывающий
 // (модуль закрытия) под блокировкой фонда и в той же транзакции. actor пуст, если закрытие начато по расписанию.
 func (s *Service) BeginClosing(ctx context.Context, fundID uuid.UUID, actor *uuid.UUID, initiatedBy string) error {
 	if initiatedBy != ClosingByOwner && initiatedBy != ClosingBySchedule {
 		return fmt.Errorf("begin closing of fund %s: unknown initiator %q", fundID, initiatedBy)
 	}
-	fund, err := s.repo.Get(ctx, fundID)
-	if err != nil {
-		return err
-	}
-	if !fund.Type.CanClose() {
-		return domain.ErrClosingNotAllowed
+	if initiatedBy == ClosingBySchedule {
+		fund, err := s.repo.Get(ctx, fundID)
+		if err != nil {
+			return err
+		}
+		if fund.Type != domain.Temporary {
+			return domain.ErrClosingNotAllowed
+		}
 	}
 	if err := s.repo.BeginClosing(ctx, fundID); err != nil {
 		return err

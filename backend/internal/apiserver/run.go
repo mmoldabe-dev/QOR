@@ -15,6 +15,8 @@ import (
 	"github.com/mmoldabe-dev/QOR/backend/internal/apiserver/httpapi"
 	identityapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/identity/app"
 	proposals "github.com/mmoldabe-dev/QOR/backend/internal/modules/proposals/domain"
+	"github.com/mmoldabe-dev/QOR/backend/internal/modules/rates/adapters/coingecko"
+	ratesapp "github.com/mmoldabe-dev/QOR/backend/internal/modules/rates/app"
 	walletfake "github.com/mmoldabe-dev/QOR/backend/internal/modules/wallet/adapters/fake"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform"
 	"github.com/mmoldabe-dev/QOR/backend/internal/platform/config"
@@ -124,7 +126,15 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}()
 	defer startWatcher(ctx, svc)()
 
-	api := httpapi.New(httpapi.Options{Services: svc, Hub: hub, Logger: logger, Origin: cfg.AppOrigin})
+	rates, err := ratesapp.New(ratesapp.Options{
+		Source:   coingecko.New(coingecko.DefaultURL, &http.Client{Timeout: ratesapp.FetchTimeout}),
+		Fallback: cfg.ZecKztFallbackRate,
+		Logger:   logger,
+	})
+	if err != nil {
+		return fmt.Errorf("build rates service (ZEC_KZT_FALLBACK_RATE): %w", err)
+	}
+	api := httpapi.New(httpapi.Options{Services: svc, Hub: hub, Rates: rates, Logger: logger, Origin: cfg.AppOrigin})
 	mount := api.Mount
 	if fake, ok := provider.(*walletfake.Provider); ok && cfg.AppEnv == "local" {
 		mount = func(r chi.Router) { api.Mount(r); devMount(fake)(r) }
