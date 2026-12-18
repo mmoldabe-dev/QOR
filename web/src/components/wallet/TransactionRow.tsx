@@ -51,14 +51,14 @@ export function TransactionRow({
         </p>
       </div>
       <div className="text-right">
-        <p className={cn('text-sm font-semibold tabular', incoming && 'text-success')}>
-          {incoming ? '+' : '\u2212'}
-          <Amount zat={tx.amount_zat} withUnit={false} className="ml-0.5" />
-          <span className="ml-1 text-xs font-normal text-muted-foreground">ZEC</span>
-        </p>
+        <Amount
+          zat={incoming ? tx.amount_zat : -BigInt(tx.amount_zat)}
+          prefix={incoming ? '+' : undefined}
+          className={cn('block font-semibold', incoming && 'text-success')}
+        />
         {tx.fee_zat && tx.fee_zat !== '0' && !incoming && (
           <p className="text-[11px] tabular text-muted-foreground">
-            комиссия <Amount zat={tx.fee_zat} withUnit={false} />
+            комиссия <Amount zat={tx.fee_zat} fiat="inline" size="sm" />
           </p>
         )}
       </div>

@@ -7,8 +7,8 @@ export function Alert({ className, variant = 'default', ...props }: ComponentPro
     <div
       role="alert"
       className={cn(
-        'w-full rounded-lg border px-3 py-2.5 text-sm [&>svg]:size-4 [&>svg]:shrink-0',
-        variant === 'destructive' ? 'border-destructive/30 bg-destructive/8 text-destructive' : 'bg-muted text-foreground',
+        'w-full rounded-[14px] border px-4 py-3 text-[14px] leading-[1.5] [&>svg]:size-4 [&>svg]:shrink-0',
+        variant === 'destructive' ? 'shake border-[#F2C9C2] bg-[#FFF3F1] text-[#A5200F]' : 'border-[#CDE6D5] bg-[#F0F9F3] text-[#35463C]',
         className,
       )}
       {...props}
@@ -16,10 +16,11 @@ export function Alert({ className, variant = 'default', ...props }: ComponentPro
   )
 }
 
+/** Заглушка с бликом; размеры и скругление задаются классами. */
 export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('animate-pulse rounded-lg bg-muted', className)} {...props} />
+  return <div aria-hidden className={cn('skeleton', className)} {...props} />
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cn('size-4 animate-spin text-muted-foreground', className)} aria-label="Загрузка" />
+  return <Loader2 className={cn('spinner-in size-4 animate-spin text-muted-foreground', className)} aria-label="Загрузка" />
 }

@@ -41,7 +41,7 @@ type Repository interface {
 	Lock(ctx context.Context, fundID uuid.UUID) (status string, err error)
 	Update(ctx context.Context, fundID uuid.UUID, in UpdateInput) (domain.Fund, error)
 	ListForUser(ctx context.Context, userID uuid.UUID, after *Cursor, limit int32) ([]domain.Fund, error)
-	// BeginClosing и MarkClosed возвращают domain.ErrFundConflict, если фонд не в том статусе (или не временный).
+	// BeginClosing и MarkClosed возвращают domain.ErrFundConflict, если фонд не в том статусе.
 	BeginClosing(ctx context.Context, fundID uuid.UUID) error
 	MarkClosed(ctx context.Context, fundID uuid.UUID) error
 	// ListEnded возвращает временные активные фонды с наступившим ends_at по возрастанию id после after.

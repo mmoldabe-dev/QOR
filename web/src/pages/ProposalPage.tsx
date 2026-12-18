@@ -1,145 +1,201 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useParams } from '@tanstack/react-router'
-import { BedDouble, Check, Clock3 } from 'lucide-react'
-import { meOptions, membersOptions, proposalOptions, signingSessionOptions, signingPackageOptions } from '../api/queries'
+import { Link, useParams } from '@tanstack/react-router'
+import { BedDouble, Check, Clock3, KeyRound } from 'lucide-react'
+import { BackLabel } from '../components/layout/PageHeader'
+import { loanOptions, meOptions, membersOptions, potOptions, proposalOptions, signingSessionOptions, signingPackageOptions } from '../api/queries'
 import { cancelProposal, castVote, submitCommitment, submitSignatureShare } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { queryClient } from '../app/query-client'
 import { getKeyShareOrDemo, putNonces, takeNonces } from '../lib/keys/vault'
 import { loadSigner } from '../lib/signer/signer'
+import { getPendingShare, setPendingShare, settlePendingShare } from '../lib/keys/pending-share'
 import { Avatar } from '../lib/avatars'
-import { formatDateTime, timeLeft } from '../lib/dates'
-import { formatRubApprox, formatZec } from '../lib/money'
+import { explorerTxUrl, formatDateTime, formatDayTime, timeLeft } from '../lib/dates'
+import { errorText, isNotFound } from '../api/errors'
+import { KeyShareGate } from '../components/keys/KeyShare'
+import { ProposalStatusBadge } from '../components/status/StatusBadge'
+import { Amount } from '../components/money/Amount'
+import { BarFill } from '../components/money/ProgressBar'
+import { Skeleton } from '../components/ui/feedback'
+import { Pulse, SuccessCheck, Swap } from '../components/ui/motion'
+import { EntityNotFound } from '../components/ui/not-found'
+import { ErrorState, Loadable } from '../components/ui/states'
+import { useFreshKeys } from '../lib/motion/hooks'
+import { intentOutputs, kindNeedsSignature, outputsMatch, proposalKindLabel, proposalOutputs } from '../lib/proposals'
+import type { components } from '../api/types.gen'
 import { useFundFeed } from '../lib/ws/feed'
 import { cn } from '../lib/utils'
 
-const STAGES = ['Голосование', 'Подписание', 'Отправка', 'Подтверждено'] as const
+type Proposal = components['schemas']['Proposal']
+type Member = components['schemas']['Member']
 
-function stageOf(status: string): number {
+const SIGNED_STAGES = ['Голосование', 'Подписание', 'Отправка', 'Подтверждено'] as const
+// Переносы в копилку и списание долга подписи в сети не требуют
+const UNSIGNED_STAGES = ['Голосование', 'Выполнено'] as const
+
+function stageOf(status: string, signed: boolean): number {
   switch (status) {
-    case 'voting':
-    case 'insufficient_funds':
-      return 0
     case 'approved':
     case 'signing':
       return 1
     case 'broadcast':
       return 2
     case 'confirmed':
-      return 3
+      return signed ? 3 : 1
     default:
       return 0
   }
 }
 
+/** Итог для заявок, которые не дошли до сети. */
+const CLOSED_TEXT: Partial<Record<Proposal['status'], { title: string; text: string }>> = {
+  insufficient_funds: {
+    title: 'Не хватает средств',
+    text: 'Голоса собраны, но свободного остатка мало. Пополните фонд: проверка повторится до конца срока голосования.',
+  },
+  rejected: { title: 'Заявка отклонена', text: 'Порог голосов «за» недостижим. Деньги не списаны.' },
+  cancelled: { title: 'Заявка отменена', text: 'Автор отменил заявку. Деньги не списаны.' },
+  expired: { title: 'Голосование истекло', text: 'Порог не набран за отведённое время. Деньги не списаны.' },
+  failed: { title: 'Транзакция не удалась', text: 'Сеть не приняла транзакцию или подпись не собралась. Резерв возвращён в фонд.' },
+}
+
+/** Что сказать после подтверждения: у каждого вида заявки своё действие. */
+const CONFIRMED_TEXT: Record<Proposal['kind'], { title: string; text: string }> = {
+  spend: { title: 'Расход подтверждён', text: 'Транзакция подтверждена сетью Zcash. Резерв списан окончательно.' },
+  pot_transfer: { title: 'Перевод выполнен', text: 'Деньги перенесены внутри фонда, сетевая транзакция не нужна.' },
+  loan: { title: 'Заём выдан', text: 'Транзакция подтверждена сетью. Долг заёмщика учтён в займах фонда.' },
+  reimbursement: { title: 'Возмещение выплачено', text: 'Транзакция подтверждена сетью Zcash.' },
+  loan_writeoff: { title: 'Долг списан', text: 'Остаток долга списан, гарантии покрыли потерю в порядке выдачи.' },
+  closing: { title: 'Выплата подтверждена', text: 'Деньги выплачены участникам, фонд закрыт.' },
+}
+
 /** Экран «Заявка» — разметка по макету: степпер этапов, карточка заявки, голоса по участникам, ваш голос. */
 export function ProposalPage() {
-  const { fundId, proposalId } = useParams({ from: '/funds/$fundId/proposals/$proposalId' })
+  const { fundId, proposalId } = useParams({ from: '/shell/funds/$fundId/proposals/$proposalId' })
   const proposalQuery = useQuery(proposalOptions(proposalId))
+  return (
+    <Loadable pending={proposalQuery.isPending} skeleton={<ProposalSkeleton />}>
+      {() => {
+        if (proposalQuery.isSuccess && proposalQuery.data.fund_id === fundId) {
+          return <ProposalView fundId={fundId} proposalId={proposalId} proposal={proposalQuery.data} />
+        }
+        if (proposalQuery.isSuccess || isNotFound(proposalQuery.error)) return <EntityNotFound fundId={fundId} title="Заявка не найдена" />
+        return <ErrorState error={proposalQuery.error} onRetry={() => void proposalQuery.refetch()} />
+      }}
+    </Loadable>
+  )
+}
+
+function ProposalSkeleton() {
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
+        <Skeleton className="h-72 rounded-[20px]" />
+        <Skeleton className="h-56 rounded-[20px]" />
+      </div>
+      <div className="flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[360px] lg:flex-none">
+        <Skeleton className="h-40 rounded-[20px]" />
+        <Skeleton className="h-48 rounded-[20px]" />
+      </div>
+    </div>
+  )
+}
+
+function ProposalView({ fundId, proposalId, proposal }: { fundId: string; proposalId: string; proposal: Proposal }) {
   const meQuery = useQuery(meOptions)
   const membersQuery = useQuery(membersOptions(fundId))
   const feed = useFundFeed(fundId)
-
-  if (proposalQuery.isPending) return <div className="card h-72" />
-  if (proposalQuery.isError) return <div className="card text-destructive">{proposalQuery.error.message}</div>
-
-  const proposal = proposalQuery.data
-  const stage = stageOf(proposal.status)
+  const signed = kindNeedsSignature(proposal.kind)
+  const stages = signed ? SIGNED_STAGES : UNSIGNED_STAGES
+  const stage = stageOf(proposal.status, signed)
   const myMember = membersQuery.data?.items.find((m) => m.user_id === meQuery.data?.id)
   const isAuthor = myMember !== undefined && proposal.author_member_id === myMember.id
+  const canVote = myMember?.is_signer === true
   const memberVotes = feed.filter((e) => e.type === 'vote.cast' && e.data['proposal_id'] === proposalId)
   const authorMember = membersQuery.data?.items.find((m) => m.id === proposal.author_member_id)
 
   return (
-    <div className="space-y-[18px]">
-      {/* Степпер этапов */}
-      <div className="card !p-[26px_28px]">
-        <div className="flex flex-wrap gap-2.5">
-          {STAGES.map((label, index) => {
-            const filled = index < stage || proposal.status === 'confirmed'
-            const current = index === stage && proposal.status !== 'confirmed'
-            return (
-              <div key={label} className="min-w-[110px] flex-[1_1_130px]">
-                <div
-                  className="h-1.5 rounded-full"
-                  style={current ? { background: '#13804A', opacity: 0.45 } : { background: filled ? '#13804A' : '#D5DED7' }}
-                />
-                <div className={cn('mt-2 text-[13px] font-bold', filled || current ? 'text-[#14231C]' : 'text-[#5B6B62]')}>
-                  {label}
+    <div>
+      <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk enter-fade -mt-2 mb-[18px]">
+        <BackLabel>К заявкам</BackLabel>
+      </Link>
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="stagger flex min-w-0 flex-[1_1_520px] flex-col gap-5">
+          <div className="card !p-[26px_28px]">
+            {/* Степпер этапов */}
+            <div className="flex flex-wrap gap-2.5">
+              {stages.map((label, index) => {
+                const filled = index < stage || proposal.status === 'confirmed'
+                const current = index === stage && proposal.status !== 'confirmed'
+                return (
+                  <div key={label} className="min-w-[110px] flex-[1_1_130px]">
+                    <div
+                      className="h-1.5 rounded-full transition-[background-color,opacity] duration-300 ease-out"
+                      style={current ? { background: '#13804A', opacity: 0.45 } : { background: filled ? '#13804A' : '#D5DED7' }}
+                    />
+                    <div className={cn('mt-2 text-[13px] font-bold', filled || current ? 'text-[#14231C]' : 'text-[#5B6B62]')}>
+                      {label}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="row mt-6 flex-wrap justify-between gap-3">
+              <div className="row gap-[14px]">
+                <div className="ic size-[52px]" style={{ background: '#FDE6D2', color: '#B54708' }}>
+                  <BedDouble className="size-[26px]" strokeWidth={1.8} aria-hidden />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-[-0.01em]">{proposal.purpose}</h1>
+                  <p className="mut mt-1 flex flex-wrap items-center gap-x-2 text-[14px]">
+                    <span>{proposalKindLabel(proposal)}</span>
+                    <span>·</span>
+                    <span>
+                      Создал {authorMember?.name ?? 'участник'} · {formatDayTime(proposal.created_at)}
+                    </span>
+                    <ProposalStatusBadge status={proposal.status} />
+                  </p>
                 </div>
               </div>
-            )
-          })}
-        </div>
-
-        <div className="row mt-6 flex-wrap justify-between gap-3">
-          <div className="row gap-[14px]">
-            <div className="ic size-[52px]" style={{ background: '#FDE6D2', color: '#B54708' }}>
-              <BedDouble className="size-[26px]" strokeWidth={1.8} />
+              <div className="text-right">
+                <Amount zat={signed ? -BigInt(proposal.amount_zat) : proposal.amount_zat} className="text-[28px] font-extrabold" />
+              </div>
             </div>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-[-0.01em]">{proposal.purpose}</h1>
-              <p className="mut mt-1 text-[14px]">
-                Создал {authorMember?.name ?? 'участник'} · {formatDateTime(proposal.created_at)}
-              </p>
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="text-[28px] font-extrabold">{'\u2212'}{formatZec(proposal.amount_zat, { trimTrailingZeros: true })} ZEC</div>
-            <div className="mut text-[14px]">{formatRubApprox(proposal.amount_zat)}</div>
-          </div>
-        </div>
 
-        <div className="mt-3">
-          <div className="row sep flex-wrap items-start justify-between gap-5 py-[13px] text-[15px]">
-            <span className="mut flex-none">Получатель</span>
-            <b className="mono min-w-0 break-all text-right text-[13px]">{proposal.recipient}</b>
+            <ProposalDetails proposal={proposal} members={membersQuery.data?.items ?? []} />
           </div>
-          <div className="row sep flex-wrap items-start justify-between gap-5 py-[13px] text-[15px]">
-            <span className="mut flex-none">Комиссия (максимум)</span>
-            <b>{formatZec(proposal.max_fee_zat, { trimTrailingZeros: true })} ZEC</b>
-          </div>
-          <div className="row sep flex-wrap items-start justify-between gap-5 py-[13px] text-[15px]">
-            <span className="mut flex-none">Голосование до</span>
-            <b>
-              {formatDateTime(proposal.expires_at)}
-              {timeLeft(proposal.expires_at) && <span className="mut ml-2 font-normal">(осталось {timeLeft(proposal.expires_at)})</span>}
-            </b>
-          </div>
-          {proposal.txid && (
-            <div className="row sep flex-wrap items-start justify-between gap-5 py-[13px] text-[15px]">
-              <span className="mut flex-none">Транзакция</span>
-              <a
-                href={`https://explorer.testnet.zec.rocks/tx/${proposal.txid}`}
-                target="_blank"
-                rel="noreferrer"
-                className="mono break-all text-right text-[13px] text-[#13683A] hover:underline"
-              >
-                {proposal.txid}
-              </a>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-start gap-[18px]">
-        <div className="min-w-0 flex-[1_1_560px] space-y-[18px]">
           <VotesCard proposalId={proposalId} memberVotes={memberVotes} myMember={myMember} />
-          <MembersHistoryCard proposalId={proposalId} feed={feed} />
         </div>
-        <aside className="flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[360px] lg:flex-none">
+        <aside className="stagger flex w-full min-w-[280px] flex-col gap-[18px] lg:w-[360px] lg:flex-none">
+          {canVote && (proposal.status === 'voting' || (signed && proposal.signing_session_id !== undefined && (proposal.status === 'approved' || proposal.status === 'signing'))) && (
+            <KeyShareGate fundId={fundId} />
+          )}
           <YourVoteCard
             fundId={fundId}
             proposalId={proposalId}
             version={proposal.version}
             status={proposal.status}
+            kind={proposal.kind}
             myDecision={proposal.votes.my_decision}
             isAuthor={isAuthor}
+            canVote={canVote}
           />
-          {(proposal.status === 'approved' || proposal.status === 'signing') && proposal.signing_session_id && (
-            <SigningCard fundId={fundId} proposalId={proposalId} sessionId={proposal.signing_session_id} />
+          {signed && proposal.status === 'voting' && (
+            <div className="card">
+              <div className="row gap-2.5 text-base font-extrabold">
+                <KeyRound className="size-[22px] text-[#3A4A41]" strokeWidth={1.8} aria-hidden />
+                Подписание
+              </div>
+              <p className="mut mt-2 text-[14px] leading-[1.55]">
+                Начнётся после одобрения. Подписывают выбранные участники, ключи остаются в их браузерах.
+              </p>
+            </div>
           )}
-          {isAuthor && proposal.status === 'voting' && <CancelCard proposalId={proposalId} version={proposal.version} />}
+          {signed && (proposal.status === 'approved' || proposal.status === 'signing') && proposal.signing_session_id && (
+            <SigningCard fundId={fundId} proposal={proposal} sessionId={proposal.signing_session_id} />
+          )}
+          <MembersHistoryCard proposalId={proposalId} feed={feed} />
         </aside>
       </div>
     </div>
@@ -167,14 +223,16 @@ function VotesCard({
   if (votes.my_decision && myMember) decisionByMember.set(myMember.id, votes.my_decision)
 
   const approvedCount = votes.approvals
-  const progress = Math.round((votes.approvals / Math.max(votes.eligible, 1)) * 100)
+  const progress = Math.min(100, Math.round((votes.approvals / Math.max(votes.threshold, 1)) * 100))
+  // Сервер отдаёт только счётчики: «ждём голос» честно показывать, когда известны все отданные голоса
+  const canShowPending = proposalQuery.data?.status === 'voting' && decisionByMember.size >= votes.approvals + votes.rejections
 
   return (
     <section className="card !p-[24px_28px_10px]">
       <div className="row justify-between">
         <h2 className="text-xl font-extrabold">Голоса</h2>
         <b className="text-[#13683A]">
-          {approvedCount} из {votes.threshold} нужных
+          <Pulse value={approvedCount}>{approvedCount}</Pulse> из {votes.threshold} нужных
         </b>
       </div>
       <div
@@ -182,10 +240,10 @@ function VotesCard({
         aria-label={`Собрано ${approvedCount} голосов из ${votes.threshold}`}
         className="mt-[14px] h-2.5 overflow-hidden rounded-full bg-[#E6ECE7]"
       >
-        <div className="h-full rounded-full bg-[#13804A]" style={{ width: `${progress}%` }} />
+        <BarFill percent={progress} />
       </div>
       <div className="mt-2.5">
-        {(membersQuery.data?.items ?? []).map((member) => {
+        {(membersQuery.data?.items ?? []).filter((member) => member.is_signer).map((member) => {
           const decision = decisionByMember.get(member.id)
           return (
             <div key={member.id} className="row sep flex-wrap py-[13px]">
@@ -195,15 +253,17 @@ function VotesCard({
                 {member.id === proposalQuery.data?.author_member_id && ' (автор)'}
               </div>
               {decision ? (
-                <span className="pill">
+                <Swap value={decision} className="pill">
                   <Check className="size-[14px]" strokeWidth={2.4} />
                   {decision === 'approve' ? 'Одобрил' : 'Отклонил'}
-                </span>
+                </Swap>
               ) : (
-                <span className="pill bg-[#ECEFEC] text-[#3A4A41]">
-                  <Clock3 className="size-[14px]" strokeWidth={2.4} />
-                  Ждём голос
-                </span>
+                canShowPending && (
+                  <Swap value="wait" className="pill bg-[#ECEFEC] text-[#3A4A41]">
+                    <Clock3 className="size-[14px]" strokeWidth={2.4} />
+                    Ждём голос
+                  </Swap>
+                )
               )}
             </div>
           )
@@ -218,6 +278,7 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
     .filter((e) => e.data['proposal_id'] === proposalId)
     .slice(0, 8)
     .reverse()
+  const fresh = useFreshKeys(events.map((e) => e.id), 'tail')
   const labels: Record<string, string> = {
     'proposal.created': 'Заявка создана',
     'vote.cast': 'Голос отдан',
@@ -234,7 +295,7 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
       <ol className="mt-[14px] flex list-none flex-col gap-[14px] p-0 text-[14px]">
         {events.length === 0 && <li className="mut">События появятся здесь по мере голосования.</li>}
         {events.map((event) => (
-          <li key={event.id} className="row flex items-start gap-3">
+          <li key={event.id} className={cn('row flex items-start gap-3', fresh.has(event.id) && 'enter')}>
             <span
               className={cn(
                 'mt-1.5 size-2.5 flex-none rounded-full',
@@ -244,7 +305,7 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
             <span>
               <b>{labels[event.type] ?? event.type}</b>
               <br />
-              <span className="mut">{formatDateTime(event.occurred_at)}</span>
+              <span className="mut">{formatDayTime(event.occurred_at)}</span>
             </span>
           </li>
         ))}
@@ -253,20 +314,33 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
   )
 }
 
-function YourVoteCard({
+function YourVoteCard(props: Parameters<typeof YourVoteCardBody>[0]) {
+  // Смена этапа заявки (голосование → порог набран → подтверждена) проявляется, а не мигает
+  return (
+    <Swap as="div" value={props.status}>
+      <YourVoteCardBody {...props} />
+    </Swap>
+  )
+}
+
+function YourVoteCardBody({
   fundId,
   proposalId,
   version,
   status,
+  kind,
   myDecision,
   isAuthor,
+  canVote,
 }: {
   fundId: string
   proposalId: string
   version: number
-  status: string
+  status: Proposal['status']
+  kind: Proposal['kind']
   myDecision?: 'approve' | 'reject'
   isAuthor: boolean
+  canVote: boolean
 }) {
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['proposal', proposalId] })
@@ -283,14 +357,17 @@ function YourVoteCard({
       return castVote(proposalId, { decision: 'approve', commitment, proposal_version: version }, freshIdempotencyKey())
     },
     onSuccess: invalidate,
+    onError: invalidate,
   })
   const rejectMutation = useMutation({
     mutationFn: () => castVote(proposalId, { decision: 'reject', proposal_version: version }, freshIdempotencyKey()),
     onSuccess: invalidate,
+    onError: invalidate,
   })
   const cancelMutation = useMutation({
     mutationFn: () => cancelProposal(proposalId, version, freshIdempotencyKey()),
     onSuccess: invalidate,
+    onError: invalidate,
   })
 
   if (status !== 'voting') {
@@ -306,20 +383,34 @@ function YourVoteCard({
     if (status === 'confirmed')
       return (
         <div className="card">
-          <h2 className="text-[18px] font-extrabold text-[#13683A]">Расход подтверждён</h2>
-          <p className="mut mt-1.5 text-[14px]">Транзакция подтверждена сетью Zcash. Резерв списан окончательно.</p>
+          <h2 className="text-[18px] font-extrabold text-[#13683A]">{CONFIRMED_TEXT[kind].title}</h2>
+          <p className="mut mt-1.5 text-[14px]">{CONFIRMED_TEXT[kind].text}</p>
         </div>
       )
-    return null
+    const closed = CLOSED_TEXT[status]
+    if (!closed) return null
+    return (
+      <div className="card">
+        <h2 className="text-[18px] font-extrabold">{closed.title}</h2>
+        <p className="mut mt-1.5 text-[14px]">{closed.text}</p>
+      </div>
+    )
   }
 
   return (
     <div className="card" style={{ background: '#FFF6EF', borderColor: '#F6DFCF' }}>
-      <h2 className="text-[18px] font-extrabold">Ваш голос</h2>
+      <h2 className="flex items-center gap-2 text-[18px] font-extrabold">
+        Ваш голос
+        {myDecision && <SuccessCheck label="Голос принят" />}
+      </h2>
       <p className="mt-1.5 text-[14px] leading-[1.5] text-[#5A3A12]">
-        {myDecision ? 'Вы уже голосовали. Решение нельзя изменить.' : 'Вы ещё не голосовали. Решение нельзя изменить.'}
+        {myDecision
+          ? 'Вы уже голосовали. Решение нельзя изменить.'
+          : canVote
+            ? 'Вы ещё не голосовали. Решение нельзя изменить.'
+            : 'Голосуют только подписанты фонда. Вы видите заявку без права голоса.'}
       </p>
-      {!myDecision && (
+      {!myDecision && canVote && (
         <div className="mt-4 flex gap-2.5">
           <button
             type="button"
@@ -343,8 +434,8 @@ function YourVoteCard({
           </button>
         </div>
       )}
-      {approveMutation.isError && <p className="mt-2 text-sm text-destructive">{approveMutation.error.message}</p>}
-      {rejectMutation.isError && <p className="mt-2 text-sm text-destructive">{rejectMutation.error.message}</p>}
+      {approveMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(approveMutation.error)}</p>}
+      {rejectMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(rejectMutation.error)}</p>}
       {isAuthor && (
         <button
           type="button"
@@ -355,12 +446,13 @@ function YourVoteCard({
           Отменить заявку
         </button>
       )}
-      {cancelMutation.isError && <p className="mt-2 text-sm text-destructive">{cancelMutation.error.message}</p>}
+      {cancelMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(cancelMutation.error)}</p>}
     </div>
   )
 }
 
-function SigningCard({ fundId, proposalId, sessionId }: { fundId: string; proposalId: string; sessionId: string }) {
+function SigningCard({ fundId, proposal, sessionId }: { fundId: string; proposal: Proposal; sessionId: string }) {
+  const proposalId = proposal.id
   const sessionQuery = useQuery(signingSessionOptions(sessionId))
   const commitmentMutation = useMutation({
     mutationFn: async () => {
@@ -377,23 +469,36 @@ function SigningCard({ fundId, proposalId, sessionId }: { fundId: string; propos
   })
   const shareMutation = useMutation({
     mutationFn: async () => {
-      const signer = await loadSigner()
-      const keyShare = await getKeyShareOrDemo(fundId)
-      const pkg = await queryClient.fetchQuery(signingPackageOptions(sessionId))
-      const nonces = await takeNonces(fundId, proposalId, session.proposal_version)
-      if (!nonces) throw new Error('Nonces не найдены: сессия подписи потеряна')
-      const { signatureShare } = await signer.sign({
-        keyShare,
-        nonces,
-        package: pkg.package,
-        verificationPayload: pkg.verification_payload,
-        approved: {
-          network: 'testnet',
-          outputs: [{ address: pkg.intent.recipient, amountZat: pkg.intent.amount_zat }],
-          maxFeeZat: pkg.intent.max_fee_zat,
-        },
-      })
-      return submitSignatureShare(sessionId, { signature_share: signatureShare }, freshIdempotencyKey())
+      let ready = getPendingShare(sessionId)
+      if (!ready) {
+        const signer = await loadSigner()
+        const keyShare = await getKeyShareOrDemo(fundId)
+        const pkg = await queryClient.fetchQuery(signingPackageOptions(sessionId))
+        const nonces = await takeNonces(fundId, proposalId, session.proposal_version)
+        if (!nonces) throw new Error('Nonces не найдены: сессия подписи потеряна')
+        // Подписываем то, что участник видел в заявке, а не то, что прислал сервер
+        const outputs = proposalOutputs(proposal)
+        if (!outputsMatch(outputs, intentOutputs(pkg.intent))) {
+          throw new Error('Пакет подписи не совпадает с заявкой: подпись отменена')
+        }
+        const { signatureShare } = await signer.sign({
+          keyShare,
+          nonces,
+          package: pkg.package,
+          verificationPayload: pkg.verification_payload,
+          approved: { network: 'testnet', outputs, maxFeeZat: proposal.max_fee_zat ?? pkg.intent.max_fee_zat },
+        })
+        ready = { signatureShare, idempotencyKey: freshIdempotencyKey() }
+        setPendingShare(sessionId, ready.signatureShare, ready.idempotencyKey)
+      }
+      try {
+        const result = await submitSignatureShare(sessionId, { signature_share: ready.signatureShare }, ready.idempotencyKey)
+        settlePendingShare(sessionId)
+        return result
+      } catch (error) {
+        settlePendingShare(sessionId, error)
+        throw error
+      }
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['proposal', proposalId] })
@@ -402,8 +507,8 @@ function SigningCard({ fundId, proposalId, sessionId }: { fundId: string; propos
     },
   })
 
-  if (sessionQuery.isPending) return <div className="card h-32" />
-  if (sessionQuery.isError) return <div className="card text-destructive">{sessionQuery.error.message}</div>
+  if (sessionQuery.isPending) return <Skeleton className="h-32 rounded-[20px]" />
+  if (sessionQuery.isError) return <div className="card text-destructive">{errorText(sessionQuery.error)}</div>
   const session = sessionQuery.data
 
   return (
@@ -432,22 +537,107 @@ function SigningCard({ fundId, proposalId, sessionId }: { fundId: string; propos
           {session.my_share_submitted ? 'Подпись отправлена' : 'Подписать на устройстве'}
         </button>
       )}
-      {commitmentMutation.isError && <p className="mt-2 text-sm text-destructive">{commitmentMutation.error.message}</p>}
-      {shareMutation.isError && <p className="mt-2 text-sm text-destructive">{shareMutation.error.message}</p>}
+      {commitmentMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(commitmentMutation.error)}</p>}
+      {shareMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(shareMutation.error)}</p>}
     </div>
   )
 }
 
-function CancelCard({ proposalId, version }: { proposalId: string; version: number }) {
-  const mutation = useMutation({
-    mutationFn: () => cancelProposal(proposalId, version, freshIdempotencyKey()),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['proposal', proposalId] })
-    },
-  })
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={() => mutation.mutate()} disabled={mutation.isPending} className="lnk w-full !justify-center !text-[13px]">
-      {mutation.isPending ? 'Отменяем…' : 'Отменить заявку'}
-    </button>
+    <div className="row sep flex-wrap items-start justify-between gap-5 py-[13px] text-[15px]">
+      <span className="mut flex-none">{label}</span>
+      <span className="min-w-0 text-right">{children}</span>
+    </div>
+  )
+}
+
+/** Поля заявки по виду: адрес и комиссия, выходы выплаты, копилка, заёмщик, заём. */
+function ProposalDetails({ proposal, members }: { proposal: Proposal; members: Member[] }) {
+  const potId = proposal.pot_id ?? proposal.source_pot_id
+  const potQuery = useQuery({ ...potOptions(potId ?? ''), enabled: potId !== undefined })
+  const loanQuery = useQuery({ ...loanOptions(proposal.loan_id ?? ''), enabled: proposal.loan_id !== undefined })
+  const nameOf = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Участник'
+  const outputs = proposalOutputs(proposal)
+
+  return (
+    <div className="mt-3">
+      {outputs.length === 1 && outputs[0] && (
+        <DetailRow label="Получатель">
+          <b className="mono break-all text-[13px]">{outputs[0].address}</b>
+        </DetailRow>
+      )}
+      {outputs.length > 1 &&
+        proposal.outputs?.map((output) => (
+          <DetailRow key={output.member_id} label={nameOf(output.member_id)}>
+            <b className="mono break-all text-[13px]">{output.address}</b>
+            <Amount zat={output.amount_zat} fiat="inline" className="mut block text-[13px]" />
+          </DetailRow>
+        ))}
+      {proposal.kind === 'pot_transfer' && (
+        <DetailRow label="Копилка">
+          <b>
+            {proposalKindLabel(proposal)}
+            {potQuery.data && ` «${potQuery.data.name}»`}
+          </b>
+        </DetailRow>
+      )}
+      {proposal.kind === 'spend' && potId && (
+        <DetailRow label="Источник">
+          <b>{potQuery.data ? `Копилка «${potQuery.data.name}»` : 'Копилка'}</b>
+        </DetailRow>
+      )}
+      {proposal.kind === 'loan' && proposal.borrower_member_id && (
+        <DetailRow label="Заёмщик">
+          <b>{nameOf(proposal.borrower_member_id)}</b>
+        </DetailRow>
+      )}
+      {proposal.kind === 'loan' && proposal.due_at && (
+        <DetailRow label="Вернуть до">
+          <b>{formatDateTime(proposal.due_at)}</b>
+        </DetailRow>
+      )}
+      {proposal.kind === 'reimbursement' && (
+        <DetailRow label="Получатель возмещения">
+          <b>{nameOf(proposal.payee_member_id ?? proposal.author_member_id)}</b>
+        </DetailRow>
+      )}
+      {proposal.kind === 'loan_writeoff' && (
+        <DetailRow label="Заём">
+          <b>
+            {loanQuery.data ? (
+              <>
+                {nameOf(loanQuery.data.borrower_member_id)}, остаток <Amount zat={loanQuery.data.outstanding_zat} fiat="inline" className="text-base font-bold" />
+              </>
+            ) : (
+              'Заём фонда'
+            )}
+          </b>
+        </DetailRow>
+      )}
+      {proposal.max_fee_zat !== undefined && (
+        <DetailRow label="Комиссия (максимум)">
+          <Amount zat={proposal.max_fee_zat} fiat="inline" className="text-base font-bold" />
+        </DetailRow>
+      )}
+      <DetailRow label="Голосование до">
+        <b>
+          {formatDayTime(proposal.expires_at)}
+          {timeLeft(proposal.expires_at) && <span className="mut ml-2 font-normal">(осталось {timeLeft(proposal.expires_at)})</span>}
+        </b>
+      </DetailRow>
+      {proposal.txid && (
+        <DetailRow label="Транзакция">
+          <a
+            href={explorerTxUrl(proposal.txid)}
+            target="_blank"
+            rel="noreferrer"
+            className="mono break-all text-[13px] text-[#13683A] hover:underline"
+          >
+            {proposal.txid}
+          </a>
+        </DetailRow>
+      )}
+    </div>
   )
 }

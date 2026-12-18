@@ -35,6 +35,13 @@ export const FUND_STATUS_META: Record<FundStatus, StatusMeta> = {
   closed: { label: 'Закрыт', tone: 'muted' },
 }
 
+/** Почему адрес пополнения недоступен: пополнять можно только действующий фонд. */
+export const DEPOSIT_BLOCKED_TEXT: Partial<Record<FundStatus, string>> = {
+  keygen: 'Адрес появится после создания ключа: пройдите церемонию на экране фонда.',
+  closing: 'Фонд закрывается и больше не принимает пополнения.',
+  closed: 'Фонд закрыт и не принимает пополнения.',
+}
+
 export const FUND_TYPE_META: Record<FundType, StatusMeta> = {
   permanent: { label: 'Постоянный', tone: 'muted' },
   temporary: { label: 'Временный', tone: 'muted' },
@@ -71,4 +78,42 @@ export const ROLE_META: Record<Role, { label: string }> = {
 export const VOTE_DECISION_META: Record<VoteDecision, { label: string; tone: Tone }> = {
   approve: { label: 'За', tone: 'success' },
   reject: { label: 'Против', tone: 'destructive' },
+}
+
+export type ProposalKind = components['schemas']['ProposalKind']
+export type PotDirection = components['schemas']['PotDirection']
+
+export const PROPOSAL_KIND_META: Record<ProposalKind, { label: string }> = {
+  spend: { label: 'Расход' },
+  pot_transfer: { label: 'Перевод в копилку' },
+  loan: { label: 'Заём' },
+  reimbursement: { label: 'Возмещение' },
+  loan_writeoff: { label: 'Списание долга' },
+  closing: { label: 'Выплата при закрытии' },
+}
+
+export const POT_DIRECTION_META: Record<PotDirection, { label: string }> = {
+  to_pot: { label: 'В копилку' },
+  from_pot: { label: 'Из копилки' },
+}
+
+export type PotStatus = components['schemas']['Pot']['status']
+export type LoanStatus = components['schemas']['Loan']['status']
+export type GuaranteeStatus = components['schemas']['LoanGuarantee']['status']
+
+export const POT_STATUS_META: Record<PotStatus, StatusMeta> = {
+  active: { label: 'Активна', tone: 'success' },
+  closed: { label: 'Закрыта', tone: 'muted' },
+}
+
+export const LOAN_STATUS_META: Record<LoanStatus, StatusMeta> = {
+  active: { label: 'Действует', tone: 'info' },
+  repaid: { label: 'Возвращён', tone: 'success' },
+  written_off: { label: 'Списан', tone: 'muted' },
+}
+
+export const GUARANTEE_STATUS_META: Record<GuaranteeStatus, StatusMeta> = {
+  active: { label: 'Действует', tone: 'info' },
+  released: { label: 'Снята', tone: 'success' },
+  called: { label: 'Покрыла долг', tone: 'warning' },
 }

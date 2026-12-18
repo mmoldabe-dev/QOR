@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { acceptInvite } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
-import { errorText } from '../api/errors'
+import { ApiError, errorText, problemMessage } from '../api/errors'
 import { Alert, Spinner } from '../components/ui/feedback'
 
 /** Экран «Приглашение в фонд» — по макету: центрированная карточка с аватаром фонда. */
@@ -23,8 +23,8 @@ export function AcceptInvitePage() {
 
   return (
     <div className="grid min-h-dvh place-items-center bg-[#F4F7F4] px-6 py-10" style={{ background: 'linear-gradient(#EAF4EC,#F4F7F4)' }}>
-      <div className="w-full max-w-[460px] text-center">
-        <Link to="/" className="inline-block">
+      <div className="enter w-full max-w-[460px] text-center">
+        <Link to="/" className="inline-flex min-h-11 items-center">
           <span className="row gap-3">
             <span aria-hidden className="grid size-[38px] place-items-center rounded-xl bg-[#0F6B45]">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -32,7 +32,7 @@ export function AcceptInvitePage() {
                 <path d="m9 12 2 2 4-4" />
               </svg>
             </span>
-            <span className="text-[20px] font-extrabold tracking-[-0.01em]">Zcash Fund</span>
+            <span className="text-[20px] font-extrabold tracking-[-0.01em]">QOR</span>
           </span>
         </Link>
 
@@ -70,7 +70,13 @@ export function AcceptInvitePage() {
           <Link to="/" className="btn btn-bo mt-2.5 w-full !min-h-[52px]">
             Не сейчас
           </Link>
-          {mutation.isError && <Alert variant="destructive" className="mt-4">{errorText(mutation.error)}</Alert>}
+          {mutation.isError && (
+            <Alert variant="destructive" className="mt-4">
+              {mutation.error instanceof ApiError && (mutation.error.status === 404 || mutation.error.status === 410)
+                ? problemMessage('invite_unavailable')
+                : errorText(mutation.error)}
+            </Alert>
+          )}
           {!token && <p className="mut mt-4 text-[13px]">Ссылка неполная: в адресе нет токена приглашения.</p>}
         </div>
       </div>

@@ -1,0 +1,23 @@
+import { ApiError } from '../api/errors'
+import { fetchCurrentUser, meOptions } from '../api/queries'
+import type { components } from '../api/types.gen'
+import { stopFundSocket } from './fund-socket'
+import { queryClient } from './query-client'
+
+/** Проверяет новую cookie до перехода и удаляет данные предыдущей сессии. */
+export async function confirmSession(user: components['schemas']['User']): Promise<void> {
+  stopFundSocket()
+  await queryClient.cancelQueries()
+  queryClient.removeQueries()
+
+  const activeUser = await fetchCurrentUser().catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) {
+      throw new Error('Сессия не сохранилась. Проверьте, что браузер разрешает cookie для этого сайта, и войдите ещё раз.')
+    }
+    throw error
+  })
+  if (activeUser.id !== user.id) {
+    throw new Error('В браузере открыта другая сессия. Войдите ещё раз.')
+  }
+  queryClient.setQueryData(meOptions.queryKey, activeUser)
+}

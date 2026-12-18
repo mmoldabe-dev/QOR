@@ -1,4 +1,4 @@
-// Package app содержит сценарии закрытия временного фонда: начало закрытия, расчёт долей, заявку на выплату
+// Package app содержит сценарии закрытия фонда: начало закрытия, расчёт долей, заявку на выплату
 // и адреса выплат. Любое изменение идёт под блокировкой строки фонда: начало закрытия, создание заявок и
 // резервы выстраиваются в очередь, а победитель гонки определён однозначно.
 package app
@@ -306,6 +306,9 @@ func (s *Service) blockers(ctx context.Context, fundID uuid.UUID, status string,
 	if err != nil {
 		return nil, err
 	}
+	if snap.distributed > 0 && !hasRecipient(snap) {
+		blockers = append(blockers, domain.PayoutRecipientsMissing)
+	}
 	if status != domain.FundClosing {
 		return orEmpty(blockers), nil
 	}
@@ -336,20 +339,25 @@ func orEmpty(blockers []domain.Blocker) []domain.Blocker {
 	return blockers
 }
 
-// missingAddress: выплату получает участник без адреса, либо платить некому, потому что при нулевых вкладах
-// ни у кого нет адреса.
-func missingAddress(snap snapshot) bool {
-	var paid int64
-	for _, p := range snap.payouts {
-		if p.PayoutZat > 0 && p.Address == "" {
+func hasRecipient(snap snapshot) bool {
+	for _, payout := range snap.payouts {
+		if payout.PayoutZat > 0 {
 			return true
 		}
-		paid += p.PayoutZat
 	}
-	return snap.distributed > 0 && paid == 0
+	return false
 }
 
-// Start начинает закрытие временного фонда по просьбе владельца. Если платить нечего (свободный остаток не больше
+func missingAddress(snap snapshot) bool {
+	for _, payout := range snap.payouts {
+		if payout.PayoutZat > 0 && payout.Address == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// Start начинает закрытие фонда по просьбе владельца. Если платить нечего (свободный остаток не больше
 // комиссии по умолчанию и ничего не в полёте), фонд сразу становится closed, заявки на выплату не будет.
 //
 // Повторный вызов для закрывающегося фонда идемпотентен: он заново проверяет, есть ли что платить, закрывает фонд,
@@ -368,17 +376,14 @@ func (s *Service) Start(ctx context.Context, actor, fundID uuid.UUID) (View, err
 		if _, err := s.owner(ctx, fundID, actor); err != nil {
 			return err
 		}
-		if fund.Type != domain.FundTemporary {
-			return domain.ErrClosingNotAllowed
-		}
 		switch fund.Status {
 		case domain.FundActive:
-			blockers, err := s.startBlockers(ctx, fundID)
+			view, err := s.view(ctx, fundID, fund.Status, nil)
 			if err != nil {
 				return err
 			}
-			if len(blockers) > 0 {
-				return domain.Blocked(blockers)
+			if len(view.Blockers) > 0 {
+				return domain.Blocked(view.Blockers)
 			}
 			if cancelled, err = s.begin(ctx, fundID, &actor, domain.InitiatedByOwner); err != nil {
 				return err
@@ -449,15 +454,9 @@ func (s *Service) FinishPayout(ctx context.Context, fundID, payoutProposalID uui
 	return s.repo.ForgetScheduled(ctx, fundID)
 }
 
-// checkStartable проверяет тип и статус фонда.
-func checkStartable(fund Fund) error {
-	if fund.Type != domain.FundTemporary {
-		return domain.ErrClosingNotAllowed
-	}
-	if fund.Status != domain.FundActive {
-		return domain.ErrFundState
-	}
-	return nil
+func (s *Service) isDue(fund Fund) bool {
+	return fund.Type == domain.FundTemporary && fund.Status == domain.FundActive &&
+		fund.EndsAt != nil && !fund.EndsAt.After(s.now())
 }
 
 // begin отменяет открытые заявки и переводит фонд в closing. Вызывается под блокировкой фонда, когда
@@ -512,14 +511,14 @@ func (s *Service) startScheduled(ctx context.Context, fundID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if checkStartable(fund) != nil || fund.EndsAt == nil || fund.EndsAt.After(s.now()) {
+	if !s.isDue(fund) {
 		return nil
 	}
-	blockers, err := s.startBlockers(ctx, fundID)
+	view, err := s.view(ctx, fundID, fund.Status, nil)
 	if err != nil {
 		return err
 	}
-	if len(blockers) > 0 {
+	if len(view.Blockers) > 0 {
 		if noted, err := s.repo.BlockNoted(ctx, fundID, *fund.EndsAt); err != nil || noted {
 			return err
 		}
@@ -532,15 +531,15 @@ func (s *Service) startScheduled(ctx context.Context, fundID uuid.UUID) error {
 			return err
 		}
 		// Пока ждали блокировку, фонд могли закрыть владелец или другой экземпляр, а дату окончания перенести.
-		if checkStartable(fund) != nil || fund.EndsAt == nil || fund.EndsAt.After(s.now()) {
+		if !s.isDue(fund) {
 			return nil
 		}
-		blockers, err := s.startBlockers(ctx, fundID)
+		view, err := s.view(ctx, fundID, fund.Status, nil)
 		if err != nil {
 			return err
 		}
-		if len(blockers) > 0 {
-			return s.noteBlocked(ctx, fundID, *fund.EndsAt, blockers)
+		if len(view.Blockers) > 0 {
+			return s.noteBlocked(ctx, fundID, *fund.EndsAt, view.Blockers)
 		}
 		if cancelled, err = s.begin(ctx, fundID, nil, domain.InitiatedBySchedule); err != nil {
 			return err
@@ -622,9 +621,6 @@ func (s *Service) CreatePayout(ctx context.Context, actor, fundID uuid.UUID, in 
 		if _, err := s.owner(ctx, fundID, actor); err != nil {
 			return err
 		}
-		if fund.Type != domain.FundTemporary {
-			return domain.ErrClosingNotAllowed
-		}
 		if fund.Status != domain.FundClosing {
 			return domain.ErrFundState
 		}
@@ -704,9 +700,6 @@ func (s *Service) SetPayoutAddress(ctx context.Context, actor, fundID uuid.UUID,
 		member, err := s.member(ctx, fundID, actor)
 		if err != nil {
 			return err
-		}
-		if fund.Type != domain.FundTemporary {
-			return domain.ErrClosingNotAllowed
 		}
 		if fund.Status != domain.FundActive && fund.Status != domain.FundClosing {
 			return domain.ErrFundState

@@ -10,7 +10,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"HTTP_ADDR", "DATABASE_URL", "LOG_FORMAT", "LOG_LEVEL", "APP_ENV", "APP_ORIGIN", "SECRET_KEY", "MIGRATE_ON_START", "ZCASH_SVC_ADDR", "ZCASH_SVC_TLS", "ZCASH_SVC_CA_FILE", "ZCASH_SVC_TIMEOUT", "ZCASH_SVC_SIGNING_TIMEOUT"} {
+	for _, key := range []string{"HTTP_ADDR", "DATABASE_URL", "LOG_FORMAT", "LOG_LEVEL", "APP_ENV", "APP_ORIGIN", "SECRET_KEY", "MIGRATE_ON_START", "ZCASH_SVC_ADDR", "ZCASH_SVC_TLS", "ZCASH_SVC_CA_FILE", "ZCASH_SVC_TIMEOUT", "ZCASH_SVC_SIGNING_TIMEOUT", "ZEC_KZT_FALLBACK_RATE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -44,6 +44,14 @@ func TestLoadDefaultsAndTrim(t *testing.T) {
 	}
 	if cfg.DatabaseURL != "postgres://localhost/test" {
 		t.Errorf("DatabaseURL = %q, want trimmed", cfg.DatabaseURL)
+	}
+	if cfg.ZecKztFallbackRate != "200000" {
+		t.Errorf("ZecKztFallbackRate = %q, want default", cfg.ZecKztFallbackRate)
+	}
+	t.Setenv("ZEC_KZT_FALLBACK_RATE", " 18250.5 ")
+	cfg, err = Load()
+	if err != nil || cfg.ZecKztFallbackRate != "18250.5" {
+		t.Errorf("ZecKztFallbackRate = %q, %v; want trimmed override", cfg.ZecKztFallbackRate, err)
 	}
 }
 

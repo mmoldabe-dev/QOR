@@ -43,16 +43,24 @@ type payoutProposal struct {
 	Txid             *string      `json:"txid"`
 }
 
-// Закрытие временного фонда по контракту: начало, адреса выплат, заявка на выплату, подпись с несколькими выходами,
+// Закрытие фонда по контракту: начало, адреса выплат, заявка на выплату, подпись с несколькими выходами,
 // подтверждение и закрытый фонд.
 func TestFundClosingOverHTTP(t *testing.T) {
+	for _, fundType := range []string{"permanent", "family", "temporary"} {
+		t.Run(fundType, func(t *testing.T) { testFundClosingOverHTTP(t, fundType) })
+	}
+}
+
+func testFundClosingOverHTTP(t *testing.T, fundType string) {
 	fake := walletfake.New()
 	e := setupWith(t, fake)
 	bg := context.Background()
 	owner, alice, bob, stranger := e.register("owner"), e.register("alice"), e.register("bob"), e.register("stranger")
-	res := e.call("POST", "/api/v1/funds", map[string]any{
-		"name": "Trip", "type": "temporary", "threshold": 2, "ends_at": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
-	}, owner, key())
+	createBody := map[string]any{"name": "Trip", "type": fundType, "threshold": 2}
+	if fundType == "temporary" {
+		createBody["ends_at"] = time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)
+	}
+	res := e.call("POST", "/api/v1/funds", createBody, owner, key())
 	if res.status != 201 {
 		t.Fatalf("create fund: %d %s", res.status, res.body)
 	}
@@ -222,10 +230,10 @@ func TestFundClosingOverHTTP(t *testing.T) {
 		t.Errorf("edit of a payout: %d %s", res.status, res.body)
 	}
 
-	// Голосование и подпись: выходы доходят до подписантов вместо получателя и суммы.
+	// Владелец получает выплату, даже если его доля недоступна: порог набирают два других подписанта.
 	votes := proposalPath + "/votes"
-	if res = e.call("POST", votes, map[string]any{"proposal_version": 1, "decision": "approve", "commitment": "AQIDBA=="}, owner, key()); res.status != 200 {
-		t.Fatalf("owner vote: %d %s", res.status, res.body)
+	if res = e.call("POST", votes, map[string]any{"proposal_version": 1, "decision": "approve", "commitment": "AQIDBA=="}, bob, key()); res.status != 200 {
+		t.Fatalf("bob vote: %d %s", res.status, res.body)
 	}
 	res = e.call("POST", votes, map[string]any{"proposal_version": 1, "decision": "approve", "commitment": "BQYHCA=="}, alice, key())
 	if res.status != 200 {
@@ -258,7 +266,7 @@ func TestFundClosingOverHTTP(t *testing.T) {
 			t.Errorf("%s: intent = %s", label, raw)
 		}
 	}
-	res = e.call("GET", sessionPath, nil, owner, nil)
+	res = e.call("GET", sessionPath, nil, bob, nil)
 	if res.status != 200 {
 		t.Fatalf("get session: %d %s", res.status, res.body)
 	}
@@ -271,7 +279,7 @@ func TestFundClosingOverHTTP(t *testing.T) {
 		t.Fatalf("get package: %d %s", res.status, res.body)
 	}
 	assertIntent("package", res.body)
-	for cookie, share := range map[string]string{owner: "AQIDBA==", alice: "CQoLDA=="} {
+	for cookie, share := range map[string]string{bob: "AQIDBA==", alice: "CQoLDA=="} {
 		if res = e.call("POST", sessionPath+"/shares", map[string]any{"signature_share": share}, cookie, key()); res.status != 200 {
 			t.Fatalf("share: %d %s", res.status, res.body)
 		}
@@ -322,20 +330,20 @@ func TestFundClosingOverHTTP(t *testing.T) {
 	}
 }
 
-// Постоянный фонд закрыть нельзя ни одной из ручек закрытия.
-func TestClosingIsNotAllowedForPermanentFund(t *testing.T) {
+// До создания ключа закрытие и запись адресов выплаты недоступны.
+func TestClosingRequiresActiveFund(t *testing.T) {
 	e := setup(t)
 	owner := e.register("owner")
 	fund := e.createFund(owner)
 	fundPath := "/api/v1/funds/" + fund.ID.String()
-	if res := e.call("POST", fundPath+"/close", map[string]any{}, owner, key()); res.status != 409 || problemCode(t, res) != "closing_not_allowed" {
+	if res := e.call("POST", fundPath+"/close", map[string]any{}, owner, key()); res.status != 409 || problemCode(t, res) != "fund_state_conflict" {
 		t.Errorf("start: %d %s", res.status, res.body)
 	}
 	body := map[string]any{"max_fee_zat": "20000", "expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)}
-	if res := e.call("POST", fundPath+"/closing/payout", body, owner, key()); res.status != 409 || problemCode(t, res) != "closing_not_allowed" {
+	if res := e.call("POST", fundPath+"/closing/payout", body, owner, key()); res.status != 409 || problemCode(t, res) != "fund_state_conflict" {
 		t.Errorf("payout: %d %s", res.status, res.body)
 	}
-	if res := e.call("PUT", fundPath+"/payout-address", map[string]any{"address": "utest1ownerpayout"}, owner, nil); res.status != 409 || problemCode(t, res) != "closing_not_allowed" {
+	if res := e.call("PUT", fundPath+"/payout-address", map[string]any{"address": "utest1ownerpayout"}, owner, nil); res.status != 409 || problemCode(t, res) != "fund_state_conflict" {
 		t.Errorf("address: %d %s", res.status, res.body)
 	}
 }

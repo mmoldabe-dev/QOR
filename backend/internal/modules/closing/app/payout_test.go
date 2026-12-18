@@ -1,9 +1,7 @@
 package app_test
 
 import (
-	"bytes"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -321,7 +319,7 @@ func TestPayoutEndedWithoutSigningAllowsNewOne(t *testing.T) {
 }
 
 func TestCreatePayoutRejections(t *testing.T) {
-	t.Run("rights and fund type", func(t *testing.T) {
+	t.Run("rights", func(t *testing.T) {
 		f := fundedClosing(t)
 		f.addressesExcept(bob)
 		in := closingapp.PayoutInput{MaxFeeZat: maxFee, ExpiresAt: time.Now().Add(time.Hour)}
@@ -335,9 +333,6 @@ func TestCreatePayoutRejections(t *testing.T) {
 			t.Errorf("rejected requests left %d proposals", n)
 		}
 
-		perm := newFixture(t, fundsdomain.Permanent)
-		_, err = perm.payout(maxFee)
-		wantCode(t, err, "closing_not_allowed")
 	})
 
 	t.Run("fund is not closing", func(t *testing.T) {
@@ -400,49 +395,28 @@ func TestCreatePayoutRejections(t *testing.T) {
 	})
 }
 
-// При нулевых вкладах пул делится поровну между участниками с адресом; остаток достаётся наименьшему идентификатору.
-func TestPayoutWithZeroEquitySplitsEquallyAmongMembersWithAddresses(t *testing.T) {
-	f := newFixture(t, fundsdomain.Temporary)
-	// Деньги в фонде есть, но пополнений с адресов участников нет: чистые вклады нулевые.
-	if err := f.svc.Ledger.Deposit(ctx, f.fundID, "seed", 900_000); err != nil {
-		t.Fatal(err)
-	}
-	f.start()
-	_, err := f.payout(maxFee)
-	wantCode(t, err, "payout_address_missing")
-	wantBlockers(t, f.closingView().Blockers, closing.PayoutAddressMissing)
-
+// Остаток без положительных вкладов не уходит участникам, просто указавшим адрес.
+func TestClosingWithZeroEquityKeepsFundsUndistributed(t *testing.T) {
+	f := newFixture(t, fundsdomain.Permanent)
 	f.addressesExcept(bob)
-	p := f.mustPayout(maxFee)
-	if len(p.Outputs) != 2 || p.AmountZat != 880_000 || p.Outputs[0].AmountZat != 440_000 || p.Outputs[1].AmountZat != 440_000 {
-		t.Errorf("two addresses: %+v", p.Outputs)
-	}
-	if _, ok := outputOf(p, f.members[bob]); ok {
-		t.Error("a member without an address got an output")
-	}
-	if _, err := f.svc.Proposals.Cancel(ctx, f.users[owner], p.ID, p.Version); err != nil {
+	if err := f.svc.Ledger.Deposit(ctx, f.fundID, "unattributed", 900_000); err != nil {
 		t.Fatal(err)
 	}
-
-	f.setAddress(bob, "utest1bobpayout")
-	p = f.mustPayout(maxFee)
-	// 880 000 / 3 = 293 333 и один лишний zatoshi: его получает наименьший идентификатор участника.
-	smallest := slices.MinFunc(f.members, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
-	if len(p.Outputs) != 3 || sumOutputs(p.Outputs) != 880_000 {
-		t.Fatalf("three addresses: %+v", p.Outputs)
+	wantBlockedBy(t, f.startErr(), closing.PayoutRecipientsMissing)
+	if f.fundStatus() != "active" {
+		t.Fatal("fund must stay active until recipients are known")
 	}
-	for _, o := range p.Outputs {
-		want := int64(293_333)
-		if o.MemberID == smallest {
-			want++
-		}
-		if o.AmountZat != want {
-			t.Errorf("member %s got %d, want %d", o.MemberID, o.AmountZat, want)
-		}
+
+	// Уже закрывающийся фонд также не платит без получателя, например после позднего пополнения.
+	f.exec("UPDATE funds SET status = 'closing' WHERE id = $1", f.fundID)
+	_, err := f.payout(maxFee)
+	wantBlockedBy(t, err, closing.PayoutRecipientsMissing)
+	wantBlockers(t, f.closingView().Blockers, closing.PayoutRecipientsMissing)
+	if n := f.count("SELECT count(*) FROM proposals WHERE kind = 'closing'"); n != 0 {
+		t.Fatalf("ineligible payout created a proposal: %d", n)
 	}
 }
 
-// Адрес проверяется провайдером до транзакции; менять его можно, пока нет выплаты в голосовании или подписи.
 func TestPayoutAddressRules(t *testing.T) {
 	f := newFixture(t, fundsdomain.Temporary)
 	f.deposit(owner, 600_000)
@@ -518,10 +492,7 @@ func TestPayoutAddressRules(t *testing.T) {
 	f.setAddress(owner, "utest1ownerlast")
 }
 
-func TestPayoutAddressRequiresTemporaryActiveOrClosingFund(t *testing.T) {
-	perm := newFixture(t, fundsdomain.Permanent)
-	wantCode(t, perm.svc.Closing.SetPayoutAddress(ctx, perm.users[owner], perm.fundID, "utest1ownerpayout"), "closing_not_allowed")
-
+func TestPayoutAddressRequiresActiveOrClosingFund(t *testing.T) {
 	f := newFixture(t, fundsdomain.Temporary)
 	f.exec("UPDATE funds SET status = 'keygen' WHERE id = $1", f.fundID)
 	wantCode(t, f.svc.Closing.SetPayoutAddress(ctx, f.users[owner], f.fundID, "utest1ownerpayout"), "fund_state_conflict")

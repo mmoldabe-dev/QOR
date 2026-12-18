@@ -34,11 +34,15 @@ type Config struct {
 	ZcashSvcTimeout time.Duration
 	// ZcashSvcSigningTimeout ограничивает одну попытку сборки пакета и отправки транзакции.
 	ZcashSvcSigningTimeout time.Duration
+	// ZecKztFallbackRate это курс тенге за 1 ZEC на случай, когда публичный провайдер курса недоступен.
+	// Только для показа приблизительной суммы; формат проверяет сервис курса при старте.
+	ZecKztFallbackRate string
 }
 
 const (
 	defaultZcashSvcTimeout        = 15 * time.Second
 	defaultZcashSvcSigningTimeout = 60 * time.Second
+	defaultZecKztFallbackRate     = "200000"
 )
 
 func Load() (Config, error) {
@@ -55,6 +59,11 @@ func Load() (Config, error) {
 		AppOrigin:      strings.TrimRight(strings.TrimSpace(os.Getenv("APP_ORIGIN")), "/"),
 		SecretKey:      os.Getenv("SECRET_KEY"),
 		MigrateOnStart: os.Getenv("MIGRATE_ON_START") == "true",
+
+		ZecKztFallbackRate: strings.TrimSpace(os.Getenv("ZEC_KZT_FALLBACK_RATE")),
+	}
+	if cfg.ZecKztFallbackRate == "" {
+		cfg.ZecKztFallbackRate = defaultZecKztFallbackRate
 	}
 	if cfg.HTTPAddr == "" {
 		cfg.HTTPAddr = "127.0.0.1:8080"

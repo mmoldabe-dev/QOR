@@ -1,39 +1,52 @@
-import { useMutation } from '@tanstack/react-query'
-import { ScrollText } from 'lucide-react'
-import { verifyAudit, type AuditVerification } from '../../api/queries'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ScrollText, ShieldCheck, ShieldX } from 'lucide-react'
+import { fundOptions, verifyAudit, type AuditVerification } from '../../api/queries'
 import { errorText } from '../../api/errors'
-import { Button } from '../ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
+import { cn } from '../../lib/utils'
+import { Swap } from '../ui/motion'
 
 /**
- * Проверка целостности журнала действий (GET /funds/{id}/audit/verify).
- * Сервер пересчитывает цепочку хешей: подделка записей видна сразу.
+ * Проверка целостности журнала действий (GET /funds/{id}/audit/verify), карточка «Журнал в порядке» из макета.
+ * Сервер пересчитывает цепочку хешей: подделка записей видна сразу. Доступно владельцу и администраторам.
  */
 export function AuditCard({ fundId }: { fundId: string }) {
+  const fundQuery = useQuery(fundOptions(fundId))
   const mutation = useMutation<AuditVerification, Error>({ mutationFn: () => verifyAudit(fundId) })
   const result = mutation.data
+  const role = fundQuery.data?.my_role
+  const canVerify = role === 'owner' || role === 'admin'
+  const broken = result !== undefined && !result.valid
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <ScrollText className="size-4 text-primary" />
-          Журнал действий
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">Все действия фонда сцеплены хешами — незаметно изменить историю нельзя.</p>
-      </CardHeader>
-      <CardContent className="space-y-2 pt-0">
-        <Button variant="outline" size="sm" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-          {mutation.isPending ? 'Проверяем…' : 'Проверить целостность'}
-        </Button>
-        {result && result.valid && (
-          <p className="text-sm text-success">Цепочка хешей целостна: {result.entries} записей.</p>
-        )}
-        {result && !result.valid && (
-          <p className="text-sm text-destructive">Нарушение цепочки с записи #{result.broken_seq}.</p>
-        )}
-        {mutation.isError && <p className="text-sm text-destructive">{errorText(mutation.error)}</p>}
-      </CardContent>
-    </Card>
+    <section className={cn('card transition-colors duration-300', broken ? 'border-[#F3C5BC] bg-[#FFF3F0]' : 'border-[#CDE6D5] bg-[#F0F9F3]')}>
+      <div className="row gap-3">
+        <Swap value={broken ? 'broken' : result ? 'ok' : 'idle'} className="ic text-white" style={{ background: broken ? '#A5200F' : '#13804A' }}>
+          {broken ? <ShieldX className="size-6" strokeWidth={1.8} aria-hidden /> : result ? <ShieldCheck className="size-6" strokeWidth={1.8} aria-hidden /> : <ScrollText className="size-6" strokeWidth={1.8} aria-hidden />}
+        </Swap>
+        <div>
+          <h2 className="text-[17px] font-extrabold">{broken ? 'Журнал нарушен' : result ? 'Журнал в порядке' : 'Журнал действий'}</h2>
+          <p className="mut mt-0.5 text-[13px]">{result ? 'Проверено только что' : 'Проверка ещё не запускалась'}</p>
+        </div>
+      </div>
+      {result && (
+        <div className="row enter mt-[18px] justify-between text-[15px]">
+          <span className="mut">{broken ? 'Первая нарушенная запись' : 'Записей в цепочке'}</span>
+          <b>{broken ? `№ ${result.broken_seq ?? '—'}` : result.entries}</b>
+        </div>
+      )}
+      <p className="mut mt-3 text-[13px] leading-[1.55]">
+        Каждая запись связана с предыдущей хешем. Если кто-то изменит или удалит запись, проверка покажет номер первой нарушенной.
+      </p>
+      <button type="button" className="btn btn-bo mt-4 min-h-[46px] w-full" onClick={() => mutation.mutate()} disabled={mutation.isPending || !canVerify}>
+        <ShieldCheck className="size-[18px]" strokeWidth={1.8} aria-hidden />
+        {mutation.isPending ? 'Проверяем…' : result ? 'Проверить заново' : 'Проверить'}
+      </button>
+      {mutation.isError && (
+        <p role="alert" className="shake mt-2.5 text-[13px] font-medium text-destructive">
+          {errorText(mutation.error)}
+        </p>
+      )}
+      <p className="mut mt-2.5 text-xs">Доступно владельцу и администраторам</p>
+    </section>
   )
 }

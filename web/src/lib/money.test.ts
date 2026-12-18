@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRubApprox, formatZatAmount, formatZec, parseZatString, parseZecToZat } from './money'
+import { formatZatAmount, formatZec, parseZatString, parseZecToZat } from './money'
 
 describe('parseZecToZat', () => {
   it('парсит целые и дробные суммы без float', () => {
@@ -39,20 +39,21 @@ describe('parseZatString', () => {
 
 describe('formatZec', () => {
   it('форматирует в русском формате с группировкой', () => {
-    expect(formatZec(124_590_000_000n)).toBe('1\u202F245,90000000')
+    expect(formatZec(124_590_000_000n)).toBe('1\u00A0245,90000000')
     expect(formatZec(150_000_000n)).toBe('1,50000000')
-    expect(formatZec(1_500_000_000_000n)).toBe('15\u202F000,00000000')
+    expect(formatZec(1_500_000_000_000n)).toBe('15\u00A0000,00000000')
   })
 
-  it('trimTrailingZeros убирает нули', () => {
-    expect(formatZec(150_000_000n, { trimTrailingZeros: true })).toBe('1,5')
-    expect(formatZec(100_000_000n, { trimTrailingZeros: true })).toBe('1')
+  it('trimTrailingZeros убирает нули, но оставляет два знака', () => {
+    expect(formatZec(150_000_000n, { trimTrailingZeros: true })).toBe('1,50')
+    expect(formatZec(100_000_000n, { trimTrailingZeros: true })).toBe('1,00')
     expect(formatZec(10_000n, { trimTrailingZeros: true })).toBe('0,0001')
-    expect(formatZec(0n, { trimTrailingZeros: true })).toBe('0')
+    expect(formatZec(0n, { trimTrailingZeros: true })).toBe('0,00')
+    expect(formatZec(124_590_000_000n, { trimTrailingZeros: true })).toBe('1\u00A0245,90')
   })
 
   it('отрицательные суммы со знаком минус', () => {
-    expect(formatZec(-48_000_000_000n, { trimTrailingZeros: true })).toBe('\u2212480')
+    expect(formatZec(-48_000_000_000n, { trimTrailingZeros: true })).toBe('\u2212480,00')
   })
 
   it('принимает строки контракта', () => {
@@ -63,13 +64,6 @@ describe('formatZec', () => {
 
 describe('formatZatAmount', () => {
   it('добавляет единицу', () => {
-    expect(formatZatAmount('150000000', { trimTrailingZeros: true })).toBe('1,5 ZEC')
-  })
-})
-
-describe('formatRubApprox', () => {
-  it('демо-курс для подсказки', () => {
-    expect(formatRubApprox('100000000')).toBe('≈ 311 ₽')
-    expect(formatRubApprox('124590000000')).toBe('≈ 387\u00A0475 ₽')
+    expect(formatZatAmount('150000000', { trimTrailingZeros: true })).toBe('1,50 ZEC')
   })
 })

@@ -107,7 +107,7 @@ func (r *Repository) Activate(ctx context.Context, fundID uuid.UUID) error {
 	return nil
 }
 
-// BeginClosing переводит временный активный фонд в closing; иначе domain.ErrFundConflict.
+// BeginClosing переводит активный фонд в closing; иначе domain.ErrFundConflict.
 func (r *Repository) BeginClosing(ctx context.Context, fundID uuid.UUID) error {
 	n, err := r.q(ctx).BeginClosingFund(ctx, fundID)
 	if err != nil {

@@ -1,135 +1,195 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useParams } from '@tanstack/react-router'
+import { CirclePlus, ShoppingCart, X } from 'lucide-react'
 import { useState } from 'react'
-import { ShoppingCart, TrainFront, Users } from 'lucide-react'
-import type { ComponentType } from 'react'
-import { fundsOptions, transactionsOptions } from '../api/queries'
+import { errorText } from '../api/errors'
+import { flattenPages, membersOptions, proposalsOptions, transactionsInfiniteOptions } from '../api/queries'
+import { AuditCard } from '../components/audit/AuditCard'
 import { Alert, Skeleton } from '../components/ui/feedback'
-import { formatDateShort } from '../lib/dates'
-import { formatRubApprox, formatZec } from '../lib/money'
+import { Amount } from '../components/money/Amount'
 import { cn } from '../lib/utils'
+import { Swap } from '../components/ui/motion'
+import { Loadable } from '../components/ui/states'
+import { useFreshKeys } from '../lib/motion/hooks'
 import type { components } from '../api/types.gen'
 
 type ChainTransaction = components['schemas']['ChainTransaction']
+type Proposal = components['schemas']['Proposal']
 
 const FILTERS = ['Все', 'Пополнения', 'Расходы', 'Ожидают'] as const
 type Filter = (typeof FILTERS)[number]
 
-const EXPENSE_ICONS: ComponentType<{ className?: string; strokeWidth?: number }>[] = [ShoppingCart, TrainFront, Users]
+type Tone = 'paid' | 'income' | 'voting' | 'pending' | 'rejected'
+
+/** Строка истории: проводка в сети или заявка, ещё не дошедшая до сети. */
+type Entry = {
+  key: string
+  at: string
+  title: string
+  who?: string
+  incoming: boolean
+  amountZat: string
+  tone: Tone
+  label: string
+  detail?: string
+}
+
+const TONES: Record<Tone, { icon: { background: string; color: string }; pill: string }> = {
+  paid: { icon: { background: '#E9F0EE', color: '#3A5A50' }, pill: 'bg-[#DDF3E4] text-[#13683A]' },
+  income: { icon: { background: '#DDF3E4', color: '#13683A' }, pill: 'bg-[#DDF3E4] text-[#13683A]' },
+  voting: { icon: { background: '#FDE6D2', color: '#B54708' }, pill: 'bg-[#FDEBD0] text-[#8A4B05]' },
+  pending: { icon: { background: '#FDE6D2', color: '#B54708' }, pill: 'bg-[#FDEBD0] text-[#8A4B05]' },
+  rejected: { icon: { background: '#FDE0DA', color: '#A5200F' }, pill: 'bg-[#FDE0DA] text-[#A5200F]' },
+}
 
 function dayLabel(iso: string): string {
   const date = new Date(iso)
   const today = new Date()
-  const isToday = date.toDateString() === today.toDateString()
-  const yesterday = new Date(today.getTime() - 86_400_000)
-  if (isToday) return 'Сегодня'
-  if (date.toDateString() === yesterday.toDateString()) return 'Вчера'
-  return formatDateShort(iso)
+  if (date.toDateString() === today.toDateString()) return 'Сегодня'
+  if (date.toDateString() === new Date(today.getTime() - 86_400_000).toDateString()) return 'Вчера'
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 }
 
-function HistoryRow({ tx, title }: { tx: ChainTransaction; title?: string }) {
+function txEntry(tx: ChainTransaction, proposal: Proposal | undefined, nameOf: (id: string) => string): Entry {
   const incoming = tx.direction === 'incoming'
-  const Icon = incoming ? PlusCircleIcon : EXPENSE_ICONS[0] ?? ShoppingCart
-  const chip =
-    tx.status === 'pending'
-      ? { label: 'Ожидает', cls: 'pill-soft' }
-      : tx.status === 'failed'
-        ? { label: 'Ошибка', cls: 'pill-warn' }
-        : incoming
-          ? { label: 'Пополнение', cls: 'pill' }
-          : { label: 'Оплачено', cls: 'pill' }
+  const tone: Tone = tx.status === 'pending' ? 'pending' : tx.status === 'failed' ? 'rejected' : incoming ? 'income' : 'paid'
+  const label = tx.status === 'pending' ? 'Ожидает' : tx.status === 'failed' ? 'Ошибка' : incoming ? 'Пополнение' : 'Оплачено'
+  return {
+    key: tx.txid,
+    at: proposal?.created_at ?? tx.detected_at,
+    title: proposal ? proposal.purpose : incoming ? 'Пополнение фонда' : 'Расход фонда',
+    who: proposal ? nameOf(proposal.author_member_id) : undefined,
+    incoming,
+    amountZat: tx.amount_zat,
+    tone,
+    label,
+    detail: proposal ? undefined : `${tx.confirmations} подтв.`,
+  }
+}
+
+function proposalEntry(p: Proposal, nameOf: (id: string) => string): Entry {
+  const rejected = p.status !== 'voting'
+  return {
+    key: `proposal-${p.id}`,
+    at: p.created_at,
+    title: p.purpose,
+    who: nameOf(p.author_member_id),
+    incoming: false,
+    amountZat: p.amount_zat,
+    tone: rejected ? 'rejected' : 'voting',
+    label: rejected ? 'Отклонено' : 'Голосование',
+  }
+}
+
+function HistoryRow({ entry, fresh }: { entry: Entry; fresh: boolean }) {
+  const tone = TONES[entry.tone]
+  const Icon = entry.tone === 'rejected' ? X : entry.incoming ? CirclePlus : ShoppingCart
   return (
-    <div className="row sep flex-wrap py-[14px]">
-      <div className="ic" style={incoming ? { background: '#DDF3E4', color: '#13683A' } : { background: '#FDE6D2', color: '#B54708' }}>
-        <Icon className="size-6" strokeWidth={1.8} />
+    <div className={cn('row sep flex-wrap py-[14px]', fresh && 'flash')}>
+      <div className="ic" style={tone.icon}>
+        <Icon className="size-6" strokeWidth={1.8} aria-hidden />
       </div>
       <div className="min-w-0 flex-[1_1_200px]">
-        <div className="truncate text-base font-bold">{title ?? (incoming ? 'Пополнение фонда' : 'Расход фонда')}</div>
+        <div className="truncate text-base font-bold">{entry.title}</div>
         <div className="mut mt-[3px] text-[14px]">
-          {formatDateShort(tx.detected_at)} · {tx.confirmations} подтв.
+          {[entry.who, new Date(entry.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), entry.detail].filter(Boolean).join(' · ')}
         </div>
       </div>
       <div className="flex-none text-right">
-        <div className={cn('text-[17px] font-extrabold', incoming ? 'text-[#13804A]' : 'text-[#14231C]')}>
-          {incoming ? '+' : '\u2212'}
-          {formatZec(tx.amount_zat, { trimTrailingZeros: true })} ZEC
-        </div>
-        <div className="mut mt-0.5 text-[13px]">{formatRubApprox(tx.amount_zat)}</div>
+        <Amount
+          zat={entry.incoming ? entry.amountZat : -BigInt(entry.amountZat)}
+          prefix={entry.incoming ? '+' : undefined}
+          className={cn('block text-[17px] font-extrabold', entry.incoming ? 'text-[#13804A]' : 'text-[#14231C]')}
+        />
       </div>
-      <span className={cn('pill min-w-[120px] justify-center', chip.cls)}>{chip.label}</span>
+      <Swap value={entry.label} className={cn('pill min-w-[120px] justify-center', tone.pill)}>
+        {entry.label}
+      </Swap>
     </div>
-  )
-}
-
-function PlusCircleIcon(props: { className?: string; strokeWidth?: number }) {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={props.className}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 8v8M8 12h8" />
-    </svg>
   )
 }
 
 /** Экран «История» — фильтры-чипсы и группировка по дням, разметка по макету. */
 export function HistoryPage() {
+  const { fundId } = useParams({ from: '/shell/funds/$fundId/history' })
   const [filter, setFilter] = useState<Filter>('Все')
-  const fundsQuery = useQuery(fundsOptions)
-  const fund = fundsQuery.data?.items[0]
-  const txQuery = useQuery({ ...transactionsOptions(fund?.id ?? ''), enabled: fund !== undefined })
+  const txQuery = useInfiniteQuery(transactionsInfiniteOptions(fundId))
+  const proposalsQuery = useQuery(proposalsOptions(fundId))
+  const membersQuery = useQuery(membersOptions(fundId))
+  const nameOf = (id: string): string => membersQuery.data?.items.find((m) => m.id === id)?.name ?? 'Участник'
 
-  const items = (txQuery.data?.items ?? []).filter((tx) => {
-    if (filter === 'Пополнения') return tx.direction === 'incoming'
-    if (filter === 'Расходы') return tx.direction === 'outgoing' && tx.status !== 'pending'
-    if (filter === 'Ожидают') return tx.status === 'pending'
+  const proposals = proposalsQuery.data?.items ?? []
+  const txids = new Set(flattenPages(txQuery.data).map((tx) => tx.txid))
+  const entries: Entry[] = [
+    ...flattenPages(txQuery.data).map((tx) =>
+      txEntry(
+        tx,
+        proposals.find((p) => p.txid === tx.txid),
+        nameOf,
+      ),
+    ),
+    ...proposals.filter((p) => (p.status === 'voting' || p.status === 'rejected') && !(p.txid && txids.has(p.txid))).map((p) => proposalEntry(p, nameOf)),
+  ].sort((a, b) => b.at.localeCompare(a.at))
+
+  const items = entries.filter((e) => {
+    if (filter === 'Пополнения') return e.incoming
+    if (filter === 'Расходы') return !e.incoming && e.tone !== 'voting' && e.tone !== 'pending'
+    if (filter === 'Ожидают') return e.tone === 'voting' || e.tone === 'pending'
     return true
   })
 
   // Группировка по дням в порядке следования списка
-  const groups: { label: string; rows: ChainTransaction[] }[] = []
-  for (const tx of items) {
-    const label = dayLabel(tx.detected_at)
+  const groups: { label: string; rows: Entry[] }[] = []
+  for (const entry of items) {
+    const label = dayLabel(entry.at)
     const last = groups.at(-1)
-    if (last && last.label === label) last.rows.push(tx)
-    else groups.push({ label, rows: [tx] })
+    if (last && last.label === label) last.rows.push(entry)
+    else groups.push({ label, rows: [entry] })
   }
+  const loading = txQuery.isPending || proposalsQuery.isPending
+  const fresh = useFreshKeys(entries.map((e) => e.key), 'head', !loading)
 
   return (
-    <div>
+    <div className="stagger">
       <div className="mb-6">
         <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">История</h1>
         <p className="mut mt-1.5 text-[15px]">Все пополнения и расходы фонда</p>
       </div>
 
-      <div className="flex flex-wrap items-start gap-6">
+      <div className="stagger no-enter flex flex-wrap items-start gap-6">
         <div className="card min-w-0 flex-[1_1_560px] !p-[24px_28px_12px]">
-          <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Фильтр операций" className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={cn(
-                  'inline-flex h-[38px] items-center rounded-full px-4 text-[14px] font-bold',
-                  filter === f ? 'bg-[#14231C] text-white' : 'border border-[#CFD9D2] bg-white text-[#14231C]',
-                )}
-              >
+              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn('chip', filter === f && 'chip-on')}>
                 {f}
               </button>
             ))}
           </div>
-          {txQuery.isPending && <Skeleton className="mt-5 h-40" />}
-          {txQuery.isError && <Alert variant="destructive" className="mt-5">{txQuery.error.message}</Alert>}
-          {items.length === 0 && !txQuery.isPending && (
-            <p className="py-4 text-sm text-muted-foreground">Операций в этом фильтре нет.</p>
-          )}
-          {groups.map((group) => (
-            <div key={group.label}>
-              <div className="mut mb-0.5 mt-[22px] text-[13px] font-bold uppercase tracking-[0.04em]">{group.label}</div>
-              {group.rows.map((tx) => (
-                <HistoryRow key={tx.txid} tx={tx} />
+          <Loadable pending={loading} skeleton={<Skeleton className="mt-5 h-40" />}>
+            {() => (
+              <>
+              {txQuery.isError && <Alert variant="destructive" className="mt-5">{errorText(txQuery.error)}</Alert>}
+              {items.length === 0 && !loading && <p className="py-4 text-sm text-muted-foreground">Операций в этом фильтре нет.</p>}
+              {groups.map((group) => (
+                <div key={group.label} className="stagger-fade">
+                  <h2 className="mut mb-0.5 mt-[22px] text-[13px] font-bold uppercase tracking-[0.04em]">{group.label}</h2>
+                  {group.rows.map((entry) => (
+                    <HistoryRow key={entry.key} entry={entry} fresh={fresh.has(entry.key)} />
+                  ))}
+                </div>
               ))}
-            </div>
-          ))}
+              </>
+            )}
+          </Loadable>
+          {txQuery.hasNextPage && (
+            <button type="button" className="btn btn-bo my-4" onClick={() => void txQuery.fetchNextPage()} disabled={txQuery.isFetchingNextPage}>
+              Показать ещё
+            </button>
+          )}
         </div>
+        <aside className="w-full min-w-[280px] flex-[0_1_340px]">
+          <AuditCard fundId={fundId} />
+        </aside>
       </div>
     </div>
   )

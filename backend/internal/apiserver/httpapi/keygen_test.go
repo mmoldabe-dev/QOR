@@ -218,3 +218,50 @@ func TestKeygenResultConflictIsStableOverHTTP(t *testing.T) {
 		t.Errorf("finalize after failure: %d %s", res.status, res.body)
 	}
 }
+
+func TestFundExposesLiveKeygenSessionToParticipantsOnly(t *testing.T) {
+	e := setup(t)
+	owner, alice, bob := e.register("owner"), e.register("alice"), e.register("bob")
+	fund := e.createFund(owner)
+	e.join(owner, alice, fund.ID)
+	e.join(owner, bob, fund.ID)
+	ids := e.memberIDs(owner, fund.ID)
+	path := "/api/v1/funds/" + fund.ID.String()
+	sessionOf := func(cookie, url string) string {
+		var f struct {
+			KeygenSessionID string `json:"keygen_session_id"`
+		}
+		res := e.call("GET", url, nil, cookie, nil)
+		if res.status != 200 {
+			t.Fatalf("%s: %d %s", url, res.status, res.body)
+		}
+		res.json(t, &f)
+		return f.KeygenSessionID
+	}
+	if got := sessionOf(alice, path); got != "" {
+		t.Errorf("session before the ceremony: %q", got)
+	}
+
+	// В церемонию входят владелец и alice, bob остаётся участником фонда без неё.
+	res := e.call("POST", path+"/keygen", map[string]any{"member_ids": []uuid.UUID{ids["owner"], ids["alice"]}}, owner, key())
+	if res.status != 201 {
+		t.Fatalf("start keygen: %d %s", res.status, res.body)
+	}
+	var started keygenSession
+	res.json(t, &started)
+	if got := sessionOf(alice, path); got != started.ID.String() {
+		t.Errorf("participant sees %q, want %s", got, started.ID)
+	}
+	if got := sessionOf(bob, path); got != "" {
+		t.Errorf("non-participant sees %q", got)
+	}
+	var list struct {
+		Items []struct {
+			KeygenSessionID string `json:"keygen_session_id"`
+		} `json:"items"`
+	}
+	e.call("GET", "/api/v1/funds", nil, alice, nil).json(t, &list)
+	if len(list.Items) != 1 || list.Items[0].KeygenSessionID != started.ID.String() {
+		t.Errorf("fund list = %+v", list.Items)
+	}
+}

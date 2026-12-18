@@ -673,6 +673,545 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rates/zec-kzt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Получить курс ZEC к тенге
+         * @description Справочный курс для показа приблизительной суммы в тенге рядом с суммой в ZEC.
+         *     Деньги фонда всегда считаются в zatoshi, курс влияет только на отображение.
+         *     Сессия не нужна. Сервер берёт курс у публичного провайдера, держит его в памяти
+         *     около 5 минут и при недоступности провайдера отдаёт последнее удачное значение, а
+         *     если его не было, настроенный фиксированный курс (source=fallback). Ответ не
+         *     бывает 5xx из-за сбоя провайдера.
+         */
+        get: operations["getZecKztRate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/pots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить копилки фонда
+         * @description Копилки в порядке создания от новых к старым. Баланс копилки это сумма проводок её счёта pot:{id}.
+         */
+        get: operations["listPots"];
+        put?: never;
+        /**
+         * Создать копилку
+         * @description Owner или admin создают копилку. Деньги в копилку попадают только
+         *     одобренной заявкой kind=pot_transfer, при создании баланс нулевой.
+         */
+        post: operations["createPot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pots/{pot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор копилки. */
+                pot_id: components["parameters"]["PotId"];
+            };
+            cookie?: never;
+        };
+        /** Получить копилку */
+        get: operations["getPot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Изменить копилку
+         * @description Owner или admin меняют название и цель. Закрытую копилку менять нельзя.
+         */
+        patch: operations["updatePot"];
+        trace?: never;
+    };
+    "/pots/{pot_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор копилки. */
+                pot_id: components["parameters"]["PotId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Закрыть копилку
+         * @description Owner или admin закрывают пустую копилку. Баланс должен быть нулевым,
+         *     иначе 409 pot_not_empty. Закрытая копилка не принимает деньги.
+         */
+        post: operations["closePot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить займы фонда
+         * @description Займы появляются, когда заявка kind=loan подтверждена сетью. Порядок по времени создания и ID от новых к старым.
+         */
+        get: operations["listLoans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loans/{loan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор займа. */
+                loan_id: components["parameters"]["LoanId"];
+            };
+            cookie?: never;
+        };
+        /** Получить заём */
+        get: operations["getLoan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loans/{loan_id}/repayments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор займа. */
+                loan_id: components["parameters"]["LoanId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить возвраты по займу
+         * @description Возвраты от новых к старым.
+         */
+        get: operations["listLoanRepayments"];
+        put?: never;
+        /**
+         * Засчитать пополнение в возврат займа
+         * @description Owner, admin или сам заёмщик засчитывают подтверждённое пополнение заёмщика в погашение.
+         *     Пополнение должно прийти на адрес заёмщика, быть подтверждено и не засчитано ранее
+         *     (лимит по сумме пополнения). Сумма не больше остатка долга. Деньги уже зачислены в
+         *     свободный остаток watcher-ом, операция только переносит их из дебиторки займа.
+         */
+        post: operations["recordLoanRepayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/splits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить разделённые расходы
+         * @description Расходы, разделённые между участниками, от новых к старым. Деньги фонда они не двигают.
+         */
+        get: operations["listSplits"];
+        put?: never;
+        /**
+         * Разделить расход между участниками
+         * @description Member, admin и owner записывают расход, который оплатил один участник за нескольких.
+         *     Можно указать shares явно (сумма равна total_zat) либо member_ids для равного деления:
+         *     остаток в zatoshi достаётся первым участникам в порядке member_ids. Не оба сразу.
+         *     Деньги фонда и ledger не затрагиваются: это учёт долгов между участниками.
+         */
+        post: operations["createSplit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить взаиморасчёты участников
+         * @description Сальдо по каждому участнику и минимальный список переводов, который гасит долги.
+         *     Считается по разделённым расходам и записанным расчётам.
+         */
+        get: operations["getDebts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/debts/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Записать расчёт по долгу
+         * @description Кредитор записывает, что должник вернул ему часть долга вне фонда. Сумма не больше
+         *     текущего долга этого должника перед кредитором. Запись неизменяема.
+         */
+        post: operations["recordDebtSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить календарь фонда
+         * @description Объединяет события фонда, личные напоминания пользователя и производные записи:
+         *     срок голосования открытых заявок, срок возврата займов, дата окончания временного фонда.
+         *     Диапазон не больше 366 дней.
+         */
+        get: operations["getCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/calendar/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Создать событие календаря
+         * @description Событие visibility=personal видит и получает напоминание только автор, visibility=fund все
+         *     участники. Событие для фонда создают owner, admin и member, личное любой участник.
+         *     remind_at в будущем и не позже starts_at. У участника не больше 500 будущих событий в фонде,
+         *     иначе 409 calendar_limit.
+         */
+        post: operations["createCalendarEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendar/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор события календаря. */
+                event_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Удалить событие календаря
+         * @description Автор события, а для событий фонда ещё owner и admin.
+         */
+        delete: operations["deleteCalendarEvent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить сообщения чата
+         * @description Сообщения от новых к старым. Читать могут все участники.
+         */
+        get: operations["listChatMessages"];
+        put?: never;
+        /**
+         * Отправить сообщение
+         * @description Пишут все активные участники. Сообщение неизменяемо. Текст 1-2000 символов после обрезки
+         *     пробелов. Не больше 30 сообщений в минуту на участника.
+         */
+        post: operations["postChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить аналитику фонда
+         * @description Поступления, расходы и комиссии по периодам, остаток на конец каждого периода, пополнения по
+         *     участникам и крупнейшие получатели. Диапазон не больше 366 дней.
+         */
+        get: operations["getAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить чистые вклады участников
+         * @description Чистый вклад = пополнения участника минус выданные ему займы плюс покрытие по его займам
+         *     гарантами минус покрытие, оплаченное им как гарантом. По нему делится остаток при закрытии фонда.
+         */
+        get: operations["listContributions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/payout-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить свой адрес выплаты
+         * @description Адрес, на который участник получит долю при закрытии фонда. Свой для каждого участника.
+         */
+        get: operations["getPayoutAddress"];
+        /**
+         * Задать свой адрес выплаты
+         * @description Адрес проверяется для testnet. Менять можно, пока фонд active или closing и нет заявки выплаты в
+         *     голосовании или подписи.
+         */
+        put: operations["setPayoutAddress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Начать закрытие фонда
+         * @description Только владелец, для любого типа фонда. Условия: фонд active, копилки пусты и закрыты, нет займов
+         *     с остатком, нет активных гарантий. Фонд переходит в closing, открытые заявки на голосовании
+         *     отменяются, новые не принимаются. У временного фонда закрытие также начинается автоматически после ends_at.
+         *     Если выплачивать нечего (свободный остаток не больше комиссии выплаты) и нет заявок в полёте,
+         *     фонд сразу становится closed. Повторный вызов для фонда в closing безопасен: если выплата
+         *     невозможна, а ничто не мешает, фонд закрывается, иначе возвращается текущее состояние.
+         */
+        post: operations["startFundClosing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/closing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить состояние закрытия и расчёт выплат
+         * @description Для фонда в closing. blockers перечисляет, что мешает выплате. payouts это расчёт: пул это свободный остаток
+         *     минус max_fee, доли пропорциональны чистому вкладу (остаток от округления по одному zatoshi получают
+         *     большие дробные остатки первыми). При положительном остатке и отсутствии участников с положительным
+         *     чистым вкладом выплата заблокирована. address пуст, если участник не задал адрес выплаты.
+         */
+        get: operations["getFundClosing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/funds/{fund_id}/closing/payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Создать заявку на выплату при закрытии
+         * @description Owner создаёт заявку kind=closing: один перевод с выходами по числу участников с положительной долей.
+         *     Нужны адреса выплат у всех таких участников и отсутствие заявок в полёте. Дальше обычное
+         *     голосование порога и подпись. После подтверждения фонд становится closed, если больше нечего выплачивать.
+         */
+        post: operations["createClosingPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loans/{loan_id}/guarantees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор займа. */
+                loan_id: components["parameters"]["LoanId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Получить гарантии по займу
+         * @description Гарантии от новых к старым.
+         */
+        get: operations["listLoanGuarantees"];
+        put?: never;
+        /**
+         * Дать гарантию по займу
+         * @description Участник (не заёмщик) блокирует свои деньги в фонде как залог по активному займу. Сумма не больше его
+         *     свободного чистого вклада (вклад минус уже заложенное) и не больше свободного остатка фонда;
+         *     сумма всех гарантий по займу не больше остатка долга. Залог снимается при полном возврате займа,
+         *     при списании долга идёт на покрытие потери.
+         */
+        post: operations["createLoanGuarantee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -688,6 +1227,24 @@ export interface components {
             detail?: string;
             /** Format: uri-reference */
             instance?: string;
+        };
+        /**
+         * @description Справочный курс ZEC к тенге. Строка десятичная, без экспоненты и знака; для расчёта
+         *     на клиенте используйте целочисленную арифметику, не числа с плавающей точкой.
+         */
+        ZecKztRate: {
+            /**
+             * @description Тенге за 1 ZEC.
+             * @example 18250.37
+             */
+            rate: string;
+            /**
+             * @description live это значение публичного провайдера, fallback это курс из настроек сервера.
+             * @enum {string}
+             */
+            source: "live" | "fallback";
+            /** @description Время последнего удачного запроса к провайдеру или запуска сервера для fallback. */
+            updated_at: components["schemas"]["Timestamp"];
         };
         /** Format: uuid */
         Id: string;
@@ -898,24 +1455,43 @@ export interface components {
             /** @description Отсутствует, если это последняя страница. */
             next_cursor?: string;
         };
+        /**
+         * @description Для обычного платежа заданы recipient и amount_zat. Для заявки kind=closing вместо них
+         *     передаётся outputs: все выходы одной транзакции, браузер проверяет каждый.
+         */
         SigningIntent: {
             /** @enum {string} */
             network: "testnet";
-            recipient: components["schemas"]["Address"];
-            amount_zat: components["schemas"]["PositiveZatoshi"];
+            recipient?: components["schemas"]["Address"];
+            amount_zat?: components["schemas"]["PositiveZatoshi"];
             max_fee_zat: components["schemas"]["Zatoshi"];
+            outputs?: components["schemas"]["ProposalOutput"][];
         };
+        /**
+         * @description Вид заявки задаёт обязательные поля. spend: max_fee_zat и recipient, необязательный
+         *     source_pot_id (резерв из копилки вместо свободного остатка). pot_transfer: pot_id и
+         *     direction, без recipient и комиссии, одобрение сразу переносит деньги внутри фонда,
+         *     подпись не нужна. loan: max_fee_zat, recipient и borrower_member_id, после подтверждения
+         *     сетью создаётся заём. reimbursement: max_fee_zat и recipient, payee_member_id по
+         *     умолчанию автор и только автор может быть получателем. loan_writeoff: loan_id, голосование порога
+         *     без подписи, одобрение сразу списывает остаток долга (гарантии покрывают потерю в порядке
+         *     выдачи), заявка становится confirmed. У loan необязателен due_at, срок возврата. Заявку closing
+         *     создаёт только POST /funds/{id}/closing/payout. Лишние для вида поля дают 400.
+         */
         CreateProposalRequest: {
-            /**
-             * @default spend
-             * @enum {string}
-             */
-            kind: "spend";
+            kind?: components["schemas"]["ProposalKind"];
             amount_zat: components["schemas"]["PositiveZatoshi"];
-            max_fee_zat: components["schemas"]["Zatoshi"];
-            recipient: components["schemas"]["Address"];
+            max_fee_zat?: components["schemas"]["Zatoshi"];
+            recipient?: components["schemas"]["Address"];
             purpose: string;
             expires_at: components["schemas"]["Timestamp"];
+            pot_id?: components["schemas"]["Id"];
+            direction?: components["schemas"]["PotDirection"];
+            source_pot_id?: components["schemas"]["Id"];
+            borrower_member_id?: components["schemas"]["Id"];
+            payee_member_id?: components["schemas"]["Id"];
+            loan_id?: components["schemas"]["Id"];
+            due_at?: components["schemas"]["Timestamp"];
         };
         UpdateProposalRequest: {
             version: components["schemas"]["ProposalVersion"];
@@ -948,11 +1524,10 @@ export interface components {
             author_member_id: components["schemas"]["Id"];
             version: components["schemas"]["ProposalVersion"];
             status: components["schemas"]["ProposalStatus"];
-            /** @enum {string} */
-            kind: "spend";
+            kind: components["schemas"]["ProposalKind"];
             amount_zat: components["schemas"]["PositiveZatoshi"];
-            max_fee_zat: components["schemas"]["Zatoshi"];
-            recipient: components["schemas"]["Address"];
+            max_fee_zat?: components["schemas"]["Zatoshi"];
+            recipient?: components["schemas"]["Address"];
             purpose: string;
             expires_at: components["schemas"]["Timestamp"];
             created_at: components["schemas"]["Timestamp"];
@@ -960,6 +1535,15 @@ export interface components {
             signing_session_id?: components["schemas"]["Id"];
             signing_expires_at?: components["schemas"]["Timestamp"];
             txid?: components["schemas"]["Txid"];
+            pot_id?: components["schemas"]["Id"];
+            direction?: components["schemas"]["PotDirection"];
+            source_pot_id?: components["schemas"]["Id"];
+            borrower_member_id?: components["schemas"]["Id"];
+            payee_member_id?: components["schemas"]["Id"];
+            loan_id?: components["schemas"]["Id"];
+            due_at?: components["schemas"]["Timestamp"];
+            /** @description Выходы заявки kind=closing. */
+            outputs?: components["schemas"]["ProposalOutput"][];
         };
         ApproveVoteRequest: {
             proposal_version: components["schemas"]["ProposalVersion"];
@@ -1011,6 +1595,266 @@ export interface components {
             fee_zat: components["schemas"]["Zatoshi"];
             verification_payload: components["schemas"]["OpaqueBytes"];
             package: components["schemas"]["OpaqueBytes"];
+        };
+        /**
+         * @default spend
+         * @enum {string}
+         */
+        ProposalKind: "spend" | "pot_transfer" | "loan" | "reimbursement" | "loan_writeoff" | "closing";
+        /**
+         * @description to_pot переносит свободные деньги в копилку, from_pot возвращает их из копилки.
+         * @enum {string}
+         */
+        PotDirection: "to_pot" | "from_pot";
+        Pot: {
+            id: components["schemas"]["Id"];
+            fund_id: components["schemas"]["Id"];
+            name: components["schemas"]["FundName"];
+            target_zat?: components["schemas"]["PositiveZatoshi"];
+            balance_zat: components["schemas"]["Zatoshi"];
+            /** @enum {string} */
+            status: "active" | "closed";
+            created_at: components["schemas"]["Timestamp"];
+        };
+        PotPage: {
+            items: components["schemas"]["Pot"][];
+            /** @description Отсутствует, если это последняя страница. */
+            next_cursor?: string;
+        };
+        CreatePotRequest: {
+            name: components["schemas"]["FundName"];
+            target_zat?: components["schemas"]["PositiveZatoshi"];
+        };
+        UpdatePotRequest: {
+            name?: components["schemas"]["FundName"];
+            target_zat?: components["schemas"]["PositiveZatoshi"];
+        };
+        ClosePotRequest: Record<string, never>;
+        Loan: {
+            id: components["schemas"]["Id"];
+            fund_id: components["schemas"]["Id"];
+            proposal_id: components["schemas"]["Id"];
+            borrower_member_id: components["schemas"]["Id"];
+            principal_zat: components["schemas"]["PositiveZatoshi"];
+            repaid_zat: components["schemas"]["Zatoshi"];
+            outstanding_zat: components["schemas"]["Zatoshi"];
+            /** @enum {string} */
+            status: "active" | "repaid" | "written_off";
+            due_at?: components["schemas"]["Timestamp"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        LoanPage: {
+            items: components["schemas"]["Loan"][];
+            /** @description Отсутствует, если это последняя страница. */
+            next_cursor?: string;
+        };
+        LoanRepaymentRequest: {
+            txid: components["schemas"]["Txid"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            output_index: number;
+            amount_zat: components["schemas"]["PositiveZatoshi"];
+        };
+        LoanRepayment: {
+            id: components["schemas"]["Id"];
+            loan_id: components["schemas"]["Id"];
+            txid: components["schemas"]["Txid"];
+            /** Format: int32 */
+            output_index: number;
+            amount_zat: components["schemas"]["PositiveZatoshi"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        LoanRepaymentPage: {
+            items: components["schemas"]["LoanRepayment"][];
+            /** @description Отсутствует, если это последняя страница. */
+            next_cursor?: string;
+        };
+        SplitShare: {
+            member_id: components["schemas"]["Id"];
+            share_zat: components["schemas"]["Zatoshi"];
+        };
+        Split: {
+            id: components["schemas"]["Id"];
+            fund_id: components["schemas"]["Id"];
+            title: string;
+            total_zat: components["schemas"]["PositiveZatoshi"];
+            paid_by_member_id: components["schemas"]["Id"];
+            created_by_member_id: components["schemas"]["Id"];
+            shares: components["schemas"]["SplitShare"][];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        SplitPage: {
+            items: components["schemas"]["Split"][];
+            /** @description Отсутствует, если это последняя страница. */
+            next_cursor?: string;
+        };
+        CreateSplitRequest: {
+            title: string;
+            total_zat: components["schemas"]["PositiveZatoshi"];
+            paid_by_member_id: components["schemas"]["Id"];
+            /** @description Равное деление между этими участниками. Взаимоисключимо с shares. */
+            member_ids?: components["schemas"]["Id"][];
+            /** @description Явные доли, сумма равна total_zat. Взаимоисключимо с member_ids. */
+            shares?: components["schemas"]["SplitShare"][];
+        };
+        MemberDebt: {
+            member_id: components["schemas"]["Id"];
+            owed_zat: components["schemas"]["Zatoshi"];
+            owes_zat: components["schemas"]["Zatoshi"];
+        };
+        DebtTransfer: {
+            from_member_id: components["schemas"]["Id"];
+            to_member_id: components["schemas"]["Id"];
+            amount_zat: components["schemas"]["PositiveZatoshi"];
+        };
+        DebtSummary: {
+            balances: components["schemas"]["MemberDebt"][];
+            transfers: components["schemas"]["DebtTransfer"][];
+        };
+        DebtSettlementRequest: {
+            from_member_id: components["schemas"]["Id"];
+            amount_zat: components["schemas"]["PositiveZatoshi"];
+        };
+        DebtSettlement: {
+            id: components["schemas"]["Id"];
+            fund_id: components["schemas"]["Id"];
+            from_member_id: components["schemas"]["Id"];
+            to_member_id: components["schemas"]["Id"];
+            amount_zat: components["schemas"]["PositiveZatoshi"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ProposalOutput: {
+            member_id: components["schemas"]["Id"];
+            address: components["schemas"]["Address"];
+            amount_zat: components["schemas"]["PositiveZatoshi"];
+        };
+        CalendarEvent: {
+            id: components["schemas"]["Id"];
+            fund_id: components["schemas"]["Id"];
+            title: string;
+            starts_at: components["schemas"]["Timestamp"];
+            remind_at?: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            visibility: "personal" | "fund";
+            created_by_member_id: components["schemas"]["Id"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        CreateCalendarEventRequest: {
+            title: string;
+            starts_at: components["schemas"]["Timestamp"];
+            remind_at?: components["schemas"]["Timestamp"];
+            /**
+             * @default personal
+             * @enum {string}
+             */
+            visibility: "personal" | "fund";
+        };
+        CalendarEntry: {
+            /** @description Непрозрачный идентификатор записи. */
+            id: string;
+            /** @enum {string} */
+            source: "custom" | "proposal" | "loan" | "fund";
+            ref_id?: components["schemas"]["Id"];
+            title: string;
+            starts_at: components["schemas"]["Timestamp"];
+            remind_at?: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            visibility: "personal" | "fund";
+        };
+        CalendarPage: {
+            items: components["schemas"]["CalendarEntry"][];
+        };
+        ChatMessage: {
+            id: components["schemas"]["Id"];
+            fund_id: components["schemas"]["Id"];
+            author_member_id: components["schemas"]["Id"];
+            body: string;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ChatMessagePage: {
+            items: components["schemas"]["ChatMessage"][];
+            /** @description Отсутствует, если это последняя страница. */
+            next_cursor?: string;
+        };
+        PostChatMessageRequest: {
+            body: string;
+        };
+        AnalyticsPeriod: {
+            period_start: components["schemas"]["Timestamp"];
+            inflow_zat: components["schemas"]["Zatoshi"];
+            outflow_zat: components["schemas"]["Zatoshi"];
+            fees_zat: components["schemas"]["Zatoshi"];
+            balance_zat: components["schemas"]["Zatoshi"];
+        };
+        AnalyticsMember: {
+            member_id: components["schemas"]["Id"];
+            deposits_zat: components["schemas"]["Zatoshi"];
+        };
+        AnalyticsRecipient: {
+            recipient: components["schemas"]["Address"];
+            total_zat: components["schemas"]["Zatoshi"];
+            /** Format: int32 */
+            count: number;
+        };
+        Analytics: {
+            /** @enum {string} */
+            bucket: "day" | "week" | "month";
+            series: components["schemas"]["AnalyticsPeriod"][];
+            by_member: components["schemas"]["AnalyticsMember"][];
+            top_recipients: components["schemas"]["AnalyticsRecipient"][];
+        };
+        /** @description Поле net_zat не меньше нуля, отрицательный вклад считается нулевым. */
+        Contribution: {
+            member_id: components["schemas"]["Id"];
+            deposits_zat: components["schemas"]["Zatoshi"];
+            borrowed_zat: components["schemas"]["Zatoshi"];
+            cover_paid_zat: components["schemas"]["Zatoshi"];
+            cover_received_zat: components["schemas"]["Zatoshi"];
+            net_zat: components["schemas"]["Zatoshi"];
+        };
+        ContributionList: {
+            items: components["schemas"]["Contribution"][];
+        };
+        PayoutAddress: {
+            address: components["schemas"]["Address"];
+        };
+        StartClosingRequest: Record<string, never>;
+        ClosingPayout: {
+            member_id: components["schemas"]["Id"];
+            net_zat: components["schemas"]["Zatoshi"];
+            payout_zat: components["schemas"]["Zatoshi"];
+            address?: components["schemas"]["Address"];
+        };
+        FundClosing: {
+            status: components["schemas"]["FundStatus"];
+            blockers: ("loans_outstanding" | "pots_not_empty" | "guarantees_active" | "proposals_in_flight" | "payout_address_missing" | "payout_recipients_missing" | "payout_in_progress")[];
+            pool_zat: components["schemas"]["Zatoshi"];
+            max_fee_zat: components["schemas"]["Zatoshi"];
+            payouts: components["schemas"]["ClosingPayout"][];
+        };
+        CreateClosingPayoutRequest: {
+            max_fee_zat: components["schemas"]["Zatoshi"];
+            expires_at: components["schemas"]["Timestamp"];
+        };
+        CreateGuaranteeRequest: {
+            amount_zat: components["schemas"]["PositiveZatoshi"];
+        };
+        LoanGuarantee: {
+            id: components["schemas"]["Id"];
+            loan_id: components["schemas"]["Id"];
+            guarantor_member_id: components["schemas"]["Id"];
+            amount_zat: components["schemas"]["PositiveZatoshi"];
+            /** @enum {string} */
+            status: "active" | "released" | "called";
+            covered_zat: components["schemas"]["Zatoshi"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        LoanGuaranteePage: {
+            items: components["schemas"]["LoanGuarantee"][];
+            /** @description Отсутствует, если это последняя страница. */
+            next_cursor?: string;
         };
     };
     responses: {
@@ -1214,6 +2058,78 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Состояние копилки не позволяет операцию. */
+        PotConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Заём или пополнение не позволяют зачесть возврат. */
+        LoanConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Пополнение не подходит для возврата. */
+        InvalidLoanRepayment: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Некорректное разделение расхода. */
+        InvalidSplit: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Расчёт не соответствует долгу. */
+        DebtConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Состояние фонда или заявок не позволяет закрытие. */
+        ClosingConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Гарантию дать нельзя. */
+        GuaranteeConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Достигнут предел событий календаря. */
+        CalendarConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Сервис временно недоступен. */
         Unavailable: {
             headers: {
@@ -1278,6 +2194,10 @@ export interface components {
         MemberId: components["schemas"]["Id"];
         /** @description Идентификатор заявки. */
         ProposalId: components["schemas"]["Id"];
+        /** @description Идентификатор копилки. */
+        PotId: components["schemas"]["Id"];
+        /** @description Идентификатор займа. */
+        LoanId: components["schemas"]["Id"];
         /** @description Идентификатор церемонии DKG. */
         KeygenSessionId: components["schemas"]["Id"];
         /** @description Идентификатор сессии подписи. */
@@ -3067,6 +3987,1465 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getZecKztRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Текущий курс. */
+            200: {
+                headers: {
+                    /** @example public, max-age=60 */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rate": "18250.37",
+                     *       "source": "live",
+                     *       "updated_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ZecKztRate"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPots: {
+        parameters: {
+            query?: {
+                /** @description Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Максимум элементов в странице. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Страница результатов. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "77777777-7777-4777-8777-777777777777",
+                     *           "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *           "name": "Отпуск",
+                     *           "target_zat": "500000000",
+                     *           "balance_zat": "120000000",
+                     *           "status": "active",
+                     *           "created_at": "2026-12-16T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PotPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPot: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Отпуск",
+                 *       "target_zat": "500000000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreatePotRequest"];
+            };
+        };
+        responses: {
+            /** @description Создано. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "77777777-7777-4777-8777-777777777777",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "name": "Отпуск",
+                     *       "target_zat": "500000000",
+                     *       "balance_zat": "120000000",
+                     *       "status": "active",
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Pot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["PotConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getPot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор копилки. */
+                pot_id: components["parameters"]["PotId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Копилка с текущим балансом. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "77777777-7777-4777-8777-777777777777",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "name": "Отпуск",
+                     *       "target_zat": "500000000",
+                     *       "balance_zat": "120000000",
+                     *       "status": "active",
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Pot"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updatePot: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Идентификатор копилки. */
+                pot_id: components["parameters"]["PotId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Отпуск 2027"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdatePotRequest"];
+            };
+        };
+        responses: {
+            /** @description Изменённая копилка. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "77777777-7777-4777-8777-777777777777",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "name": "Отпуск 2027",
+                     *       "target_zat": "500000000",
+                     *       "balance_zat": "120000000",
+                     *       "status": "active",
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Pot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["PotConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    closePot: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор копилки. */
+                pot_id: components["parameters"]["PotId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": components["schemas"]["ClosePotRequest"];
+            };
+        };
+        responses: {
+            /** @description Копилка закрыта. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "77777777-7777-4777-8777-777777777777",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "name": "Отпуск",
+                     *       "target_zat": "500000000",
+                     *       "balance_zat": "0",
+                     *       "status": "closed",
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Pot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["PotConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listLoans: {
+        parameters: {
+            query?: {
+                /** @description Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Максимум элементов в странице. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Страница результатов. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "88888888-8888-4888-8888-888888888888",
+                     *           "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *           "proposal_id": "44444444-4444-4444-8444-444444444444",
+                     *           "borrower_member_id": "33333333-3333-4333-8333-333333333334",
+                     *           "principal_zat": "50000000",
+                     *           "repaid_zat": "20000000",
+                     *           "outstanding_zat": "30000000",
+                     *           "status": "active",
+                     *           "created_at": "2026-12-16T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoanPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getLoan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор займа. */
+                loan_id: components["parameters"]["LoanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Заём с остатком долга. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "88888888-8888-4888-8888-888888888888",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "proposal_id": "44444444-4444-4444-8444-444444444444",
+                     *       "borrower_member_id": "33333333-3333-4333-8333-333333333334",
+                     *       "principal_zat": "50000000",
+                     *       "repaid_zat": "20000000",
+                     *       "outstanding_zat": "30000000",
+                     *       "status": "active",
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Loan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listLoanRepayments: {
+        parameters: {
+            query?: {
+                /** @description Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Максимум элементов в странице. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Идентификатор займа. */
+                loan_id: components["parameters"]["LoanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Страница результатов. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "55555555-5555-4555-8555-555555555551",
+                     *           "loan_id": "88888888-8888-4888-8888-888888888888",
+                     *           "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                     *           "output_index": 0,
+                     *           "amount_zat": "20000000",
+                     *           "created_at": "2026-12-16T10:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoanRepaymentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    recordLoanRepayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор займа. */
+                loan_id: components["parameters"]["LoanId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                 *       "output_index": 0,
+                 *       "amount_zat": "20000000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LoanRepaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Создано. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "55555555-5555-4555-8555-555555555551",
+                     *       "loan_id": "88888888-8888-4888-8888-888888888888",
+                     *       "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                     *       "output_index": 0,
+                     *       "amount_zat": "20000000",
+                     *       "created_at": "2026-12-16T10:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoanRepayment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["LoanConflict"];
+            422: components["responses"]["InvalidLoanRepayment"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSplits: {
+        parameters: {
+            query?: {
+                /** @description Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Максимум элементов в странице. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Страница результатов. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "99999999-9999-4999-8999-999999999999",
+                     *           "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *           "title": "Ужин",
+                     *           "total_zat": "10000000",
+                     *           "paid_by_member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "created_by_member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "shares": [
+                     *             {
+                     *               "member_id": "33333333-3333-4333-8333-333333333333",
+                     *               "share_zat": "3333334"
+                     *             },
+                     *             {
+                     *               "member_id": "33333333-3333-4333-8333-333333333334",
+                     *               "share_zat": "3333333"
+                     *             },
+                     *             {
+                     *               "member_id": "33333333-3333-4333-8333-333333333335",
+                     *               "share_zat": "3333333"
+                     *             }
+                     *           ],
+                     *           "created_at": "2026-12-16T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SplitPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSplit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Ужин",
+                 *       "total_zat": "10000000",
+                 *       "paid_by_member_id": "33333333-3333-4333-8333-333333333333",
+                 *       "member_ids": [
+                 *         "33333333-3333-4333-8333-333333333333",
+                 *         "33333333-3333-4333-8333-333333333334",
+                 *         "33333333-3333-4333-8333-333333333335"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateSplitRequest"];
+            };
+        };
+        responses: {
+            /** @description Создано. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "99999999-9999-4999-8999-999999999999",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "title": "Ужин",
+                     *       "total_zat": "10000000",
+                     *       "paid_by_member_id": "33333333-3333-4333-8333-333333333333",
+                     *       "created_by_member_id": "33333333-3333-4333-8333-333333333333",
+                     *       "shares": [
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "share_zat": "3333334"
+                     *         },
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333334",
+                     *           "share_zat": "3333333"
+                     *         },
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333335",
+                     *           "share_zat": "3333333"
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Split"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidSplit"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDebts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Взаиморасчёты фонда. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "balances": [
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "owed_zat": "6666667",
+                     *           "owes_zat": "0"
+                     *         },
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333334",
+                     *           "owed_zat": "0",
+                     *           "owes_zat": "3333334"
+                     *         },
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333335",
+                     *           "owed_zat": "0",
+                     *           "owes_zat": "3333333"
+                     *         }
+                     *       ],
+                     *       "transfers": [
+                     *         {
+                     *           "from_member_id": "33333333-3333-4333-8333-333333333334",
+                     *           "to_member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "amount_zat": "3333334"
+                     *         },
+                     *         {
+                     *           "from_member_id": "33333333-3333-4333-8333-333333333335",
+                     *           "to_member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "amount_zat": "3333333"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DebtSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    recordDebtSettlement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "from_member_id": "33333333-3333-4333-8333-333333333334",
+                 *       "amount_zat": "3333334"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DebtSettlementRequest"];
+            };
+        };
+        responses: {
+            /** @description Создано. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "66666666-6666-4666-8666-666666666661",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "from_member_id": "33333333-3333-4333-8333-333333333334",
+                     *       "to_member_id": "33333333-3333-4333-8333-333333333333",
+                     *       "amount_zat": "3333334",
+                     *       "created_at": "2026-12-16T11:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DebtSettlement"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DebtConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCalendar: {
+        parameters: {
+            query: {
+                from: components["schemas"]["Timestamp"];
+                to: components["schemas"]["Timestamp"];
+            };
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "custom:55555555-5555-4555-8555-555555555551",
+                     *           "source": "custom",
+                     *           "title": "Взнос за январь",
+                     *           "starts_at": "2027-01-05T09:00:00Z",
+                     *           "visibility": "fund",
+                     *           "remind_at": "2027-01-04T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CalendarPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createCalendarEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Взнос за январь",
+                 *       "starts_at": "2027-01-05T09:00:00Z",
+                 *       "remind_at": "2027-01-04T09:00:00Z",
+                 *       "visibility": "fund"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateCalendarEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "55555555-5555-4555-8555-555555555551",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "title": "Взнос за январь",
+                     *       "starts_at": "2027-01-05T09:00:00Z",
+                     *       "remind_at": "2027-01-04T09:00:00Z",
+                     *       "visibility": "fund",
+                     *       "created_by_member_id": "33333333-3333-4333-8333-333333333333",
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CalendarEvent"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["CalendarConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteCalendarEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Идентификатор события календаря. */
+                event_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Выполнено. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listChatMessages: {
+        parameters: {
+            query?: {
+                /** @description Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Максимум элементов в странице. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "55555555-5555-4555-8555-555555555552",
+                     *           "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *           "author_member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "body": "Всем привет",
+                     *           "created_at": "2026-12-16T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ChatMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    postChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "body": "Всем привет"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PostChatMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "55555555-5555-4555-8555-555555555552",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "author_member_id": "33333333-3333-4333-8333-333333333333",
+                     *       "body": "Всем привет",
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAnalytics: {
+        parameters: {
+            query: {
+                from: components["schemas"]["Timestamp"];
+                to: components["schemas"]["Timestamp"];
+                bucket?: "day" | "week" | "month";
+            };
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bucket": "month",
+                     *       "series": [
+                     *         {
+                     *           "period_start": "2026-12-01T00:00:00Z",
+                     *           "inflow_zat": "900000000",
+                     *           "outflow_zat": "100000000",
+                     *           "fees_zat": "20000",
+                     *           "balance_zat": "799980000"
+                     *         }
+                     *       ],
+                     *       "by_member": [
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "deposits_zat": "600000000"
+                     *         }
+                     *       ],
+                     *       "top_recipients": [
+                     *         {
+                     *           "recipient": "utest1examplerecipientforprism",
+                     *           "total_zat": "100000000",
+                     *           "count": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Analytics"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listContributions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "deposits_zat": "500000000",
+                     *           "borrowed_zat": "0",
+                     *           "cover_paid_zat": "0",
+                     *           "cover_received_zat": "0",
+                     *           "net_zat": "500000000"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ContributionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getPayoutAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "address": "utest1ownerpayoutaddress"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PayoutAddress"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setPayoutAddress: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "address": "utest1ownerpayoutaddress"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PayoutAddress"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "address": "utest1ownerpayoutaddress"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PayoutAddress"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ClosingConflict"];
+            422: components["responses"]["InvalidProposal"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startFundClosing: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": components["schemas"]["StartClosingRequest"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "closing",
+                     *       "blockers": [],
+                     *       "pool_zat": "900000000",
+                     *       "max_fee_zat": "20000",
+                     *       "payouts": [
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "net_zat": "600000000",
+                     *           "payout_zat": "599986667",
+                     *           "address": "utest1ownerpayoutaddress"
+                     *         },
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333334",
+                     *           "net_zat": "300000000",
+                     *           "payout_zat": "299993333"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FundClosing"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ClosingConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getFundClosing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "closing",
+                     *       "blockers": [],
+                     *       "pool_zat": "900000000",
+                     *       "max_fee_zat": "20000",
+                     *       "payouts": [
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "net_zat": "600000000",
+                     *           "payout_zat": "599986667",
+                     *           "address": "utest1ownerpayoutaddress"
+                     *         },
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333334",
+                     *           "net_zat": "300000000",
+                     *           "payout_zat": "299993333"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FundClosing"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createClosingPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор фонда. */
+                fund_id: components["parameters"]["FundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "max_fee_zat": "20000",
+                 *       "expires_at": "2027-02-01T00:00:00Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateClosingPayoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "44444444-4444-4444-8444-444444444444",
+                     *       "fund_id": "22222222-2222-4222-8222-222222222222",
+                     *       "author_member_id": "33333333-3333-4333-8333-333333333333",
+                     *       "kind": "closing",
+                     *       "version": 1,
+                     *       "status": "voting",
+                     *       "amount_zat": "899980000",
+                     *       "max_fee_zat": "20000",
+                     *       "purpose": "Закрытие фонда",
+                     *       "expires_at": "2027-02-01T00:00:00Z",
+                     *       "created_at": "2026-12-16T09:00:00Z",
+                     *       "outputs": [
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "address": "utest1ownerpayoutaddress",
+                     *           "amount_zat": "599986667"
+                     *         },
+                     *         {
+                     *           "member_id": "33333333-3333-4333-8333-333333333334",
+                     *           "address": "utest1memberpayoutaddress",
+                     *           "amount_zat": "299993333"
+                     *         }
+                     *       ],
+                     *       "votes": {
+                     *         "approvals": 0,
+                     *         "rejections": 0,
+                     *         "eligible": 3,
+                     *         "threshold": 2
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ClosingConflict"];
+            422: components["responses"]["InvalidProposal"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listLoanGuarantees: {
+        parameters: {
+            query?: {
+                /** @description Курсор из next_cursor предыдущей страницы для тех же пользователя, запроса и фильтров. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Максимум элементов в странице. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Идентификатор займа. */
+                loan_id: components["parameters"]["LoanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                     *           "loan_id": "88888888-8888-4888-8888-888888888888",
+                     *           "guarantor_member_id": "33333333-3333-4333-8333-333333333333",
+                     *           "amount_zat": "10000000",
+                     *           "status": "active",
+                     *           "covered_zat": "0",
+                     *           "created_at": "2026-12-16T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoanGuaranteePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createLoanGuarantee: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Для запроса с доверенного origin передайте 1. */
+                "X-CSRF-Protection": components["parameters"]["Csrf"];
+                /**
+                 * @description Ключ уникален для пользователя и операции, включая целевой ресурс.
+                 *     Повтор с тем же ключом и семантически тем же запросом возвращает сохранённый
+                 *     ответ после проверки прав. Одновременный повтор не выполняет операцию дважды.
+                 *     Тот же ключ с другим телом даёт 409 idempotency_key_reused.
+                 *     Для нового пользовательского действия сгенерируйте новый ключ.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Идентификатор займа. */
+                loan_id: components["parameters"]["LoanId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "amount_zat": "10000000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateGuaranteeRequest"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                     *       "loan_id": "88888888-8888-4888-8888-888888888888",
+                     *       "guarantor_member_id": "33333333-3333-4333-8333-333333333333",
+                     *       "amount_zat": "10000000",
+                     *       "status": "active",
+                     *       "covered_zat": "0",
+                     *       "created_at": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoanGuarantee"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["GuaranteeConflict"];
             500: components["responses"]["InternalError"];
         };
     };

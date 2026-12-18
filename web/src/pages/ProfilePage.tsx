@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Check, Clock3 } from 'lucide-react'
 import { fundsOptions, meOptions } from '../api/queries'
-import { keyShareStatus, refreshKeyShareStatus, type KeyShareStatus } from '../lib/keys/vault'
+import { KeyShareWarning } from '../components/keys/KeyShareWarning'
+import { KeyShareActions, useFreshKeyShareStatus } from '../components/keys/KeyShare'
 import { Avatar } from '../lib/avatars'
 import { useLogout } from '../components/layout/shells'
-import { useEffect } from 'react'
+import { Skeleton } from '../components/ui/feedback'
+import { Swap } from '../components/ui/motion'
 
 /** Экран «Профиль» — аккаунт, ключи подписи по фондам, сессия. Разметка по макету. */
 export function ProfilePage() {
@@ -13,17 +15,11 @@ export function ProfilePage() {
   const logout = useLogout()
   const fundsQuery = useQuery(fundsOptions)
 
-  useEffect(() => {
-    for (const fund of fundsQuery.data?.items ?? []) {
-      void refreshKeyShareStatus(fund.id)
-    }
-  }, [fundsQuery.data])
-
   if (meQuery.isPending || fundsQuery.isPending) {
     return (
       <div>
         <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Профиль</h1>
-        <div className="card mt-6 h-24 animate-pulse bg-[#EEF2EF]" />
+        <Skeleton className="mt-6 h-24 rounded-[20px]" />
       </div>
     )
   }
@@ -50,20 +46,21 @@ export function ProfilePage() {
   }
 
   const me = meQuery.data
+  const closingFunds = fundsQuery.data?.items.filter((fund) => fund.status === 'closing' || fund.status === 'closed') ?? []
 
   return (
-    <div>
+    <div className="stagger">
       <div className="mb-6">
         <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Профиль</h1>
         <p className="mut mt-1.5 text-[15px]">Ваш аккаунт и ключи</p>
       </div>
 
-      <div className="flex max-w-[760px] flex-col gap-5">
+      <div className="stagger no-enter flex max-w-[760px] flex-col gap-5">
         <section className="card row flex-wrap !p-7 !gap-5">
           <Avatar name={me.name} size="lg" className="!size-[72px] !text-2xl" />
           <div className="min-w-0 flex-[1_1_200px]">
             <h2 className="text-2xl font-extrabold">{me.name}</h2>
-            <p className="mut mt-1 text-[15px]">{me.email}</p>
+            <p className="mut mt-1 text-[15px] [overflow-wrap:anywhere]">{me.email}</p>
           </div>
         </section>
 
@@ -81,7 +78,7 @@ export function ProfilePage() {
             </label>
             <input id="em" className="f opacity-70" disabled value={me.email} />
           </div>
-          <p className="mut mt-2 text-[13px]">Изменение профиля появится вместе с соответствующим эндпоинтом контракта.</p>
+          <p className="mut mt-2 text-[13px]">Имя и email пока изменить нельзя.</p>
         </section>
 
         <section className="card !p-[26px_28px]">
@@ -90,13 +87,30 @@ export function ProfilePage() {
             Секретная доля ключа хранится только в этом браузере. Если очистить данные сайта,
             подписывать с этого устройства будет нельзя — поможет бэкап-файл.
           </p>
+          <KeyShareWarning className="mt-3" />
           <div className="mt-2">
             {(fundsQuery.data?.items ?? []).map((fund) => (
-              <KeyFundRow key={fund.id} fundId={fund.id} name={fund.name} status={keyShareStatus(fund.id)} />
+              <KeyFundRow key={fund.id} fundId={fund.id} name={fund.name} />
             ))}
             {(fundsQuery.data?.items.length ?? 0) === 0 && <p className="py-3 text-sm text-muted-foreground">Фондов пока нет.</p>}
           </div>
         </section>
+
+        {closingFunds.length > 0 && (
+          <section className="card !p-[26px_28px]">
+            <h2 className="text-[19px] font-extrabold">Выплаты при закрытии</h2>
+            <ul className="mt-2 divide-y divide-[#E3EAE4]">
+              {closingFunds.map((fund) => (
+                <li key={fund.id}>
+                  <Link to="/funds/$fundId/closing" params={{ fundId: fund.id }} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+                    <span className="lnk min-w-0 break-words">{fund.name}</span>
+                    <span className="mut text-sm">{fund.status === 'closing' ? 'Идёт закрытие' : 'Фонд закрыт'}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="card !p-[26px_28px]">
           <h2 className="text-[19px] font-extrabold">Сессия</h2>
@@ -118,26 +132,23 @@ export function ProfilePage() {
   )
 }
 
-function KeyFundRow({ fundId, name, status }: { fundId: string; name: string; status: KeyShareStatus }) {
-  void fundId
-  if (status === 'none') {
-    return (
-      <div className="row sep flex-wrap justify-between py-[14px]">
-        <b className="text-base">{name}</b>
-        <span className="pill" style={{ background: '#FDEBD0', color: '#8A4B05' }}>
-          <Clock3 className="size-[14px]" strokeWidth={2.2} />
-          Ключа нет, нужна церемония
-        </span>
-      </div>
-    )
-  }
+function KeyFundRow({ fundId, name }: { fundId: string; name: string }) {
+  const status = useFreshKeyShareStatus(fundId)
   return (
     <div className="row sep flex-wrap justify-between py-[14px]">
       <b className="text-base">{name}</b>
-      <span className="pill">
-        <Check className="size-[14px]" strokeWidth={2.6} />
-        {status === 'unlocked' ? 'Ключ разблокирован' : 'Ключ на этом устройстве'}
-      </span>
+      {status === 'none' ? (
+        <Swap value={status} className="pill" style={{ background: '#FDEBD0', color: '#8A4B05' }}>
+          <Clock3 className="size-[14px]" strokeWidth={2.2} />
+          Ключа нет в этом браузере
+        </Swap>
+      ) : (
+        <Swap value={status} className="pill">
+          <Check className="size-[14px]" strokeWidth={2.6} />
+          {status === 'unlocked' ? 'Ключ разблокирован' : 'Ключ на этом устройстве'}
+        </Swap>
+      )}
+      <KeyShareActions fundId={fundId} />
     </div>
   )
 }

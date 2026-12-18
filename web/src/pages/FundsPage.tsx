@@ -5,7 +5,10 @@ import { balanceOptions, fundsOptions, membersOptions } from '../api/queries'
 import type { components } from '../api/types.gen'
 import { Alert, Skeleton } from '../components/ui/feedback'
 import { errorText } from '../api/errors'
-import { formatZec, sumZat } from '../lib/money'
+import { Amount } from '../components/money/Amount'
+import { sumZat } from '../lib/money'
+import { pluralMembers } from '../lib/plural'
+import { FundAvatar } from '../components/fund/FundAvatar'
 import { cn } from '../lib/utils'
 
 type Fund = components['schemas']['Fund']
@@ -14,18 +17,18 @@ type Fund = components['schemas']['Fund']
 
 function FundStatusPill({ status }: { status: Fund['status'] }) {
   const label =
-    status === 'active' ? 'Активен' : status === 'keygen' ? 'Создание ключа' : status === 'closing' ? 'Закрывается' : 'Закрыт'
+    status === 'active' ? 'Активен' : status === 'keygen' ? 'Ожидает ключ' : status === 'closing' ? 'Закрывается' : 'Закрыт'
   const cls =
     status === 'active'
       ? 'bg-accent text-[#13683A]'
       : status === 'keygen' || status === 'closing'
-        ? 'pill-soft'
+        ? 'bg-[#FDEBD0] text-[#8A4B05]'
         : 'bg-[#ECEFEC] text-[#5B6B62]'
   return <span className={cn('pill', cls)}>{label}</span>
 }
 
 function FundCardItem({ fund }: { fund: Fund }) {
-  const balanceQuery = useQuery({ ...balanceOptions(fund.id), retry: false })
+  const balanceQuery = useQuery({ ...balanceOptions(fund.id), retry: false, enabled: fund.status !== 'keygen' })
   const membersQuery = useQuery(membersOptions(fund.id))
   const total = balanceQuery.data
     ? sumZat([
@@ -41,31 +44,23 @@ function FundCardItem({ fund }: { fund: Fund }) {
   return (
     <Link to="/funds/$fundId" params={{ fundId: fund.id }} className="card block !p-[22px] max-w-[420px] flex-[1_1_300px]">
       <div className="row gap-4">
-        <span aria-hidden className="relative size-16 flex-none overflow-hidden rounded-[18px] bg-gradient-to-br from-[#9CC8E6] via-[#DCEBF4] to-white">
-          <svg viewBox="0 0 72 72" width="100%" height="100%" className="absolute inset-0">
-            <polygon points="0,72 22,30 34,44 48,22 72,60 72,72" fill="#4F7F9A" />
-            <polygon points="22,30 15,42 22,38 28,44" fill="#fff" />
-            <polygon points="48,22 40,36 48,32 54,38" fill="#fff" />
-            <polygon points="0,72 0,58 14,50 30,72" fill="#2E6B4F" />
-            <polygon points="30,72 50,56 72,66 72,72" fill="#2E6B4F" />
-          </svg>
-        </span>
+        <FundAvatar type={fund.type} className="size-16 rounded-[18px]" />
         <div className="min-w-0">
           <h2 className="truncate text-xl font-extrabold">{fund.name}</h2>
           <p className="mut mt-1 text-[14px]">
             {typeLabel}
-            {fund.ends_at && ` · до ${new Date(fund.ends_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}`}
+            {fund.ends_at && ` · до ${new Date(fund.ends_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '')}`}
           </p>
         </div>
       </div>
-      <div className="sep my-[18px]" />
+      <div className="sep mb-4 mt-[18px]" />
       <div className="mut text-[13px]">Баланс</div>
-      {balanceQuery.isPending ? (
+      {balanceQuery.isLoading ? (
         <Skeleton className="mt-1 h-8 w-40" />
       ) : balanceQuery.isError || total === null ? (
         <div className="mt-0.5 text-xl font-extrabold tracking-[-0.02em] text-muted-foreground">—</div>
       ) : (
-        <div className="mt-0.5 text-[28px] font-extrabold leading-none tracking-[-0.02em]">{formatZec(total, { trimTrailingZeros: true })} ZEC</div>
+        <Amount zat={total} className="mt-0.5 block text-[28px] font-extrabold tracking-[-0.02em]" />
       )}
       <div className="row mt-4 flex-wrap justify-between gap-2">
         <span className="mut flex items-center gap-1.5 text-[14px]">
@@ -76,14 +71,6 @@ function FundCardItem({ fund }: { fund: Fund }) {
       </div>
     </Link>
   )
-}
-
-function pluralMembers(count: number): string {
-  const mod10 = count % 10
-  const mod100 = count % 100
-  if (mod10 === 1 && mod100 !== 11) return 'участник'
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'участника'
-  return 'участников'
 }
 
 const FUND_TYPE_LABELS = { permanent: 'Постоянный', temporary: 'Временный', family: 'Семейный' } as const
@@ -100,7 +87,7 @@ export function FundsPage() {
           <p className="mut mt-1.5 text-[15px]">Все фонды, в которых вы участвуете</p>
         </div>
         <Link to="/funds/new" className="btn btn-bg">
-          <Plus className="size-5" strokeWidth={2.2} />
+          <Plus className="size-5" strokeWidth={2.2} aria-hidden />
           Новый фонд
         </Link>
       </div>
@@ -122,11 +109,24 @@ export function FundsPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-5">
-        {fundsQuery.data?.items.map((fund) => (
-          <FundCardItem key={fund.id} fund={fund} />
-        ))}
-      </div>
+      {fundsQuery.data && fundsQuery.data.items.length > 0 && (
+        <div className="flex flex-wrap gap-5">
+          {fundsQuery.data.items.map((fund) => (
+            <FundCardItem key={fund.id} fund={fund} />
+          ))}
+          <Link
+            to="/funds/new"
+            className="grid min-h-[246px] max-w-[420px] flex-[1_1_300px] place-items-center rounded-[20px] border-2 border-dashed border-[#BFD0C5] p-5 text-center text-[17px] font-extrabold text-[#13683A] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <span>
+              <span className="mx-auto mb-3 grid size-[52px] place-items-center rounded-full bg-accent">
+                <Plus className="size-6" strokeWidth={2} aria-hidden />
+              </span>
+              Создать новый фонд
+            </span>
+          </Link>
+        </div>
+      )}
     </div>
   )
 }

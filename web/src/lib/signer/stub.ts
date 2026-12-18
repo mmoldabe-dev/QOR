@@ -34,6 +34,34 @@ function randomState(): Uint8Array {
   return bytes
 }
 
+const TAG_OFFSET = 32
+
+/** Состояние церемонии помнит, чей это браузер и какая сессия: 32 случайных байта и метка. */
+function stateFor(memberId: string, sessionId: string): Uint8Array {
+  const tag = new TextEncoder().encode(`${memberId}|${sessionId}`)
+  const bytes = new Uint8Array(TAG_OFFSET + tag.length)
+  crypto.getRandomValues(bytes.subarray(0, TAG_OFFSET))
+  bytes.set(tag, TAG_OFFSET)
+  return bytes
+}
+
+function tagOf(state: Uint8Array): { memberId: string; sessionId: string } {
+  const [memberId = '', sessionId = ''] = new TextDecoder().decode(state.subarray(TAG_OFFSET)).split('|')
+  return { memberId, sessionId }
+}
+
+/** Публичный результат у всех участников обязан совпасть: выводим его из id сессии. */
+async function demoGroupPackage(sessionId: string): Promise<string> {
+  const parts: Uint8Array[] = []
+  for (let i = 0; i < 4; i++) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`qor-demo-group:${sessionId}:${i}`))
+    parts.push(new Uint8Array(digest))
+  }
+  let binary = ''
+  for (const part of parts) for (const byte of part) binary += String.fromCharCode(byte)
+  return btoa(binary)
+}
+
 function checkMembers(participants: { memberId: string }[], count: number, where: string): void {
   if (participants.length < count) {
     throw signerError('invalid_input', `${where}: участников меньше ${count}`)
@@ -48,22 +76,23 @@ export function createStubSigner(): Signer {
   return {
     keygenRound1(input: KeygenStartInput): Promise<KeygenRound1Result> {
       checkMembers(input.participants, 2, 'keygenRound1')
-      return Promise.resolve({ state: randomState(), publicPackage: randomOpaque(96), transportPublicKey: randomOpaque(32) })
+      return Promise.resolve({ state: stateFor(input.myMemberId, input.keygenSessionId), publicPackage: randomOpaque(96), transportPublicKey: randomOpaque(32) })
     },
 
     keygenRound2(input: KeygenRound2Input): Promise<KeygenRound2Result> {
       checkMembers(input.participants, 2, 'keygenRound2')
-      const others = input.participants.slice(1)
+      const me = tagOf(input.state).memberId
+      const others = input.participants.filter((p) => p.memberId !== me)
       return Promise.resolve({
-        state: randomState(),
+        state: input.state,
         packages: others.map((p) => ({ recipientMemberId: p.memberId, encryptedPackage: randomOpaque(96) })),
         // Демо: код выглядит как настоящий, криптографии за ним нет
         safetyCode: randomOpaque(4).slice(0, 8),
       })
     },
 
-    keygenFinalize(_input: KeygenFinalizeInput): Promise<KeygenFinalizeResult> {
-      return Promise.resolve({ keyShare: randomState(), groupPublicPackage: randomOpaque(128) })
+    async keygenFinalize(input: KeygenFinalizeInput): Promise<KeygenFinalizeResult> {
+      return { keyShare: randomState(), groupPublicPackage: await demoGroupPackage(tagOf(input.state).sessionId) }
     },
 
     createCommitment(_keyShare: Uint8Array): Promise<CommitmentResult> {

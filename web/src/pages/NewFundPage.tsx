@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Spinner } from '../components/ui/feedback'
+import { Pulse } from '../components/ui/motion'
 import { createFund } from '../api/mutations'
 import { freshIdempotencyKey } from '../api/idempotency'
 import { errorText } from '../api/errors'
@@ -51,7 +52,7 @@ export function NewFundPage() {
   }
 
   return (
-    <div>
+    <div className="stagger">
       <div className="mb-6">
         <Link to="/funds" className="lnk mb-[14px]">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -63,7 +64,7 @@ export function NewFundPage() {
         <p className="mut mt-1.5 text-[15px]">Название, тип и порог подписей</p>
       </div>
 
-      <div className="flex flex-wrap items-start gap-6">
+      <div className="stagger no-enter flex flex-wrap items-start gap-6">
         <form
           onSubmit={form.handleSubmit((values) => mutation.mutate(values as { name: string; type: FundType; threshold: number; endsAt: string }))}
           className="card min-w-0 flex-[1_1_440px] !p-[30px]"
@@ -75,7 +76,7 @@ export function NewFundPage() {
               Название
             </label>
             <input id="name" className="f" placeholder="Бурабай" {...form.register('name')} />
-            {form.formState.errors.name && <p className="mt-1 text-xs text-destructive">{form.formState.errors.name.message}</p>}
+            {form.formState.errors.name && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.name.message}</p>}
           </div>
 
           <div className="mt-5">
@@ -89,18 +90,18 @@ export function NewFundPage() {
                     type="button"
                     onClick={() => form.setValue('type', option.value)}
                     className={cn(
-                      'min-w-0 flex-[1_1_150px] rounded-2xl p-[14px_16px] text-left transition-colors',
+                      'flex min-w-0 flex-[1_1_150px] flex-col justify-start rounded-2xl p-[14px_16px] text-left transition-[background-color,border-color,scale] duration-150 active:scale-[0.99]',
                       selected ? 'border-2 border-[#13804A] bg-[#F0F9F3]' : 'border border-[#CFD9D2] bg-white',
                     )}
                   >
                     <div className="row gap-2.5 text-[15px] font-extrabold">
                       <span
                         className={cn(
-                          'grid size-5 place-items-center rounded-full border-2',
+                          'grid size-6 place-items-center rounded-full border-2 transition-colors duration-150',
                           selected ? 'border-[#13804A]' : 'border-[#A9B8AE]',
                         )}
                       >
-                        {selected && <span className="size-2.5 rounded-full bg-[#13804A]" />}
+                        <span className={cn('size-2.5 rounded-full bg-[#13804A] transition-transform duration-150', selected ? 'scale-100' : 'scale-0')} />
                       </span>
                       {option.title}
                     </div>
@@ -118,18 +119,18 @@ export function NewFundPage() {
                 type="button"
                 aria-label="Меньше"
                 onClick={() => setThreshold(-1)}
-                className="grid size-12 place-items-center rounded-[14px] border border-[#CFD9D2] bg-white"
+                className="grid size-[50px] place-items-center rounded-[14px] border border-[#CFD9D2] bg-white transition-transform duration-150 active:scale-95"
               >
                 <b className="mt-[-2px] text-[22px]">−</b>
               </button>
-              <span className="grid h-12 min-w-[64px] place-items-center rounded-[14px] border border-[#BFE0CB] bg-[#F0F9F3] px-3 text-[22px] font-extrabold">
-                {Number(form.watch('threshold'))}
+              <span className="grid h-[50px] min-w-[66px] place-items-center rounded-[14px] border border-[#BFE0CB] bg-[#F0F9F3] px-3 text-[22px] font-extrabold">
+                <Pulse value={Number(form.watch('threshold'))}>{Number(form.watch('threshold'))}</Pulse>
               </span>
               <button
                 type="button"
                 aria-label="Больше"
                 onClick={() => setThreshold(1)}
-                className="grid size-12 place-items-center rounded-[14px] border border-[#CFD9D2] bg-white"
+                className="grid size-[50px] place-items-center rounded-[14px] border border-[#CFD9D2] bg-white transition-transform duration-150 active:scale-95"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M12 5v14M5 12h14" />
@@ -137,21 +138,22 @@ export function NewFundPage() {
               </button>
             </div>
             <p className="mut mt-2 text-[13px]">Минимум 2. Столько подписей нужно для каждого платежа.</p>
-            {form.formState.errors.threshold && <p className="mt-1 text-xs text-destructive">{form.formState.errors.threshold.message}</p>}
+            {form.formState.errors.threshold && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.threshold.message}</p>}
           </div>
 
-          <div className={cn('mt-5', type !== 'temporary' && 'opacity-60')}>
+          <div className={cn('mt-5 transition-opacity duration-200', type !== 'temporary' && 'opacity-60')}>
             <label className="l" htmlFor="endsAt">
               Дата окончания
             </label>
             <input
               id="endsAt"
-              type="datetime-local"
+              type={type === 'temporary' ? 'datetime-local' : 'text'}
               className="f"
               disabled={type !== 'temporary'}
               placeholder="Только для временного фонда"
               {...form.register('endsAt')}
             />
+            {form.formState.errors.endsAt && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.endsAt.message}</p>}
           </div>
 
           {mutation.isError && (

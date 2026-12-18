@@ -128,29 +128,17 @@ func flatten(payouts []domain.Payout) []int64 {
 	return out
 }
 
-// Если общий вклад нулевой, пул делится поровну между участниками с адресом; остаток по идентификатору.
-func TestAllocateZeroEquitySplitsEquallyAmongMembersWithAddress(t *testing.T) {
+func TestAllocateZeroEquityDoesNotPayMembers(t *testing.T) {
 	shares := []domain.Share{
-		{MemberID: id(1), Address: "utest1a"}, {MemberID: id(2)}, {MemberID: id(3), Address: "utest1c"}, {MemberID: id(4), Address: "utest1d"},
+		{MemberID: id(1), Address: "utest1a"}, {MemberID: id(2)}, {MemberID: id(3), Address: "utest1c"},
 	}
 	got, err := domain.Allocate(100, shares)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || sum(got) != 0 {
+		t.Fatalf("zero equity: sum = %d, err = %v, want 0", sum(got), err)
 	}
-	if m := byMember(got); m[id(1)] != 34 || m[id(2)] != 0 || m[id(3)] != 33 || m[id(4)] != 33 {
-		t.Errorf("fallback split = %v, want 34/0/33/33", m)
-	}
-
-	// Участник с вкладом отключает запасной путь: платят пропорционально, адреса значения не имеют.
 	shares[1].NetZat = 1
 	if got, _ = domain.Allocate(100, shares); byMember(got)[id(2)] != 100 {
 		t.Errorf("sole contributor got %d, want 100", byMember(got)[id(2)])
-	}
-
-	// Адресов нет ни у кого: платить некому.
-	got, err = domain.Allocate(100, []domain.Share{{MemberID: id(1)}, {MemberID: id(2)}})
-	if err != nil || sum(got) != 0 {
-		t.Errorf("no addresses: sum = %d, err = %v, want 0", sum(got), err)
 	}
 }
 

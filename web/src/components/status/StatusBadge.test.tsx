@@ -11,7 +11,7 @@ describe('StatusBadge', () => {
   it('confirmed — зелёный тон', () => {
     const { container } = render(<ProposalStatusBadge status="confirmed" />)
     expect(screen.getByText('Подтверждена')).toBeDefined()
-    expect(container.firstElementChild?.className).toContain('bg-success')
+    expect(container.firstElementChild?.className).toContain('bg-[#DDF3E4]')
   })
 
   it('статусы фонда', () => {
