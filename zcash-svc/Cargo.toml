@@ -1,0 +1,53 @@
+[package]
+name = "zcash-svc"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Кошельки фондов QOR в сети Zcash: синк, адреса, сборка и отправка транзакций с FROST"
+
+[dependencies]
+qor-frost = { path = "../crates/qor-frost" }
+orchard.workspace = true
+ff.workspace = true
+blake2b_simd.workspace = true
+thiserror.workspace = true
+hex.workspace = true
+
+zcash_client_backend = { version = "0.26.0", features = ["orchard", "pczt", "sync", "lightwalletd-tonic", "lightwalletd-tonic-tls-webpki-roots"] }
+zcash_client_sqlite = { version = "0.24.0", features = ["orchard", "transparent-inputs", "pq-transparent", "serde"] }
+zcash_keys = { version = "0.18.1", features = ["orchard", "unstable-frost"] }
+zcash_primitives = "0.32.1"
+zcash_protocol = "0.12.1"
+zcash_address = "0.15.1"
+pczt = { version = "0.11.0", features = ["orchard", "prover", "signer", "io-finalizer", "spend-finalizer", "tx-extractor"] }
+rusqlite = { version = "0.37", features = ["array"] }
+rand = "0.10"
+zip32 = "0.3"
+rand_core = "0.10"
+uuid = { version = "1", features = ["v4"] }
+
+tonic = { version = "0.14", features = ["tls-ring", "tls-webpki-roots"] }
+tonic-prost = "0.14"
+tonic-health = "0.14"
+prost = "0.14"
+prost-types = "0.14"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+tokio-stream = "0.1"
+async-trait = "0.1"
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
+prometheus = { version = "0.14", default-features = false }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+[build-dependencies]
+tonic-prost-build = "0.14"
+protox = "0.9"
+
+[dev-dependencies]
+rand_core06 = { package = "rand_core", version = "0.6", features = ["getrandom"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true

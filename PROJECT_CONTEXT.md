@@ -24,7 +24,10 @@ backend/                      Go, модульный монолит
   internal/platform/          конфиг, логи, метрики, outbox, фоновые задачи, WS-хаб
   internal/modules/<m>/{domain,app,adapters}
   migrations/                 goose, только SQL
-zcash-svc/, signer-wasm/      Rust (Азамат), пока не созданы
+zcash-svc/                    Rust (Азамат): кошельки фондов, gRPC по api/proto
+crates/qor-frost/             Rust (Азамат): ключ фонда ZIP 2005, форматы байтов FROST
+signer-wasm/                  Rust -> wasm (Азамат): пока только signer.d.ts
+Cargo.toml                    Rust-workspace (qor-frost, zcash-svc); спайк zcash-svc/spike-frost отдельно
 web/                          React (Абай): Vite+TS strict, Tailwind 4, TanStack Router/Query,
                               клиент из OpenAPI, моки MSW, Vitest + Playwright
 deploy/                       compose, caddy, prometheus, grafana, loki (Едиге)
@@ -98,6 +101,8 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 ## Текущее состояние
 
+zcash-svc (Азамат), ветка `feat/zcash-svc`: все методы proto v0, синк через lightwalletd, события пополнений и исходящих, блокировка нот под пакет, повторная отправка до конца срока, метрики `zcash_sync_height`/`zcash_chain_tip_height`. Проверен в testnet сквозным примером (`zcash-svc/README.md`). Форматы байтов v1 в `api/proto/README.md`, код в `crates/qor-frost`. Команды: `cargo test`, `cargo clippy --all-targets`, `cargo run -p zcash-svc`. signer-wasm (DKG и подпись в браузере) следующий.
+
 Backend (Мадияр). Этап 1 в main (platform, identity, funds, membership, ledger, audit, ws-хаб, outbox), заявки и голосование (PR #6). Этапы 2 и 3 бэкенда готовы в ветке, ждут ревью:
 - Нумерация этапов по `web/docs/screens.md`: 2 = DKG и кошелёк, 3 = путь заявка -> подпись -> отправка -> confirmed.
 - `keygen`: DKG-сессии (round1, round2, finalize, регистрация кошелька, `Maintain` по таймеру), `frost_identifier` участникам, фонд `active`. Блокировка состава подписантов в membership (`signer_roster_locked`).
@@ -106,7 +111,7 @@ Backend (Мадияр). Этап 1 в main (platform, identity, funds, membershi
 - Провайдер: `PaymentProvider` обновлён под proto v0 (курсоры, `CancelSigningPackage`, `MaxFee`, `VerificationPayload`). Реальный gRPC-клиент `wallet/adapters/grpc` (код `internal/gen/zcash/v1` генерирует `buf generate`). Выбор в `apiserver/provider.go`: `ZCASH_SVC_ADDR` задан -> gRPC (TLS по умолчанию вне local); иначе `FakePaymentProvider` только при `APP_ENV=local`; иначе API не стартует.
 - Курс ZEC→KZT (только для показа ≈ суммы в тенге, учёт в zatoshi): `GET /api/v1/rates/zec-kzt` без сессии (`modules/rates`: клиент CoinGecko `simple/price?ids=zcash&vs_currencies=kzt` с таймаутом 3 с и лимитом тела, кэш 5 мин, single-flight, при сбое последнее удачное значение, иначе фиксированный `ZEC_KZT_FALLBACK_RATE`, по умолчанию `200000` тенге за 1 ZEC; `source` = `live`|`fallback`). Число разбирается через `big.Rat`, без float.
 - Заглушек 501 больше нет, кроме `ConnectEvents` (WS собран отдельно). Миграции 00001-00020.
-- Ограничения: `eligible` в сводке голосов считается по текущему числу подписантов; события `tx.*` и `proposal.approved` для замены сессии переиспользуют существующие схемы; настоящий zcash-svc и signer-wasm (Азамат) ещё не подключены, форматы байтов FROST не подтверждены спайком.
+- Ограничения: `eligible` в сводке голосов считается по текущему числу подписантов; события `tx.*` и `proposal.approved` для замены сессии переиспользуют существующие схемы; zcash-svc готов (см. ниже), signer-wasm ещё нет.
 - Этап 4 в ветке (стеком поверх этапов 2-3): копилки, займы, возмещения, разделение расходов. Лимиты трат решением владельца не делаем. Миграции 00012-00015.
   - Копилки (`pots`): счёт `pot:{id}`. Любой перенос в копилку и из неё это заявка `kind=pot_transfer` с голосованием порога без подписи в сети: при пороге сразу `ledger.Transfer`, статус `confirmed`. Расход из копилки: `spend` с `source_pot_id`, резерв, возврат остатка комиссии и release идут на счёт копилки. Закрыть можно пустую копилку без открытых заявок.
   - Займы (`loans`): заявка `kind=loan` проходит как расход; после подтверждения сетью сумма идёт на `receivable:loan:{id}`, создаётся заём (без процентов). Возврат: owner/admin/заёмщик засчитывают подтверждённое пополнение на адрес заёмщика (`receivable -x, external +x`), пополнение засчитывается не больше своей суммы. Заёмщик должен сначала запросить свой `deposit-address`, иначе пополнение не привязывается к нему.
