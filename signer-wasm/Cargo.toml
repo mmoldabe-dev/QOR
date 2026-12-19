@@ -1,0 +1,42 @@
+[package]
+name = "qor-signer-wasm"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Подписант QOR в браузере: создание ключа фонда (DKG) и частичная подпись FROST"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+qor-frost = { path = "../crates/qor-frost" }
+orchard.workspace = true
+ff.workspace = true
+blake2b_simd.workspace = true
+rand_core.workspace = true
+thiserror.workspace = true
+zeroize = { workspace = true, features = ["serde", "derive"] }
+
+# Роль подписанта тянет secp256k1 на C: под wasm нужен clang (см. README).
+pczt = { version = "0.11.0", default-features = false, features = ["orchard", "signer"] }
+zcash_address = "0.15.1"
+zcash_protocol = "0.12.1"
+x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
+chacha20poly1305 = "0.10"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_bytes = "0.11"
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+serde-wasm-bindgen = "0.6"
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
+
+[dev-dependencies]
+hex.workspace = true
+pasta_curves.workspace = true
+
+[lints]
+workspace = true

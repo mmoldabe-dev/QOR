@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/qor-frost", "zcash-svc"]
+members = ["crates/qor-frost", "signer-wasm", "zcash-svc"]
 # Спайк собирается отдельно, со своим Cargo.lock.
 exclude = ["zcash-svc/spike-frost"]
 
