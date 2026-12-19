@@ -29,6 +29,16 @@ service ZcashService {
   // сохраняется до отправки, поэтому повтор после сбоя отправляет её же, а не новую.
   rpc AggregateAndBroadcast(AggregateAndBroadcastRequest) returns (AggregateAndBroadcastResponse);
   rpc GetTransactionStatus(GetTransactionStatusRequest) returns (GetTransactionStatusResponse);
+
+  // Операционный кошелёк фонда для трат по лимитам без голосования. Ключ у сервиса,
+  // поэтому баланс держат маленьким: пополнение идёт из фонда обычным платежом после
+  // голосования. Ключ выводится из сида сервиса и fund_id, повторный вызов возвращает
+  // тот же адрес. Фонд должен быть заведён через RegisterFundWallet.
+  rpc RegisterOperationalWallet(RegisterOperationalWalletRequest) returns (RegisterOperationalWalletResponse);
+  // Собирает, подписывает и отправляет платёж с операционного кошелька. Лимиты проверяет
+  // api до вызова. Дальше как у обычной транзакции: GetTransactionStatus и события
+  // TX_CONFIRMED или TX_FAILED с operational = true.
+  rpc SendFromOperationalWallet(SendFromOperationalWalletRequest) returns (SendFromOperationalWalletResponse);
 }
 
 message FundSigner {
@@ -68,6 +78,8 @@ message GetMemberAddressResponse {
 
 message GetBalanceRequest {
   string fund_id = 1;
+  // Баланс операционного кошелька фонда вместо основного.
+  bool operational = 2;
 }
 
 // Полный баланс это сумма трёх полей, они не пересекаются.
@@ -117,6 +129,9 @@ message TransactionEvent {
   uint32 confirmations = 9;
   // Только для TX_FAILED.
   TransactionFailureReason failure_reason = 10;
+  // Событие операционного кошелька фонда, а не основного. Пополнение операционного
+  // кошелька из фонда приходит двумя событиями: TX_CONFIRMED фонда и DEPOSIT_* с этим флагом.
+  bool operational = 11;
 }
 
 message ValidateAddressRequest {
@@ -218,4 +233,28 @@ message GetTransactionStatusResponse {
   uint32 confirmations = 2;
   // Только для FAILED.
   TransactionFailureReason failure_reason = 3;
+}
+
+message RegisterOperationalWalletRequest {
+  string fund_id = 1;
+  // Как в RegisterFundWalletRequest: не задана для нового кошелька, при восстановлении
+  // передаётся значение из первого ответа.
+  optional uint32 birthday_height = 2;
+}
+
+message RegisterOperationalWalletResponse {
+  string address = 1;
+  uint32 birthday_height = 2;
+}
+
+message SendFromOperationalWalletRequest {
+  string request_id = 1;
+  string fund_id = 2;
+  repeated Output outputs = 3;
+  int64 max_fee_zat = 4;
+}
+
+message SendFromOperationalWalletResponse {
+  string txid = 1;
+  int64 fee_zat = 2;
 }

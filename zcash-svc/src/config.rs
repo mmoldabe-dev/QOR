@@ -24,6 +24,44 @@ pub struct Config {
     pub deposit_confirmations: u32,
     /// Сколько подтверждений нужно исходящей транзакции. Своя сдача тратится после 3.
     pub outgoing_confirmations: u32,
+    /// Сид операционных кошельков. Без него операционные кошельки выключены.
+    pub operational_seed: Option<Seed>,
+}
+
+/// Секрет из окружения. В Debug и логи не попадает, при освобождении затирается.
+#[derive(Clone)]
+pub struct Seed(zeroize::Zeroizing<Vec<u8>>);
+
+impl Seed {
+    pub fn expose(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Seed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Seed(***)")
+    }
+}
+
+fn seed(name: &'static str) -> Result<Option<Seed>, ConfigError> {
+    let Some(v) = var(name).map(zeroize::Zeroizing::new) else {
+        return Ok(None);
+    };
+    let bytes = hex::decode(v.as_str())
+        .map(zeroize::Zeroizing::new)
+        .map_err(|_| ConfigError {
+            name,
+            problem: "ожидается hex".into(),
+        })?;
+    // ZIP 32: сид от 32 до 252 байт.
+    if !(32..=252).contains(&bytes.len()) {
+        return Err(ConfigError {
+            name,
+            problem: "нужно от 32 до 252 байт (64..504 hex-символа)".into(),
+        });
+    }
+    Ok(Some(Seed(bytes)))
 }
 
 #[derive(Debug, Clone)]
@@ -93,6 +131,7 @@ impl Config {
             sync_interval: Duration::from_secs(sync_secs.max(1)),
             deposit_confirmations: parse("ZCASH_DEPOSIT_CONFIRMATIONS", 10)?,
             outgoing_confirmations: parse("ZCASH_OUTGOING_CONFIRMATIONS", 3)?,
+            operational_seed: seed("ZCASH_OPERATIONAL_SEED")?,
         })
     }
 }

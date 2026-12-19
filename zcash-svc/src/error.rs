@@ -31,14 +31,16 @@ impl SvcError {
             | ErrorReason::InvalidSignatureShare => Code::InvalidArgument,
             ErrorReason::FundNotFound
             | ErrorReason::PackageNotFound
-            | ErrorReason::TransactionNotFound => Code::NotFound,
+            | ErrorReason::TransactionNotFound
+            | ErrorReason::OperationalWalletNotFound => Code::NotFound,
             ErrorReason::RequestConflict => Code::AlreadyExists,
             ErrorReason::InsufficientFunds
             | ErrorReason::TooManyNotes
             | ErrorReason::FeeLimitExceeded
             | ErrorReason::CommitmentReused
             | ErrorReason::PackageClosed
-            | ErrorReason::PackageAlreadySubmitted => Code::FailedPrecondition,
+            | ErrorReason::PackageAlreadySubmitted
+            | ErrorReason::OperationalWalletDisabled => Code::FailedPrecondition,
             ErrorReason::NetworkUnavailable | ErrorReason::WalletSyncing => Code::Unavailable,
         };
         Self::Reason {

@@ -27,7 +27,7 @@ backend/                      Go, модульный монолит
 zcash-svc/                    Rust (Азамат): кошельки фондов, gRPC по api/proto
 crates/qor-frost/             Rust (Азамат): ключ фонда ZIP 2005, форматы байтов FROST
 signer-wasm/                  Rust -> wasm (Азамат): @qor/signer-wasm, интерфейс signer.d.ts
-Cargo.toml                    Rust-workspace (qor-frost, zcash-svc); спайк zcash-svc/spike-frost отдельно
+Cargo.toml                    Rust-workspace (qor-frost, signer-wasm, zcash-svc); спайк zcash-svc/spike-frost отдельно
 web/                          React (Абай): Vite+TS strict, Tailwind 4, TanStack Router/Query,
                               клиент из OpenAPI, моки MSW, Vitest + Playwright
 deploy/                       compose, caddy, prometheus, grafana, loki (Едиге)
@@ -101,7 +101,7 @@ net/http + chi, oapi-codegen (strict server), PostgreSQL + pgx v5, sqlc, goose, 
 
 ## Текущее состояние
 
-zcash-svc (Азамат), ветка `feat/zcash-svc`: все методы proto v0, синк через lightwalletd, события пополнений и исходящих, блокировка нот под пакет, повторная отправка до конца срока, метрики `zcash_sync_height`/`zcash_chain_tip_height`. Проверен в testnet сквозным примером (`zcash-svc/README.md`). Форматы байтов v1 в `api/proto/README.md`, код в `crates/qor-frost`. Команды: `cargo test`, `cargo clippy --all-targets`, `cargo run -p zcash-svc`.
+zcash-svc (Азамат), ветка `feat/zcash-svc`: все методы proto v0, синк через lightwalletd, события пополнений и исходящих, блокировка нот под пакет, повторная отправка до конца срока, метрики `zcash_sync_height`/`zcash_chain_tip_height`. Проверен в testnet сквозным примером (`zcash-svc/README.md`). Форматы байтов v1 в `api/proto/README.md`, код в `crates/qor-frost`. Команды: `cargo test`, `cargo clippy --all-targets`, `cargo run -p zcash-svc`. Образ: `docker build -f zcash-svc/Dockerfile .` (контекст — корень). Операционный кошелёк для лимитов: `RegisterOperationalWallet`, `SendFromOperationalWallet`, `GetBalance{operational}`, флаг `operational` в событиях; ключ из `ZCASH_OPERATIONAL_SEED` (секрет, `.env`), порядок вызовов в `api/proto/README.md`. Документ для жюри: `docs/keys-and-signing.md`.
 
 signer-wasm (Азамат): `@qor/signer-wasm` по `signer.d.ts`: DKG с шифрованием второго раунда (X25519 + XChaCha20-Poly1305) и кодом безопасности, commitments, подпись только после сверки PCZT с approved (суммы, получатели, сдача фонду, шифротексты, комиссия). Проверен в testnet: ключ из DKG signer'а, платёж подписан его долями (`signer-wasm/README.md`). Сборка `npm run build` в `signer-wasm/` (нужны clang и wasm-bindgen-cli), тесты `cargo test -p qor-signer-wasm` и `npm test`.
 

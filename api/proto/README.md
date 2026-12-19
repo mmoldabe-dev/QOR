@@ -24,6 +24,18 @@ buf generate
 
 Резерв возвращается только после успешного `CancelSigningPackage` или состояния `FAILED`. Таймаут и `UNAVAILABLE` у `AggregateAndBroadcast` не значат, что деньги не ушли: запрос повторяют с тем же `request_id`.
 
+## Операционный кошелёк
+
+Нужен для трат в пределах лимита без голосования. Ключ у zcash-svc, поэтому баланс держат маленьким. Пороговая защита основного фонда при этом не меняется.
+
+1. Фонд заведён. api вызывает `RegisterOperationalWallet`, сохраняет адрес и `birthday_height`. Повторный вызов возвращает тот же адрес. При восстановлении передают сохранённую высоту.
+2. Пополнение — обычный платёж фонда на этот адрес: голосование, `BuildSigningPackage`, `AggregateAndBroadcast`. Придут `TX_CONFIRMED` фонда и `DEPOSIT_DETECTED`/`DEPOSIT_CONFIRMED` с `operational = true`.
+3. Трата в пределах лимита: api проверяет лимит за период, резервирует сумму и вызывает `SendFromOperationalWallet`. Ответ — txid и комиссия. Повтор с тем же `request_id` возвращает ту же транзакцию.
+4. Итог приходит событием `TX_CONFIRMED` или `TX_FAILED` с `operational = true`, статус — через `GetTransactionStatus`.
+5. Баланс: `GetBalance` с `operational = true`.
+
+Если у сервиса не задан `ZCASH_OPERATIONAL_SEED`, методы отвечают `OPERATIONAL_WALLET_DISABLED`. Если кошелёк не заведён — `OPERATIONAL_WALLET_NOT_FOUND`.
+
 ## Байты
 
 Для api все эти поля непрозрачны: base64 из OpenAPI декодируется и передаётся дальше без изменений. Первый байт каждого формата, кроме `identifier`, это версия, сейчас `1`.
@@ -58,6 +70,8 @@ buf generate
 `DEPOSIT_DETECTED` приходит, когда пополнение попало в блок. `DEPOSIT_CONFIRMED` через 10 подтверждений: по ZIP 315 с этого момента чужие ноты можно тратить. `TX_CONFIRMED` через 3 подтверждения, столько нужно своей сдаче. `TX_FAILED` с `EXPIRED`, если транзакция не попала в блок до `expiry_height`. Пороги задаются в zcash-svc переменными `ZCASH_DEPOSIT_CONFIRMATIONS` и `ZCASH_OUTGOING_CONFIRMATIONS`.
 
 После регистрации фонда с `birthday_height` поток отдаёт и старые пополнения с этой высоты. Повтор события отсекается по ключу `(kind, fund_id, txid, output_index)`.
+
+`operational = true` означает событие операционного кошелька фонда, `false` — основного.
 
 ## Комиссия
 

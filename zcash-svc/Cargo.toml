@@ -13,6 +13,7 @@ ff.workspace = true
 blake2b_simd.workspace = true
 thiserror.workspace = true
 hex.workspace = true
+zeroize.workspace = true
 
 zcash_client_backend = { version = "0.26.0", features = ["orchard", "pczt", "sync", "lightwalletd-tonic", "lightwalletd-tonic-tls-webpki-roots"] }
 zcash_client_sqlite = { version = "0.24.0", features = ["orchard", "transparent-inputs", "pq-transparent", "serde"] }
