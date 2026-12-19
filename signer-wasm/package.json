@@ -1,0 +1,30 @@
+{
+  "name": "@qor/signer-wasm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Подписант QOR в браузере: создание ключа фонда (DKG) и частичная подпись FROST",
+  "type": "module",
+  "main": "./index.js",
+  "module": "./index.js",
+  "types": "./signer.d.ts",
+  "exports": {
+    ".": {
+      "types": "./signer.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "signer.d.ts",
+    "pkg/qor_signer_wasm.js",
+    "pkg/qor_signer_wasm_bg.wasm"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/signer.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
