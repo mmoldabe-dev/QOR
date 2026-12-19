@@ -39,7 +39,25 @@ buf generate
 
 Почему commitments 16: каждая потраченная нота требует своей подписи и своих nonces, а при голосовании число нот ещё неизвестно. Отсюда предел: не больше 16 нот в одной транзакции, иначе `TOO_MANY_NOTES`.
 
+Раскладка v1 (код в `crates/qor-frost/src/wire.rs`). Числа big-endian, ключи и скаляры Pallas по 32 байта.
+
+| Формат | Байты |
+| --- | --- |
+| `group_public_package` | `01 ‖ ak ‖ nk ‖ rivk ‖ PublicKeyPackage` (сериализация frost-core) |
+| `commitment` | `01 ‖ 16 × (hiding ‖ binding)`, 1025 байт |
+| `package` | `01 ‖ ak ‖ n:u8 ‖ action:u16 × n ‖ m:u8 ‖ (id:u8 ‖ commitment × n) × m` |
+| `verification_payload` | `01 ‖ PCZT` с доказательствами, обычно около 12 КБ |
+| `signature_share` | `01 ‖ n:u8 ‖ доля × n` |
+
+`action` это номер действия в бандле Ironwood, который подписывает группа. Для k-й траты из списка участник берёт свой k-й commitment. Сообщение (sighash) и рандомизатор `alpha` участник читает из самой транзакции в `verification_payload`, а не из `package`: так координатор не подсунет чужую трату.
+
 `group_public_package` содержит ключ просмотра, поэтому его нельзя логировать.
+
+## События
+
+`DEPOSIT_DETECTED` приходит, когда пополнение попало в блок. `DEPOSIT_CONFIRMED` через 10 подтверждений: по ZIP 315 с этого момента чужие ноты можно тратить. `TX_CONFIRMED` через 3 подтверждения, столько нужно своей сдаче. `TX_FAILED` с `EXPIRED`, если транзакция не попала в блок до `expiry_height`. Пороги задаются в zcash-svc переменными `ZCASH_DEPOSIT_CONFIRMATIONS` и `ZCASH_OUTGOING_CONFIRMATIONS`.
+
+После регистрации фонда с `birthday_height` поток отдаёт и старые пополнения с этой высоты. Повтор события отсекается по ключу `(kind, fund_id, txid, output_index)`.
 
 ## Комиссия
 

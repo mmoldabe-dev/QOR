@@ -1,0 +1,26 @@
+[package]
+name = "qor-frost"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Ключ фонда FROST для Zcash (ZIP 2005) и форматы байтов между signer-wasm и zcash-svc"
+
+[dependencies]
+reddsa.workspace = true
+frost-rerandomized.workspace = true
+frost-core.workspace = true
+orchard.workspace = true
+pasta_curves.workspace = true
+ff.workspace = true
+blake2b_simd.workspace = true
+blake3.workspace = true
+rand_core.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+hex.workspace = true
+
+[lints]
+workspace = true
