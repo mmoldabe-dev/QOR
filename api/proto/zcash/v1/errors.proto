@@ -22,6 +22,8 @@ enum ErrorReason {
   ERROR_REASON_FUND_NOT_FOUND = 5;
   ERROR_REASON_PACKAGE_NOT_FOUND = 6;
   ERROR_REASON_TRANSACTION_NOT_FOUND = 7;
+  // Операционный кошелёк фонда не заведён: сначала RegisterOperationalWallet.
+  ERROR_REASON_OPERATIONAL_WALLET_NOT_FOUND = 17;
   // ALREADY_EXISTS
   ERROR_REASON_REQUEST_CONFLICT = 8;
   // FAILED_PRECONDITION
@@ -33,6 +35,8 @@ enum ErrorReason {
   // Пакет отменён или его транзакция истекла. Нужна новая сессия подписи.
   ERROR_REASON_PACKAGE_CLOSED = 13;
   ERROR_REASON_PACKAGE_ALREADY_SUBMITTED = 14;
+  // В сервисе не задан ZCASH_OPERATIONAL_SEED, операционные кошельки выключены.
+  ERROR_REASON_OPERATIONAL_WALLET_DISABLED = 18;
   // UNAVAILABLE
   ERROR_REASON_NETWORK_UNAVAILABLE = 15;
   // Кошелёк ещё догоняет сеть, выбирать ноты рано.

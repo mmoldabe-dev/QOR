@@ -81,7 +81,37 @@ CREATE TABLE IF NOT EXISTS events (
     failure_reason INTEGER NOT NULL,
     UNIQUE (kind, fund_id, txid, output_index)
 );
+-- Операционный кошелёк фонда: счёт с ключом траты, выведенным из сида сервиса.
+CREATE TABLE IF NOT EXISTS operational_wallets (
+    fund_id TEXT PRIMARY KEY REFERENCES funds(fund_id),
+    account_uuid BLOB NOT NULL UNIQUE,
+    account_index INTEGER NOT NULL UNIQUE,
+    birthday_height INTEGER NOT NULL,
+    address TEXT NOT NULL
+);
 ";
+
+/// Колонки, добавленные после первой версии схемы: (таблица, колонка, определение).
+const ADDED_COLUMNS: &[(&str, &str, &str)] = &[
+    ("packages", "operational", "INTEGER NOT NULL DEFAULT 0"),
+    ("events", "operational", "INTEGER NOT NULL DEFAULT 0"),
+];
+
+fn migrate(conn: &Connection) -> rusqlite::Result<()> {
+    for (table, column, definition) in ADDED_COLUMNS {
+        let exists: bool = conn.query_row(
+            &format!("SELECT COUNT(*) > 0 FROM pragma_table_info('{table}') WHERE name = ?1"),
+            [column],
+            |r| r.get(0),
+        )?;
+        if !exists {
+            conn.execute_batch(&format!(
+                "ALTER TABLE {table} ADD COLUMN {column} {definition}"
+            ))?;
+        }
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone)]
 pub struct Fund {
@@ -92,6 +122,16 @@ pub struct Fund {
     pub birthday_height: u32,
     pub address: String,
     pub ufvk: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct OperationalWallet {
+    pub fund_id: String,
+    pub account_uuid: [u8; 16],
+    /// Номер счёта ZIP 32 под сидом сервиса.
+    pub account_index: u32,
+    pub birthday_height: u32,
+    pub address: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -160,6 +200,8 @@ pub struct Package {
     pub mined_height: Option<u32>,
     pub last_sent_at: Option<i64>,
     pub signers: Vec<Signer>,
+    /// Платёж операционного кошелька: подписан сервисом, без подписантов и commitments.
+    pub operational: bool,
 }
 
 pub struct Store {
@@ -177,6 +219,7 @@ impl Store {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(SCHEMA)?;
+        migrate(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -332,6 +375,54 @@ impl Store {
         Ok(())
     }
 
+    pub fn operational_wallet(&self, fund_id: &str) -> SvcResult<Option<OperationalWallet>> {
+        self.with(|c| {
+            c.query_row(
+                "SELECT fund_id, account_uuid, account_index, birthday_height, address
+                 FROM operational_wallets WHERE fund_id = ?1",
+                [fund_id],
+                Self::operational_row,
+            )
+            .optional()
+        })
+    }
+
+    pub fn operational_wallets(&self) -> SvcResult<Vec<OperationalWallet>> {
+        self.with(|c| {
+            let mut st = c.prepare(
+                "SELECT fund_id, account_uuid, account_index, birthday_height, address FROM operational_wallets",
+            )?;
+            st.query_map([], Self::operational_row)?.collect()
+        })
+    }
+
+    fn operational_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<OperationalWallet> {
+        Ok(OperationalWallet {
+            fund_id: r.get(0)?,
+            account_uuid: blob(r.get(1)?)?,
+            account_index: r.get(2)?,
+            birthday_height: r.get(3)?,
+            address: r.get(4)?,
+        })
+    }
+
+    pub fn insert_operational_wallet(&self, w: &OperationalWallet) -> SvcResult<()> {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO operational_wallets (fund_id, account_uuid, account_index, birthday_height, address)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    w.fund_id,
+                    w.account_uuid.as_slice(),
+                    w.account_index,
+                    w.birthday_height,
+                    w.address
+                ],
+            )
+        })?;
+        Ok(())
+    }
+
     /// Хоть один из commitments уже принят раньше.
     pub fn used_commitments(&self, digests: &[[u8; 32]]) -> SvcResult<Vec<usize>> {
         self.with(|c| {
@@ -352,7 +443,8 @@ impl Store {
             let tx = c.transaction()?;
             tx.execute(
                 "INSERT INTO packages (package_id, fund_id, state, pczt, proposal, lock_owner, package,
-                    fee_zat, amount_zat, expiry_height) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    fee_zat, amount_zat, expiry_height, operational)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 params![
                     p.package_id,
                     p.fund_id,
@@ -363,7 +455,8 @@ impl Store {
                     p.package,
                     p.fee_zat,
                     p.amount_zat,
-                    p.expiry_height
+                    p.expiry_height,
+                    p.operational
                 ],
             )?;
             for s in &p.signers {
@@ -395,7 +488,8 @@ impl Store {
             .query_row(
                 &format!(
                     "SELECT package_id, fund_id, state, pczt, proposal, lock_owner, package, fee_zat, amount_zat,
-                        expiry_height, txid, raw_tx, mined_height, last_sent_at FROM packages WHERE {where_sql}"
+                        expiry_height, txid, raw_tx, mined_height, last_sent_at, operational
+                     FROM packages WHERE {where_sql}"
                 ),
                 [arg],
                 |r| {
@@ -415,6 +509,7 @@ impl Store {
                         mined_height: r.get(12)?,
                         last_sent_at: r.get(13)?,
                         signers: Vec::new(),
+                        operational: r.get(14)?,
                     })
                 },
             )
@@ -514,8 +609,8 @@ impl Store {
             c.execute(
                 // Не INSERT OR IGNORE: пропущенная вставка тратила бы номер курсора.
                 "INSERT INTO events (kind, fund_id, txid, output_index, address, amount_zat, fee_zat,
-                    confirmations, failure_reason)
-                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+                    confirmations, failure_reason, operational)
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
                  WHERE NOT EXISTS (SELECT 1 FROM events
                      WHERE kind = ?1 AND fund_id = ?2 AND txid = ?3 AND output_index = ?4)",
                 params![
@@ -527,7 +622,8 @@ impl Store {
                     e.amount_zat,
                     e.fee_zat,
                     e.confirmations,
-                    e.failure_reason
+                    e.failure_reason,
+                    e.operational
                 ],
             )
         })?;
@@ -538,7 +634,7 @@ impl Store {
         self.with(|c| {
             let mut st = c.prepare(
                 "SELECT seq, kind, fund_id, txid, output_index, address, amount_zat, fee_zat, confirmations,
-                    failure_reason FROM events WHERE seq > ?1 ORDER BY seq LIMIT ?2",
+                    failure_reason, operational FROM events WHERE seq > ?1 ORDER BY seq LIMIT ?2",
             )?;
             st.query_map(params![seq, limit], |r| {
                 Ok(TransactionEvent {
@@ -552,6 +648,7 @@ impl Store {
                     fee_zat: r.get(7)?,
                     confirmations: r.get(8)?,
                     failure_reason: r.get(9)?,
+                    operational: r.get(10)?,
                 })
             })?
             .collect()
@@ -610,6 +707,7 @@ mod tests {
                 member_id: "m1".into(),
                 frost_identifier: 1,
             }],
+            operational: false,
         }
     }
 
@@ -675,5 +773,77 @@ mod tests {
             !s.transition("p1", PackageState::Built, PackageState::Expired)
                 .unwrap()
         );
+    }
+    #[test]
+    fn operational_wallet_and_flags_round_trip() {
+        let s = store();
+        fund(&s);
+        let w = OperationalWallet {
+            fund_id: "f1".into(),
+            account_uuid: [2; 16],
+            account_index: 42,
+            birthday_height: 11,
+            address: "utest1op".into(),
+        };
+        s.insert_operational_wallet(&w).unwrap();
+        assert!(
+            s.insert_operational_wallet(&w).is_err(),
+            "один кошелёк на фонд"
+        );
+        let got = s.operational_wallet("f1").unwrap().unwrap();
+        assert_eq!((got.account_index, got.address.as_str()), (42, "utest1op"));
+        assert_eq!(s.operational_wallets().unwrap().len(), 1);
+        assert!(s.operational_wallet("f2").unwrap().is_none());
+
+        let mut p = package("op1");
+        p.operational = true;
+        p.signers.clear();
+        assert!(s.insert_package(&p, &[]).unwrap());
+        assert!(s.package("op1").unwrap().unwrap().operational);
+        assert!(s.insert_package(&package("p1"), &[]).unwrap());
+        assert!(!s.package("p1").unwrap().unwrap().operational);
+
+        let e = TransactionEvent {
+            kind: 1,
+            fund_id: "f1".into(),
+            txid: "aa".into(),
+            operational: true,
+            ..Default::default()
+        };
+        s.insert_event(&e).unwrap();
+        assert!(s.events_after(0, 10).unwrap()[0].operational);
+    }
+
+    #[test]
+    fn old_schema_gets_new_columns() {
+        let dir = std::env::temp_dir().join(format!("zcash-svc-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("svc.sqlite");
+        {
+            // Таблицы первой версии, без колонок operational.
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE packages (package_id TEXT PRIMARY KEY, fund_id TEXT NOT NULL,
+                    state TEXT NOT NULL, pczt BLOB NOT NULL, proposal BLOB NOT NULL,
+                    lock_owner BLOB NOT NULL, package BLOB NOT NULL, fee_zat INTEGER NOT NULL,
+                    amount_zat INTEGER NOT NULL, expiry_height INTEGER NOT NULL, txid TEXT UNIQUE,
+                    raw_tx BLOB, mined_height INTEGER, last_sent_at INTEGER);
+                 CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT, kind INTEGER NOT NULL,
+                    fund_id TEXT NOT NULL, txid TEXT NOT NULL, output_index INTEGER NOT NULL,
+                    address TEXT NOT NULL, amount_zat INTEGER NOT NULL, fee_zat INTEGER NOT NULL,
+                    confirmations INTEGER NOT NULL, failure_reason INTEGER NOT NULL,
+                    UNIQUE (kind, fund_id, txid, output_index));
+                 INSERT INTO events (kind, fund_id, txid, output_index, address, amount_zat, fee_zat,
+                    confirmations, failure_reason) VALUES (1, 'f1', 'aa', 0, '', 1, 0, 1, 0);",
+            )
+            .unwrap();
+        }
+        let s = Store::open(&path).unwrap();
+        let events = s.events_after(0, 10).unwrap();
+        assert_eq!(events.len(), 1);
+        assert!(!events[0].operational);
+        // Повторное открытие не пытается добавить колонки второй раз.
+        drop(s);
+        Store::open(&path).unwrap();
     }
 }

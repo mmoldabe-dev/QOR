@@ -9,7 +9,11 @@
 //! cargo run --example e2e -- <group.json> send <fund_id> <адрес> <zat> [1,3]
 //! cargo run --example e2e -- <group.json> fresh-fund <fund_id>
 //! cargo run --example e2e -- <group.json> watch [cursor]
+//! cargo run --example e2e -- <group.json> op-register <fund_id> [birthday]
+//! cargo run --example e2e -- <group.json> op-balance <fund_id>
+//! cargo run --example e2e -- <group.json> op-send <fund_id> <адрес> <zat>
 //! ```
+//! Для op-* сервис запускается с `ZCASH_OPERATIONAL_SEED`.
 //! Адрес сервиса: `ZCASH_SVC=http://127.0.0.1:50051`.
 
 use std::collections::BTreeMap;
@@ -147,7 +151,10 @@ async fn main() -> Result<(), BoxError> {
         }
         "balance" => {
             let b = svc
-                .get_balance(GetBalanceRequest { fund_id: arg(2)? })
+                .get_balance(GetBalanceRequest {
+                    fund_id: arg(2)?,
+                    operational: false,
+                })
                 .await?
                 .into_inner();
             println!("{b:#?}");
@@ -298,6 +305,7 @@ async fn main() -> Result<(), BoxError> {
             let b = svc
                 .get_balance(GetBalanceRequest {
                     fund_id: fund_id.clone(),
+                    operational: false,
                 })
                 .await?
                 .into_inner();
@@ -412,7 +420,10 @@ async fn main() -> Result<(), BoxError> {
             .await?;
             println!("после отказа по комиссии новый пакет собран и отменён: ok");
             let b = svc
-                .get_balance(GetBalanceRequest { fund_id })
+                .get_balance(GetBalanceRequest {
+                    fund_id,
+                    operational: false,
+                })
                 .await?
                 .into_inner();
             println!("баланс после отмены: {b:?}");
@@ -437,8 +448,76 @@ async fn main() -> Result<(), BoxError> {
                         e.fee_zat,
                         e.confirmations
                     );
+                    if e.operational {
+                        println!("    ^ операционный кошелёк");
+                    }
                 }
             }
+        }
+        "op-register" => {
+            let req = RegisterOperationalWalletRequest {
+                fund_id: arg(2)?,
+                birthday_height: args.get(3).map(|h| h.parse()).transpose()?,
+            };
+            let first = svc
+                .register_operational_wallet(req.clone())
+                .await?
+                .into_inner();
+            let again = svc.register_operational_wallet(req).await?.into_inner();
+            println!(
+                "адрес: {}\nдень рождения: {}\nповтор даёт тот же адрес: {}",
+                first.address,
+                first.birthday_height,
+                first.address == again.address
+            );
+        }
+        "op-balance" => {
+            let b = svc
+                .get_balance(GetBalanceRequest {
+                    fund_id: arg(2)?,
+                    operational: true,
+                })
+                .await?
+                .into_inner();
+            println!("{b:#?}");
+        }
+        "op-send" => {
+            let fund_id = arg(2)?;
+            let outputs = vec![Output {
+                address: arg(3)?,
+                amount_zat: arg(4)?.parse()?,
+            }];
+            let low_fee = svc
+                .send_from_operational_wallet(SendFromOperationalWalletRequest {
+                    request_id: rid("op-send"),
+                    fund_id: fund_id.clone(),
+                    outputs: outputs.clone(),
+                    max_fee_zat: 1999,
+                })
+                .await
+                .err();
+            println!("комиссия 1999: {}", explain(low_fee));
+            let req = SendFromOperationalWalletRequest {
+                request_id: rid("op-send"),
+                fund_id,
+                outputs,
+                max_fee_zat: 20_000,
+            };
+            let sent = svc
+                .send_from_operational_wallet(req.clone())
+                .await?
+                .into_inner();
+            let again = svc.send_from_operational_wallet(req).await?.into_inner();
+            println!(
+                "txid: {}\nкомиссия: {}\nповтор с тем же request_id: {}",
+                sent.txid,
+                sent.fee_zat,
+                if again.txid == sent.txid {
+                    "та же транзакция"
+                } else {
+                    "ДРУГАЯ транзакция"
+                }
+            );
         }
         other => return Err(format!("неизвестная команда {other}").into()),
     }

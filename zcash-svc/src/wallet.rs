@@ -1,5 +1,6 @@
 //! Кошелёк фондов на zcash_client_sqlite. Один файл wallet.sqlite, у каждого фонда
 //! свой счёт, импортированный только с ключом просмотра: тратить сервис не может.
+//! Исключение: операционные кошельки для лимитов, их ключ выводится из сида сервиса.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -31,7 +32,7 @@ use zcash_keys::keys::{UnifiedAddressRequest, UnifiedFullViewingKey};
 use zcash_primitives::transaction::TxId;
 use zcash_primitives::transaction::builder::BundlePadding;
 use zcash_protocol::ShieldedPool;
-use zcash_protocol::consensus::{BranchId, Network, Parameters as _};
+use zcash_protocol::consensus::{BranchId, Network, NetworkConstants as _, Parameters as _};
 use zcash_protocol::value::Zatoshis;
 use zip32::DiversifierIndex;
 
@@ -121,10 +122,10 @@ impl Wallet {
             .map_err(|_| SvcError::internal("wallet mutex poisoned"))
     }
 
-    /// Заводит счёт фонда или возвращает существующий с тем же ключом (восстановление).
+    /// Заводит счёт или возвращает существующий с тем же ключом (восстановление).
     pub fn import(
         &self,
-        fund_id: &str,
+        name: &str,
         ufvk: &UnifiedFullViewingKey,
         birthday: &AccountBirthday,
     ) -> SvcResult<AccountUuid> {
@@ -137,7 +138,7 @@ impl Wallet {
         }
         let acc = db
             .import_account_ufvk(
-                fund_id,
+                name,
                 ufvk,
                 birthday,
                 AccountPurpose::Spending { derivation: None },
@@ -436,6 +437,52 @@ pub fn apply_signatures(pczt: pczt::Pczt, sigs: &[(u16, [u8; 64])]) -> SvcResult
     Ok(signer.finish())
 }
 
+/// Номер счёта ZIP 32 операционного кошелька: из fund_id, поэтому одинаков после
+/// восстановления. Совпадение у двух фондов ловит уникальный индекс в svc.sqlite.
+pub fn operational_account(fund_id: &str) -> SvcResult<zip32::AccountId> {
+    let h = blake2b_simd::Params::new()
+        .hash_length(32)
+        .personal(b"QOR_OpWalletAcc1")
+        .hash(fund_id.as_bytes());
+    let mut bytes = [0u8; 4];
+    bytes.copy_from_slice(&h.as_bytes()[..4]);
+    // Номер счёта ZIP 32 меньше 2^31.
+    zip32::AccountId::try_from(u32::from_be_bytes(bytes) & 0x7fff_ffff)
+        .map_err(|_| SvcError::internal("номер счёта вне ZIP 32"))
+}
+
+/// Ключ траты операционного кошелька. Нигде не сохраняется, выводится на каждую подпись.
+pub fn operational_key(
+    seed: &[u8],
+    account: zip32::AccountId,
+) -> SvcResult<orchard::keys::SpendingKey> {
+    if seed.len() < 32 {
+        return Err(SvcError::internal("сид короче 32 байт"));
+    }
+    orchard::keys::SpendingKey::from_zip32_seed(seed, NETWORK.coin_type(), account)
+        .map_err(|e| lib_err("ключ ZIP 32", format!("{e:?}")))
+}
+
+/// Ключ просмотра операционного кошелька: только Orchard, как у фонда.
+pub fn operational_ufvk(sk: &orchard::keys::SpendingKey) -> SvcResult<UnifiedFullViewingKey> {
+    UnifiedFullViewingKey::from_orchard_fvk(orchard::keys::FullViewingKey::from(sk))
+        .map_err(|e| SvcError::internal(format!("ufvk: {e:?}")))
+}
+
+/// Подписывает траты операционного кошелька ключом сервиса.
+pub fn sign_with_key(pczt: pczt::Pczt, sk: &orchard::keys::SpendingKey) -> SvcResult<pczt::Pczt> {
+    let ask = orchard::keys::SpendAuthorizingKey::from(sk);
+    let (pczt, spends) = spends_to_sign(pczt)?;
+    let mut signer = pczt::roles::signer::Signer::new(pczt, NETWORK.network_type())
+        .map_err(|e| lib_err("signer", format!("{e:?}")))?;
+    for (index, _) in spends {
+        signer
+            .sign_ironwood(UnwrapErr(SysRng), usize::from(index), &ask)
+            .map_err(|e| lib_err("sign ironwood", format!("{e:?}")))?;
+    }
+    Ok(signer.finish())
+}
+
 /// Индекс адреса участника: из fund_id и member_id, поэтому он одинаков после восстановления.
 /// Индекс 0 занят основным адресом фонда.
 pub fn member_index(fund_id: &str, member_id: &str) -> DiversifierIndex {
@@ -501,6 +548,22 @@ mod tests {
         assert_ne!(member_index("f", "m1"), member_index("f", "m2"));
         assert_ne!(member_index("f1", "m"), member_index("f", "1m"));
         assert_ne!(member_index("f", "m1"), DiversifierIndex::new());
+    }
+
+    #[test]
+    fn operational_keys_are_stable_and_distinct() {
+        let seed = [9u8; 32];
+        let a = operational_account("f1").unwrap();
+        assert_eq!(a, operational_account("f1").unwrap());
+        assert_ne!(a, operational_account("f2").unwrap());
+        let k1 = operational_key(&seed, a).unwrap();
+        let k1_again = operational_key(&seed, a).unwrap();
+        assert_eq!(k1.to_bytes(), k1_again.to_bytes());
+        let k2 = operational_key(&seed, operational_account("f2").unwrap()).unwrap();
+        assert_ne!(k1.to_bytes(), k2.to_bytes());
+        assert!(operational_key(&[1u8; 31], a).is_err());
+        let ufvk = operational_ufvk(&k1).unwrap();
+        assert!(ufvk.orchard().is_some() && ufvk.sapling().is_none());
     }
 
     #[test]

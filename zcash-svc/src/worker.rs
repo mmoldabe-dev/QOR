@@ -161,6 +161,7 @@ impl Worker {
         self.shared.metrics.chain_tip_height.set(i64::from(tip));
 
         let funds = self.shared.store.funds()?;
+        let operational = self.shared.store.operational_wallets()?;
         if !funds.is_empty() {
             zcash_client_backend::sync::run(
                 &mut self.client,
@@ -185,16 +186,22 @@ impl Worker {
 
         let accounts = funds
             .into_iter()
-            .map(|f| (f.account_uuid, f.fund_id))
+            .map(|f| (f.account_uuid, (f.fund_id, false)))
+            .chain(
+                operational
+                    .into_iter()
+                    .map(|w| (w.account_uuid, (w.fund_id, true))),
+            )
             .collect();
         self.deposits(&accounts, tip)?;
         self.packages(tip).await
     }
 
     /// Пополнения: выходы на счёт фонда, которые не сдача и не перевод фонда самому себе.
+    /// Значение в `accounts`: фонд и признак операционного кошелька.
     fn deposits(
         &self,
-        accounts: &std::collections::HashMap<[u8; 16], String>,
+        accounts: &std::collections::HashMap<[u8; 16], (String, bool)>,
         tip: u32,
     ) -> SvcResult<()> {
         let mut st = self.read.prepare_cached(
@@ -219,7 +226,7 @@ impl Worker {
             let Ok(account) = <[u8; 16]>::try_from(account) else {
                 continue;
             };
-            let Some(fund_id) = accounts.get(&account) else {
+            let Some((fund_id, operational)) = accounts.get(&account) else {
                 continue;
             };
             let Ok(txid) = <[u8; 32]>::try_from(txid) else {
@@ -234,6 +241,7 @@ impl Worker {
                 address,
                 amount_zat: value,
                 confirmations,
+                operational: *operational,
                 ..Default::default()
             };
             self.shared.emit(event.clone())?;
@@ -288,6 +296,7 @@ impl Worker {
                         txid: txid.clone(),
                         amount_zat: p.amount_zat,
                         fee_zat: p.fee_zat,
+                        operational: p.operational,
                         ..Default::default()
                     };
                     if let Some(h) = mined {

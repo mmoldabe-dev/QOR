@@ -1,0 +1,12 @@
+# Контекст сборки zcash-svc/Dockerfile — корень репозитория. Берём только нужное.
+*
+!Cargo.toml
+!Cargo.lock
+!crates/**
+!signer-wasm/Cargo.toml
+!signer-wasm/src/**
+!zcash-svc/Cargo.toml
+!zcash-svc/build.rs
+!zcash-svc/src/**
+!zcash-svc/examples/**
+!api/proto/**

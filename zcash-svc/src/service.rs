@@ -26,7 +26,7 @@ use crate::chain::{self, Client};
 use crate::error::{SvcError, SvcResult};
 use crate::pb::zcash_service_server::ZcashService;
 use crate::pb::*;
-use crate::store::{Fund, Package, PackageState, Signer};
+use crate::store::{Fund, OperationalWallet, Package, PackageState, Signer};
 use crate::wallet::{self, BuildError, NETWORK, Wallet};
 use crate::worker::{Shared, now};
 
@@ -85,6 +85,48 @@ async fn blocking<T: Send + 'static>(
 
 fn account(fund: &Fund) -> AccountUuid {
     AccountUuid::from_uuid(uuid::Uuid::from_bytes(fund.account_uuid))
+}
+
+fn op_account(w: &OperationalWallet) -> AccountUuid {
+    AccountUuid::from_uuid(uuid::Uuid::from_bytes(w.account_uuid))
+}
+
+type Outputs = Vec<(zcash_address::ZcashAddress, Zatoshis)>;
+
+/// Получатели платежа и их общая сумма.
+fn parse_outputs(outputs: &[Output]) -> SvcResult<(Outputs, u64)> {
+    if outputs.is_empty() || outputs.len() > MAX_OUTPUTS {
+        return Err(SvcError::invalid(format!(
+            "получателей должно быть от 1 до {MAX_OUTPUTS}"
+        )));
+    }
+    let mut parsed = Vec::with_capacity(outputs.len());
+    let mut amount: u64 = 0;
+    for o in outputs {
+        let addr = wallet::parse_address(&o.address)?;
+        let value = u64::try_from(o.amount_zat)
+            .ok()
+            .filter(|v| *v > 0)
+            .and_then(|v| Zatoshis::from_u64(v).ok())
+            .ok_or_else(|| SvcError::invalid("amount_zat должен быть положительным"))?;
+        amount = amount
+            .checked_add(value.into_u64())
+            .ok_or_else(|| SvcError::invalid("сумма переполнена"))?;
+        parsed.push((addr, value));
+    }
+    Ok((parsed, amount))
+}
+
+fn build_error(e: BuildError) -> SvcError {
+    match e {
+        BuildError::InsufficientFunds => SvcError::new(
+            ErrorReason::InsufficientFunds,
+            "не хватает подтверждённых средств",
+        ),
+        BuildError::Busy => busy(),
+        BuildError::Syncing => SvcError::new(ErrorReason::WalletSyncing, "кошелёк догоняет сеть"),
+        BuildError::Other(e) => e,
+    }
 }
 
 fn lock_owner(package_id: &str) -> [u8; 32] {
@@ -146,6 +188,40 @@ impl Svc {
 
     fn tip(&self) -> u32 {
         self.shared.tip.load(Ordering::Relaxed)
+    }
+
+    /// Выбирать ноты можно только в кошельке, догнавшем сеть.
+    async fn require_synced(&self) -> SvcResult<()> {
+        let wallet = self.wallet.clone();
+        let synced = blocking(move || wallet.heights()).await?;
+        match synced {
+            Some((scanned, _)) if scanned + 1 >= self.tip() && self.tip() > 0 => Ok(()),
+            _ => Err(SvcError::new(
+                ErrorReason::WalletSyncing,
+                "кошелёк догоняет сеть",
+            )),
+        }
+    }
+
+    fn operational_seed(&self) -> SvcResult<crate::config::Seed> {
+        self.shared.cfg.operational_seed.clone().ok_or_else(|| {
+            SvcError::new(
+                ErrorReason::OperationalWalletDisabled,
+                "операционные кошельки выключены",
+            )
+        })
+    }
+
+    fn require_operational(&self, fund_id: &str) -> SvcResult<OperationalWallet> {
+        self.shared
+            .store
+            .operational_wallet(fund_id)?
+            .ok_or_else(|| {
+                SvcError::new(
+                    ErrorReason::OperationalWalletNotFound,
+                    "операционный кошелёк не заведён",
+                )
+            })
     }
 
     async fn unlock(&self, proposal: Vec<u8>, owner: [u8; 32]) {
@@ -292,8 +368,12 @@ impl Svc {
     async fn balance(&self, req: GetBalanceRequest) -> SvcResult<GetBalanceResponse> {
         require(&req.fund_id, "fund_id")?;
         let fund = self.shared.store.require_fund(&req.fund_id)?;
+        let acc = if req.operational {
+            op_account(&self.require_operational(&req.fund_id)?)
+        } else {
+            account(&fund)
+        };
         let wallet = self.wallet.clone();
-        let acc = account(&fund);
         let b = blocking(move || wallet.balance(acc))
             .await?
             .ok_or_else(|| {
@@ -324,25 +404,7 @@ impl Svc {
         let fund = store.require_fund(&req.fund_id)?;
         let gpp = GroupPublicPackage::decode(&fund.group_package).map_err(SvcError::internal)?;
 
-        if req.outputs.is_empty() || req.outputs.len() > MAX_OUTPUTS {
-            return Err(SvcError::invalid(format!(
-                "получателей должно быть от 1 до {MAX_OUTPUTS}"
-            )));
-        }
-        let mut outputs = Vec::with_capacity(req.outputs.len());
-        let mut amount: u64 = 0;
-        for o in &req.outputs {
-            let addr = wallet::parse_address(&o.address)?;
-            let value = u64::try_from(o.amount_zat)
-                .ok()
-                .filter(|v| *v > 0)
-                .and_then(|v| Zatoshis::from_u64(v).ok())
-                .ok_or_else(|| SvcError::invalid("amount_zat должен быть положительным"))?;
-            amount = amount
-                .checked_add(value.into_u64())
-                .ok_or_else(|| SvcError::invalid("сумма переполнена"))?;
-            outputs.push((addr, value));
-        }
+        let (outputs, amount) = parse_outputs(&req.outputs)?;
         if req.max_fee_zat < 0 {
             return Err(SvcError::invalid("max_fee_zat отрицательный"));
         }
@@ -390,36 +452,14 @@ impl Svc {
             );
         }
 
-        let wallet = self.wallet.clone();
-        let synced = blocking(move || wallet.heights()).await?;
-        match synced {
-            Some((scanned, _)) if scanned + 1 >= self.tip() && self.tip() > 0 => {}
-            _ => {
-                return Err(SvcError::new(
-                    ErrorReason::WalletSyncing,
-                    "кошелёк догоняет сеть",
-                ));
-            }
-        }
+        self.require_synced().await?;
 
         let package_id = uuid::Uuid::new_v4().to_string();
         let owner = lock_owner(&package_id);
         let wallet = self.wallet.clone();
         let acc = account(&fund);
-        let built = blocking(move || {
-            Ok(wallet.build(acc, &outputs, owner).map_err(|e| match e {
-                BuildError::InsufficientFunds => SvcError::new(
-                    ErrorReason::InsufficientFunds,
-                    "не хватает подтверждённых средств",
-                ),
-                BuildError::Busy => busy(),
-                BuildError::Syncing => {
-                    SvcError::new(ErrorReason::WalletSyncing, "кошелёк догоняет сеть")
-                }
-                BuildError::Other(e) => e,
-            }))
-        })
-        .await??;
+        let built =
+            blocking(move || Ok(wallet.build(acc, &outputs, owner).map_err(build_error))).await??;
         let proposal = built.proposal.clone();
         if built.fee > req.max_fee_zat as u64 {
             self.unlock(proposal, owner).await;
@@ -480,6 +520,7 @@ impl Svc {
             mined_height: None,
             last_sent_at: None,
             signers: package_signers,
+            operational: false,
         };
         if !store.insert_package(&record, &digests)? {
             self.unlock(proposal, owner).await;
@@ -682,6 +723,164 @@ impl Svc {
         done(txid)
     }
 
+    async fn register_operational(
+        &self,
+        req: RegisterOperationalWalletRequest,
+    ) -> SvcResult<RegisterOperationalWalletResponse> {
+        require(&req.fund_id, "fund_id")?;
+        let seed = self.operational_seed()?;
+        let store = &self.shared.store;
+        store.require_fund(&req.fund_id)?;
+        let _guard = self.register_lock.lock().await;
+        if let Some(w) = store.operational_wallet(&req.fund_id)? {
+            if req.birthday_height.is_some_and(|h| h != w.birthday_height) {
+                return Err(SvcError::new(
+                    ErrorReason::RequestConflict,
+                    "кошелёк уже заведён с другой высотой",
+                ));
+            }
+            return Ok(RegisterOperationalWalletResponse {
+                address: w.address,
+                birthday_height: w.birthday_height,
+            });
+        }
+
+        let index = wallet::operational_account(&req.fund_id)?;
+        let sk = wallet::operational_key(seed.expose(), index)?;
+        let ufvk = wallet::operational_ufvk(&sk)?;
+        drop(sk);
+        let mut client = self.client();
+        let birthday_height = match req.birthday_height {
+            Some(h) => h,
+            None => chain::tip(&mut client).await?.saturating_sub(9),
+        };
+        let birthday = chain::birthday(&mut client, birthday_height).await?;
+        let wallet = self.wallet.clone();
+        let name = format!("{}/operational", req.fund_id);
+        let (account, address) = blocking(move || {
+            let acc = wallet.import(&name, &ufvk, &birthday)?;
+            let addr = wallet.address(acc, DiversifierIndex::new())?;
+            Ok((acc, addr))
+        })
+        .await?;
+        let w = OperationalWallet {
+            fund_id: req.fund_id.clone(),
+            account_uuid: *account.expose_uuid().as_bytes(),
+            account_index: u32::from(index),
+            birthday_height,
+            address: address.clone(),
+        };
+        store.insert_operational_wallet(&w)?;
+        tracing::info!(fund_id = %req.fund_id, birthday_height, "операционный кошелёк заведён");
+        self.shared.wake.notify_one();
+        Ok(RegisterOperationalWalletResponse {
+            address,
+            birthday_height,
+        })
+    }
+
+    async fn send_operational(
+        &self,
+        req: SendFromOperationalWalletRequest,
+    ) -> SvcResult<SendFromOperationalWalletResponse> {
+        const M: &str = "SendFromOperationalWallet";
+        require(&req.request_id, "request_id")?;
+        require(&req.fund_id, "fund_id")?;
+        let seed = self.operational_seed()?;
+        let store = self.shared.store.clone();
+        let fp = fingerprint(&req);
+        let _guard = self.build_lock.lock().await;
+        if let Some(resp) = store.stored_response(M, &req.request_id, &fp)? {
+            return decode(&resp);
+        }
+        let w = self.require_operational(&req.fund_id)?;
+        let (outputs, amount) = parse_outputs(&req.outputs)?;
+        if req.max_fee_zat < 0 {
+            return Err(SvcError::invalid("max_fee_zat отрицательный"));
+        }
+        self.require_synced().await?;
+
+        let package_id = uuid::Uuid::new_v4().to_string();
+        let owner = lock_owner(&package_id);
+        let wallet = self.wallet.clone();
+        let acc = op_account(&w);
+        let built =
+            blocking(move || Ok(wallet.build(acc, &outputs, owner).map_err(build_error))).await??;
+        let proposal = built.proposal.clone();
+        if built.fee > req.max_fee_zat as u64 {
+            self.unlock(proposal, owner).await;
+            return Err(SvcError::new(
+                ErrorReason::FeeLimitExceeded,
+                format!("комиссия {} больше предела", built.fee),
+            ));
+        }
+
+        let fee_zat = i64::try_from(built.fee).map_err(SvcError::internal)?;
+        let expiry_height = built.expiry_height;
+        let index = zip32::AccountId::try_from(w.account_index)
+            .map_err(|_| SvcError::internal("номер счёта вне ZIP 32"))?;
+        let started = std::time::Instant::now();
+        let signed = blocking(move || {
+            let pczt = wallet::prove(built.pczt)?;
+            let sk = wallet::operational_key(seed.expose(), index)?;
+            let pczt = wallet::sign_with_key(pczt, &sk)?;
+            drop(sk);
+            let bytes = pczt
+                .clone()
+                .serialize()
+                .map_err(|e| SvcError::internal(format!("pczt serialize: {e:?}")))?;
+            Ok((pczt, bytes))
+        })
+        .await;
+        let (pczt, pczt_bytes) = match signed {
+            Ok(v) => v,
+            Err(e) => {
+                self.unlock(proposal, owner).await;
+                return Err(e);
+            }
+        };
+        let record = Package {
+            package_id: package_id.clone(),
+            fund_id: w.fund_id.clone(),
+            state: PackageState::Built,
+            pczt: pczt_bytes,
+            proposal: proposal.clone(),
+            lock_owner: owner,
+            package: Vec::new(),
+            fee_zat,
+            amount_zat: i64::try_from(amount).map_err(SvcError::internal)?,
+            expiry_height,
+            txid: None,
+            raw_tx: None,
+            mined_height: None,
+            last_sent_at: None,
+            signers: Vec::new(),
+            operational: true,
+        };
+        if let Err(e) = store.insert_package(&record, &[]) {
+            self.unlock(proposal, owner).await;
+            return Err(e);
+        }
+        let wallet = self.wallet.clone();
+        let (txid, raw) = match blocking(move || wallet.store_signed(pczt)).await {
+            Ok(v) => v,
+            Err(e) => {
+                // Транзакция не сохранилась и не уйдёт: ноты сразу свободны для повтора.
+                if store.transition(&package_id, PackageState::Built, PackageState::Cancelled)? {
+                    self.unlock(proposal, owner).await;
+                }
+                return Err(e);
+            }
+        };
+        let txid = txid.to_string();
+        store.mark_signed(&package_id, &txid, &raw)?;
+        tracing::info!(fund_id = %w.fund_id, package_id, txid, fee = fee_zat, ms = started.elapsed().as_millis() as u64, "платёж операционного кошелька подписан");
+        let resp = SendFromOperationalWalletResponse { txid, fee_zat };
+        store.save_response(M, &req.request_id, &fp, &resp.encode_to_vec())?;
+        self.send(&record, &resp.txid, &raw).await;
+        Ok(resp)
+    }
+
     async fn status(
         &self,
         req: GetTransactionStatusRequest,
@@ -846,5 +1045,21 @@ impl ZcashService for Svc {
     ) -> Result<Response<GetTransactionStatusResponse>, Status> {
         let r = self.status(request.into_inner()).await;
         self.finish("GetTransactionStatus", r)
+    }
+
+    async fn register_operational_wallet(
+        &self,
+        request: Request<RegisterOperationalWalletRequest>,
+    ) -> Result<Response<RegisterOperationalWalletResponse>, Status> {
+        let r = self.register_operational(request.into_inner()).await;
+        self.finish("RegisterOperationalWallet", r)
+    }
+
+    async fn send_from_operational_wallet(
+        &self,
+        request: Request<SendFromOperationalWalletRequest>,
+    ) -> Result<Response<SendFromOperationalWalletResponse>, Status> {
+        let r = self.send_operational(request.into_inner()).await;
+        self.finish("SendFromOperationalWallet", r)
     }
 }
