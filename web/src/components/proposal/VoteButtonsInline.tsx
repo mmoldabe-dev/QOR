@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, X } from 'lucide-react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
@@ -67,8 +68,8 @@ export function VoteButtonsInline({
       <span className={cn('row shrink-0 !gap-2.5 max-md:!gap-1.5', className)}>
         <button
           type="button"
-          aria-label="Одобрить"
-          title="Разрешить: голос «за» и подпись на устройстве"
+          aria-label={translate("Одобрить")}
+          title={translate("Разрешить: голос «за» и подпись на устройстве")}
           onClick={() => act('approve')}
           disabled={vote.isPending}
           className="grid h-11 w-14 place-items-center rounded-[14px] bg-[#D7F0DE] text-[#13683A] outline-offset-2 transition-[scale,opacity,filter] duration-150 hover:brightness-95 active:scale-95 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 max-md:size-10 max-md:rounded-xl"
@@ -77,8 +78,8 @@ export function VoteButtonsInline({
         </button>
         <button
           type="button"
-          aria-label="Отклонить"
-          title="Против"
+          aria-label={translate("Отклонить")}
+          title={translate("Против")}
           onClick={() => act('reject')}
           disabled={vote.isPending}
           className="grid h-11 w-14 place-items-center rounded-[14px] bg-[#ECEFEC] text-[#3A4A41] outline-offset-2 transition-[scale,opacity,filter] duration-150 hover:brightness-95 active:scale-95 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 max-md:size-10 max-md:rounded-xl"

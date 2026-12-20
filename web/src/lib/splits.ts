@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { parseZecToZat } from './money'
 import { formatKztInput, formatMoneyPrimary, parseKztToZat, zatToKztMinor, type KztRate } from './fiat'
 
@@ -95,8 +96,8 @@ export function buildShares(mode: SplitMode, total: bigint | null, input: SplitI
   })
   if (mode === 'equal' || mode === 'selected') {
     const ids = mode === 'equal' ? input.memberIds : input.memberIds.filter((id) => input.selected.has(id))
-    if (ids.length === 0) return empty('Отметьте хотя бы одного участника')
-    if (total === null) return empty('Укажите сумму расхода')
+    if (ids.length === 0) return empty(translate("Отметьте хотя бы одного участника"))
+    if (total === null) return empty(translate("Укажите сумму расхода"))
     return { shares: equalShares(total, ids), problem: null, remaining: null, invalid: EMPTY_SET }
   }
 
@@ -109,30 +110,30 @@ export function buildShares(mode: SplitMode, total: bigint | null, input: SplitI
     else if (value > 0n) parsed.push({ memberId, amount: value })
   }
   if (invalid.size > 0) {
-    return empty(mode === 'exact' ? 'Проверьте суммы долей' : 'Проверьте проценты: до двух знаков, от 0 до 100', null, invalid)
+    return empty(mode === 'exact' ? translate("Проверьте суммы долей") : translate("Проверьте проценты: до двух знаков, от 0 до 100"), null, invalid)
   }
 
   if (mode === 'exact') {
     const sum = parsed.reduce((acc, p) => acc + p.amount, 0n)
     const remaining = total === null ? null : total - sum
-    if (total === null) return empty('Укажите сумму расхода', remaining)
-    if (parsed.length === 0) return empty('Укажите доли участников', remaining)
+    if (total === null) return empty(translate("Укажите сумму расхода"), remaining)
+    if (parsed.length === 0) return empty(translate("Укажите доли участников"), remaining)
     const shares = parsed.map((p) => ({ memberId: p.memberId, shareZat: p.amount }))
     if (remaining !== 0n) {
       const rounded = input.rate && reconcileKztShares(shares, total, input.rate)
       if (rounded) return { shares: rounded, problem: null, remaining: 0n, invalid }
-      return empty(remaining! > 0n ? 'Суммы долей меньше суммы расхода' : 'Суммы долей больше суммы расхода', remaining)
+      return empty(remaining! > 0n ? translate("Суммы долей меньше суммы расхода") : translate("Суммы долей больше суммы расхода"), remaining)
     }
     return { shares, problem: null, remaining, invalid }
   }
 
   const sumBps = parsed.reduce((acc, p) => acc + p.amount, 0n)
   const remaining = FULL_BPS - sumBps
-  if (parsed.length === 0) return empty('Укажите доли участников', remaining)
+  if (parsed.length === 0) return empty(translate("Укажите доли участников"), remaining)
   if (remaining !== 0n) {
-    return empty(remaining > 0n ? 'Проценты в сумме меньше 100' : 'Проценты в сумме больше 100', remaining)
+    return empty(remaining > 0n ? translate("Проценты в сумме меньше 100") : translate("Проценты в сумме больше 100"), remaining)
   }
-  if (total === null) return empty('Укажите сумму расхода', remaining)
+  if (total === null) return empty(translate("Укажите сумму расхода"), remaining)
   const shares = percentShares(
     total,
     parsed.map((p) => ({ memberId: p.memberId, bps: p.amount })),
@@ -161,14 +162,14 @@ function reconcileKztShares(shares: ShareDraft[], total: bigint, rate: KztRate):
 export function remainingText(mode: SplitMode, remaining: bigint | null, rate?: KztRate): string | null {
   if (remaining === null) return null
   if (mode === 'exact') {
-    if (remaining === 0n) return 'Всё распределено'
+    if (remaining === 0n) return translate("Всё распределено")
     return remaining > 0n
-      ? `Осталось распределить ${formatMoneyPrimary(remaining, rate, true)}`
-      : `Превышение на ${formatMoneyPrimary(-remaining, rate, true)}`
+      ? translate("Осталось распределить {0}", formatMoneyPrimary(remaining, rate, true))
+      : translate("Превышение на {0}", formatMoneyPrimary(-remaining, rate, true))
   }
   if (mode === 'percent') {
-    if (remaining === 0n) return 'Всё распределено'
-    return remaining > 0n ? `Осталось распределить ${formatBps(remaining)}` : `Превышение на ${formatBps(-remaining)}`
+    if (remaining === 0n) return translate("Всё распределено")
+    return remaining > 0n ? translate("Осталось распределить {0}", formatBps(remaining)) : translate("Превышение на {0}", formatBps(-remaining))
   }
   return null
 }

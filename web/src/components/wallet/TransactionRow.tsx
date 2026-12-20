@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import type { components } from '../../api/types.gen'
 import { Badge } from '../ui/badge'
@@ -8,14 +9,14 @@ import { cn } from '../../lib/utils'
 type ChainTransaction = components['schemas']['ChainTransaction']
 
 function chip(tx: ChainTransaction): { label: string; tone: 'success' | 'warning' | 'destructive' | 'info' } | null {
-  if (tx.direction === 'incoming') return tx.status === 'pending' ? { label: 'Ожидает', tone: 'warning' } : { label: 'Пополнение', tone: 'success' }
+  if (tx.direction === 'incoming') return tx.status === 'pending' ? { label: translate("Ожидает"), tone: 'warning' } : { label: translate("Пополнение"), tone: 'success' }
   switch (tx.status) {
     case 'confirmed':
-      return { label: 'Оплачено', tone: 'success' }
+      return { label: translate("Оплачено"), tone: 'success' }
     case 'pending':
-      return { label: 'Ожидает', tone: 'warning' }
+      return { label: translate("Ожидает"), tone: 'warning' }
     case 'failed':
-      return { label: 'Ошибка', tone: 'destructive' }
+      return { label: translate("Ошибка"), tone: 'destructive' }
   }
 }
 
@@ -45,9 +46,9 @@ export function TransactionRow({
         <Icon className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{title ?? (incoming ? 'Пополнение фонда' : 'Расход фонда')}</p>
+        <p className="truncate text-sm font-medium">{title ?? (incoming ? translate("Пополнение фонда") : translate("Расход фонда"))}</p>
         <p className="truncate text-xs text-muted-foreground">
-          {subtitle ?? `${formatDateShort(tx.detected_at)} · ${tx.confirmations} подтв.`}
+          {subtitle ?? translate("{0} · {1} подтв.", formatDateShort(tx.detected_at), tx.confirmations)}
         </p>
       </div>
       <div className="text-right">
@@ -57,8 +58,7 @@ export function TransactionRow({
           className={cn('block font-semibold', incoming && 'text-success')}
         />
         {tx.fee_zat && tx.fee_zat !== '0' && !incoming && (
-          <p className="text-[11px] tabular text-muted-foreground">
-            комиссия <Amount zat={tx.fee_zat} fiat="inline" size="sm" />
+          <p className="text-[11px] tabular text-muted-foreground">{translate("комиссия ")}<Amount zat={tx.fee_zat} fiat="inline" size="sm" />
           </p>
         )}
       </div>

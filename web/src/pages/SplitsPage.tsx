@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useParams } from '@tanstack/react-router'
 import { PageHeader } from '../components/layout/PageHeader'
 import { errorText } from '../api/errors'
@@ -17,14 +18,12 @@ export function SplitsPage() {
 
   return (
     <div className="stagger">
-      <PageHeader title="Расходы и долги" subtitle="Поделите общий расход между участниками и сверяйтесь по долгам" />
+      <PageHeader title={translate("Расходы и долги")} subtitle={translate("Поделите общий расход между участниками и сверяйтесь по долгам")} />
 
       {directory.isError && (
         <Alert variant="destructive" className="mb-4">
           {errorText(directory.error)}{' '}
-          <button type="button" className="lnk" onClick={directory.refetch}>
-            Повторить
-          </button>
+          <button type="button" className="lnk" onClick={directory.refetch}>{translate("Повторить")}</button>
         </Alert>
       )}
 
@@ -43,10 +42,8 @@ export function SplitsPage() {
                 <SplitForm fundId={fundId} directory={directory} />
               ) : (
                 <div className="card !p-[24px_28px]">
-                  <h2 className="text-xl font-extrabold">Разделить расход</h2>
-                  <p className="mut mt-2 text-[14px] leading-[1.5]">
-                    Ограниченный участник не создаёт разделённые расходы. Вы видите расходы и долги фонда, а записать их может участник, админ или владелец.
-                  </p>
+                  <h2 className="text-xl font-extrabold">{translate("Разделить расход")}</h2>
+                  <p className="mut mt-2 text-[14px] leading-[1.5]">{translate("Ограниченный участник не создаёт разделённые расходы. Вы видите расходы и долги фонда, а записать их может участник, админ или владелец.")}</p>
                 </div>
               )
             }

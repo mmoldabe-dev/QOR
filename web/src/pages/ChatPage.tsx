@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { ArrowUpRight, Check, ChevronDown, MessageCircle } from 'lucide-react'
@@ -40,7 +41,7 @@ export function ChatPage() {
       onKeyDown={(event) => { if (showFunds && event.key === 'Escape') closeFunds() }}
     >
       <div className="flex min-h-11 shrink-0 items-center justify-between gap-3">
-        <h1 className="text-[26px] font-extrabold tracking-[-0.03em] md:text-[32px]">Чат</h1>
+        <h1 className="text-[26px] font-extrabold tracking-[-0.03em] md:text-[32px]">{translate("Чат")}</h1>
         {items.length > 1 && (
           <button
             ref={fundsToggle}
@@ -49,23 +50,21 @@ export function ChatPage() {
             aria-controls="chat-funds"
             onClick={() => setShowFunds((open) => !open)}
             className="btn btn-bo !gap-1.5 !px-3 !text-[13px] text-[#0F6B45] lg:hidden"
-          >
-            Сменить фонд
-            <ChevronDown className={cn('size-4 transition-transform motion-reduce:transition-none', showFunds && 'rotate-180')} aria-hidden />
+          >{translate("Сменить фонд")}<ChevronDown className={cn('size-4 transition-transform motion-reduce:transition-none', showFunds && 'rotate-180')} aria-hidden />
           </button>
         )}
       </div>
       {funds.isPending && <Skeleton className="min-h-0 flex-1 rounded-[24px]" />}
-      {funds.isError && <Alert variant="destructive">Не удалось загрузить фонды. Обновите страницу.</Alert>}
+      {funds.isError && <Alert variant="destructive">{translate("Не удалось загрузить фонды. Обновите страницу.")}</Alert>}
       {funds.isSuccess && !activeFund && (
         <div className="card grid min-h-[260px] place-items-center text-center">
           <div>
             <span className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-[#E7F4EB] text-[#0F6B45]">
               <MessageCircle className="size-6" aria-hidden />
             </span>
-            <p className="text-base font-extrabold">У вас пока нет чатов</p>
-            <p className="mut mt-1 text-sm">Создайте фонд или примите приглашение, чтобы начать переписку.</p>
-            <Link to="/funds/new" className="btn btn-bg mt-4">Создать фонд</Link>
+            <p className="text-base font-extrabold">{translate("У вас пока нет чатов")}</p>
+            <p className="mut mt-1 text-sm">{translate("Создайте фонд или примите приглашение, чтобы начать переписку.")}</p>
+            <Link to="/funds/new" className="btn btn-bg mt-4">{translate("Создать фонд")}</Link>
           </div>
         </div>
       )}
@@ -73,13 +72,13 @@ export function ChatPage() {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-[#DCE8DF] bg-white shadow-[0_8px_32px_-24px_#164B32] lg:grid lg:grid-cols-[clamp(210px,22vw,270px)_minmax(0,1fr)]">
           <nav
             id="chat-funds"
-            aria-label="Чаты фондов"
+            aria-label={translate("Чаты фондов")}
             className={cn(
               'max-h-44 shrink-0 overflow-y-auto overscroll-contain border-b border-[#E1EAE3] bg-[#FAFCFA] p-2 lg:max-h-none lg:border-b-0 lg:border-r lg:p-3',
               showFunds && items.length > 1 ? 'block' : 'hidden lg:block',
             )}
           >
-            <p className="hidden px-3 pb-3 pt-2 text-[13px] font-extrabold text-[#52655A] lg:block">Фонды</p>
+            <p className="hidden px-3 pb-3 pt-2 text-[13px] font-extrabold text-[#52655A] lg:block">{translate("Фонды")}</p>
             <ul className="space-y-1">
               {items.map((fund) => {
                 const selected = fund.id === activeFund.id
@@ -100,7 +99,7 @@ export function ChatPage() {
                         {fund.name}
                       </span>
                       {count > 0 && (
-                        <span className="shrink-0 rounded-full bg-[#0F6B45] px-1.5 py-0.5 text-[11px] font-extrabold text-white" aria-label={`Непрочитанных: ${count}`}>
+                        <span className="shrink-0 rounded-full bg-[#0F6B45] px-1.5 py-0.5 text-[11px] font-extrabold text-white" aria-label={translate("Непрочитанных: {0}", count)}>
                           {count > 99 ? '99+' : count}
                         </span>
                       )}
@@ -118,11 +117,11 @@ export function ChatPage() {
               <Link
                 to="/funds/$fundId"
                 params={{ fundId: activeFund.id }}
-                title="Открыть фонд"
-                aria-label="Открыть фонд"
+                title={translate("Открыть фонд")}
+                aria-label={translate("Открыть фонд")}
                 className="btn btn-bo shrink-0 !gap-1.5 !px-3 !text-[13px] text-[#24513A]"
               >
-                <span className="hidden sm:inline">Открыть фонд</span>
+                <span className="hidden sm:inline">{translate("Открыть фонд")}</span>
                 <ArrowUpRight className="size-[17px]" aria-hidden />
               </Link>
             </header>

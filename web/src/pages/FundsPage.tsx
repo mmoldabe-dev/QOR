@@ -1,3 +1,4 @@
+import { dateLocale, translate } from '../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Plus, Users } from 'lucide-react'
@@ -17,7 +18,7 @@ type Fund = components['schemas']['Fund']
 
 function FundStatusPill({ status }: { status: Fund['status'] }) {
   const label =
-    status === 'active' ? 'Активен' : status === 'keygen' ? 'Ожидает ключ' : status === 'closing' ? 'Закрывается' : 'Закрыт'
+    status === 'active' ? translate("Активен") : status === 'keygen' ? translate("Ожидает ключ") : status === 'closing' ? translate("Закрывается") : translate("Закрыт")
   const cls =
     status === 'active'
       ? 'bg-accent text-[#13683A]'
@@ -49,12 +50,12 @@ function FundCardItem({ fund }: { fund: Fund }) {
           <h2 className="truncate text-xl font-extrabold">{fund.name}</h2>
           <p className="mut mt-1 text-[14px]">
             {typeLabel}
-            {fund.ends_at && ` · до ${new Date(fund.ends_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '')}`}
+            {fund.ends_at && translate(" · до {0}", new Date(fund.ends_at).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' }).replace('.', ''))}
           </p>
         </div>
       </div>
       <div className="sep mb-4 mt-[18px]" />
-      <div className="mut text-[13px]">Баланс</div>
+      <div className="mut text-[13px]">{translate("Баланс")}</div>
       {balanceQuery.isLoading ? (
         <Skeleton className="mt-1 h-8 w-40" />
       ) : balanceQuery.isError || total === null ? (
@@ -73,7 +74,7 @@ function FundCardItem({ fund }: { fund: Fund }) {
   )
 }
 
-const FUND_TYPE_LABELS = { permanent: 'Постоянный', temporary: 'Временный', family: 'Семейный' } as const
+const FUND_TYPE_LABELS = { permanent: translate("Постоянный"), temporary: translate("Временный"), family: translate("Семейный") } as const
 
 /** Экран «Фонды» — разметка по макету. */
 export function FundsPage() {
@@ -83,13 +84,11 @@ export function FundsPage() {
     <div>
       <div className="row mb-[26px] flex-wrap justify-between gap-4">
         <div>
-          <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Фонды</h1>
-          <p className="mut mt-1.5 text-[15px]">Все фонды, в которых вы участвуете</p>
+          <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">{translate("Фонды")}</h1>
+          <p className="mut mt-1.5 text-[15px]">{translate("Все фонды, в которых вы участвуете")}</p>
         </div>
         <Link to="/funds/new" className="btn btn-bg">
-          <Plus className="size-5" strokeWidth={2.2} aria-hidden />
-          Новый фонд
-        </Link>
+          <Plus className="size-5" strokeWidth={2.2} aria-hidden />{translate("Новый фонд")}</Link>
       </div>
 
       {fundsQuery.isPending && (
@@ -102,10 +101,8 @@ export function FundsPage() {
 
       {fundsQuery.data?.items.length === 0 && (
         <div className="card p-8 text-center">
-          <p className="text-base font-bold">Фондов пока нет</p>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-            Создайте общий фонд и пригласите участников — траты пойдут только по подписи группы.
-          </p>
+          <p className="text-base font-bold">{translate("Фондов пока нет")}</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">{translate("Создайте общий фонд и пригласите участников — траты пойдут только по подписи группы.")}</p>
         </div>
       )}
 
@@ -121,9 +118,7 @@ export function FundsPage() {
             <span>
               <span className="mx-auto mb-3 grid size-[52px] place-items-center rounded-full bg-accent">
                 <Plus className="size-6" strokeWidth={2} aria-hidden />
-              </span>
-              Создать новый фонд
-            </span>
+              </span>{translate("Создать новый фонд")}</span>
           </Link>
         </div>
       )}

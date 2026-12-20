@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { z } from 'zod'
 import type { components } from '../api/types.gen'
 import { addressField, votingDeadline, zecFeeField } from './money-forms'
@@ -11,46 +12,46 @@ export type BlockerTarget = 'loans' | 'pots' | 'proposals' | 'contributions' | '
 
 export const BLOCKER_META: Record<ClosingBlocker, { title: string; text: string; target: BlockerTarget; linkLabel?: string }> = {
   loans_outstanding: {
-    title: 'Есть невозвращённые займы',
-    text: 'Пока участники не вернули деньги или долг не списан голосованием, фонд закрыть нельзя.',
+    title: translate("Есть невозвращённые займы"),
+    text: translate("Пока участники не вернули деньги или долг не списан голосованием, фонд закрыть нельзя."),
     target: 'loans',
-    linkLabel: 'К займам',
+    linkLabel: translate("К займам"),
   },
   pots_not_empty: {
-    title: 'В копилках остались деньги',
-    text: 'Переведите остатки обратно в фонд и закройте копилки.',
+    title: translate("В копилках остались деньги"),
+    text: translate("Переведите остатки обратно в фонд и закройте копилки."),
     target: 'pots',
-    linkLabel: 'К копилкам',
+    linkLabel: translate("К копилкам"),
   },
   guarantees_active: {
-    title: 'Есть действующие гарантии',
-    text: 'Гарантии снимаются, когда заём возвращён или долг списан.',
+    title: translate("Есть действующие гарантии"),
+    text: translate("Гарантии снимаются, когда заём возвращён или долг списан."),
     target: 'loans',
-    linkLabel: 'К займам',
+    linkLabel: translate("К займам"),
   },
   proposals_in_flight: {
-    title: 'Есть заявки в работе',
-    text: 'Дождитесь, пока открытые заявки будут подтверждены, отклонены или отменены.',
+    title: translate("Есть заявки в работе"),
+    text: translate("Дождитесь, пока открытые заявки будут подтверждены, отклонены или отменены."),
     target: 'proposals',
-    linkLabel: 'К заявкам',
+    linkLabel: translate("К заявкам"),
   },
   payout_recipients_missing: {
-    title: 'У участников нет положительных чистых вкладов',
-    text: 'По учтённым вкладам невозможно определить получателей остатка. Проверьте подтверждённые пополнения и расчёт вкладов.',
+    title: translate("У участников нет положительных чистых вкладов"),
+    text: translate("По учтённым вкладам невозможно определить получателей остатка. Проверьте подтверждённые пополнения и расчёт вкладов."),
     target: 'contributions',
-    linkLabel: 'Проверить вклады',
+    linkLabel: translate("Проверить вклады"),
   },
   payout_address_missing: {
-    title: 'Не у всех указан адрес выплаты',
-    text: 'Каждый участник с положительной долей задаёт адрес, на который придёт его выплата.',
+    title: translate("Не у всех указан адрес выплаты"),
+    text: translate("Каждый участник с положительной долей задаёт адрес, на который придёт его выплата."),
     target: 'payout',
-    linkLabel: 'Указать свой адрес',
+    linkLabel: translate("Указать свой адрес"),
   },
   payout_in_progress: {
-    title: 'Выплата уже создана',
-    text: 'Заявка на выплату проходит голосование и подпись. Новую создать нельзя.',
+    title: translate("Выплата уже создана"),
+    text: translate("Заявка на выплату проходит голосование и подпись. Новую создать нельзя."),
     target: 'proposals',
-    linkLabel: 'К заявкам',
+    linkLabel: translate("К заявкам"),
   },
 }
 
@@ -72,13 +73,13 @@ export const payoutAddressFormSchema = z.object({ address: addressField })
 
 export const closingPayoutFormSchema = z.object({
   maxFee: zecFeeField,
-  hours: z.string().regex(/^\d+$/, 'Выберите срок голосования'),
+  hours: z.string().regex(/^\d+$/, translate("Выберите срок голосования")),
 })
 export type ClosingPayoutFormValues = z.infer<typeof closingPayoutFormSchema>
 
 export function buildClosingPayoutBody(v: ClosingPayoutFormValues, now?: number): { max_fee_zat: string; expires_at: string } {
   const fee = parseZecToZat(v.maxFee)
-  if (fee === null) throw new Error(`Некорректная комиссия: ${v.maxFee}`)
+  if (fee === null) throw new Error(translate("Некорректная комиссия: {0}", v.maxFee))
   return { max_fee_zat: fee.toString(), expires_at: votingDeadline(Number(v.hours), now) }
 }
 

@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { z } from 'zod'
 import { optionalPositiveZecField } from './money-forms'
 import { parseZecToZat } from './money'
@@ -20,14 +21,14 @@ export function proposalsTouchingPot(proposals: readonly Proposal[], potId: stri
 
 /** Почему копилку нельзя закрыть сейчас; null, если можно. Сервер проверяет то же самое. */
 export function potCloseBlocker(pot: Pick<Pot, 'status' | 'balance_zat'>, touching: readonly Proposal[]): string | null {
-  if (pot.status === 'closed') return 'Копилка уже закрыта.'
-  if (BigInt(pot.balance_zat) > 0n) return 'В копилке остались деньги: сначала переведите их обратно в фонд.'
-  if (touching.some(isOpenProposal)) return 'Есть открытые заявки по копилке: дождитесь их завершения или отмены.'
+  if (pot.status === 'closed') return translate("Копилка уже закрыта.")
+  if (BigInt(pot.balance_zat) > 0n) return translate("В копилке остались деньги: сначала переведите их обратно в фонд.")
+  if (touching.some(isOpenProposal)) return translate("Есть открытые заявки по копилке: дождитесь их завершения или отмены.")
   return null
 }
 
 export const potFormSchema = z.object({
-  name: z.string().trim().min(1, 'Введите название').max(100, 'Не больше 100 символов'),
+  name: z.string().trim().min(1, translate("Введите название")).max(100, translate("Не больше 100 символов")),
   goal: optionalPositiveZecField,
 })
 export type PotFormValues = z.infer<typeof potFormSchema>

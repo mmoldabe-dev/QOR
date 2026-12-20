@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { meOptions, membersOptions } from '../api/queries'
 import { chatUnread } from '../lib/chat-unread'
 import { formatDateTime } from '../lib/dates'
@@ -22,12 +23,12 @@ export function handleSocialEvent(event: FundEvent): boolean {
     return false
   }
   if (event.type === 'reminder.due') {
-    const title = typeof event.data['title'] === 'string' ? event.data['title'] : 'Событие календаря'
+    const title = typeof event.data['title'] === 'string' ? event.data['title'] : translate("Событие календаря")
     const startsAt = typeof event.data['starts_at'] === 'string' ? formatDateTime(event.data['starts_at']) : null
     toastStore.push({
-      title: `Напоминание: ${title}`,
-      body: startsAt ? `Начало: ${startsAt}` : undefined,
-      link: { to: '/funds/$fundId/calendar', params: { fundId: event.fund_id }, label: 'Открыть календарь' },
+      title: translate("Напоминание: {0}", title),
+      body: startsAt ? translate("Начало: {0}", startsAt) : undefined,
+      link: { to: '/funds/$fundId/calendar', params: { fundId: event.fund_id }, label: translate("Открыть календарь") },
     })
   }
   return true

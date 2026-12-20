@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import type { ComponentProps } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -22,5 +23,5 @@ export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cn('spinner-in size-4 animate-spin text-muted-foreground', className)} aria-label="Загрузка" />
+  return <Loader2 className={cn('spinner-in size-4 animate-spin text-muted-foreground', className)} aria-label={translate("Загрузка")} />
 }

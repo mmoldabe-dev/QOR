@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { Users } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -30,7 +31,7 @@ export function Field({ id, label, error, hint, action, children }: { id: string
 
 export function DurationSelect({ id = 'hours', registration }: { id?: string; registration: object }) {
   return (
-    <Field id={id} label="Голосование открыто">
+    <Field id={id} label={translate("Голосование открыто")}>
       <select id={id} className="f appearance-none" {...registration}>
         {VOTING_DURATIONS.map((d) => (
           <option key={d.hours} value={String(d.hours)}>
@@ -55,7 +56,7 @@ export function ServerError({ error, fieldCodes = [] }: { error: unknown; fieldC
 export function SubmitButton({ pending, success = false, children, disabled }: { pending: boolean; success?: boolean; children: ReactNode; disabled?: boolean }) {
   return (
     <button type="submit" className="btn btn-bg mt-7 w-full !min-h-[52px] !text-base" disabled={pending || disabled}>
-      {success ? <SuccessCheck label="Заявка создана" className="!bg-white !text-[#13804A]" /> : pending && <Spinner className="text-white" />}
+      {success ? <SuccessCheck label={translate("Заявка создана")} className="!bg-white !text-[#13804A]" /> : pending && <Spinner className="text-white" />}
       {children}
     </button>
   )
@@ -100,7 +101,7 @@ export function ThresholdCard({ fundId, children }: { fundId: string; children: 
     <div className="card" style={{ background: '#F0F9F3', borderColor: '#CDE6D5' }}>
       <div className="row gap-2.5 text-[16px] font-extrabold text-[#0F5C3A]">
         <Users className="size-[22px]" strokeWidth={1.8} />
-        {fund.data ? `Нужно ${fund.data.threshold} из ${voters} голосов` : 'Голосование участников'}
+        {fund.data ? translate("Нужно {0} из {1} голосов", fund.data.threshold, voters) : translate("Голосование участников")}
       </div>
       <p className="mt-2 text-[14px] leading-[1.55] text-[#35463C]">{children}</p>
     </div>

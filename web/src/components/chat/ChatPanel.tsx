@@ -1,3 +1,4 @@
+import { dateLocale, translate } from '../../i18n/translate'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, MessageCircle } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
@@ -30,7 +31,7 @@ import { useFreshKeys } from '../../lib/motion/hooks'
 const STICK_THRESHOLD_PX = 96
 const GROUP_GAP_MS = 5 * 60_000
 
-const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' })
+const timeFormat = new Intl.DateTimeFormat(dateLocale, { hour: '2-digit', minute: '2-digit' })
 
 function itemAuthor(item: ChatItem): string {
   return item.pending ? item.authorMemberId : item.author_member_id
@@ -56,7 +57,7 @@ function Bubble({ item, mine, showAuthor, fresh, directory }: { item: ChatItem; 
         {!mine && showAuthor && <div className="mb-0.5 text-[12px] font-extrabold text-[#13683A] [overflow-wrap:anywhere]">{name}</div>}
         <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{item.body}</p>
         <div className="tabular mt-0.5 text-right text-[10px] font-semibold text-[#52655A]">
-          {item.pending ? 'Отправляется…' : timeFormat.format(new Date(itemTime(item)))}
+          {item.pending ? translate("Отправляется…") : timeFormat.format(new Date(itemTime(item)))}
         </div>
       </div>
     </div>
@@ -225,13 +226,11 @@ export function ChatPanel({ fundId }: { fundId: string }) {
   const failure = query.isError ? query.error : directory.isError ? directory.error : null
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col" aria-label="Сообщения чата">
+    <section className="flex min-h-0 flex-1 flex-col" aria-label={translate("Сообщения чата")}>
       {failure !== null && (
         <Alert variant="destructive" className="m-4 w-auto">
           {errorText(failure)}{' '}
-          <button type="button" className="lnk" onClick={() => void (query.isError ? query.refetch() : directory.refetch())}>
-            Повторить
-          </button>
+          <button type="button" className="lnk" onClick={() => void (query.isError ? query.refetch() : directory.refetch())}>{translate("Повторить")}</button>
         </Alert>
       )}
       <div className="relative flex min-h-0 flex-1">
@@ -262,9 +261,7 @@ export function ChatPanel({ fundId }: { fundId: string }) {
             )}
             {query.hasNextPage && !query.isFetchingNextPage && (
               <div className="flex justify-center py-2">
-                <button type="button" className="lnk" onClick={loadOlder}>
-                  Показать более ранние
-                </button>
+                <button type="button" className="lnk" onClick={loadOlder}>{translate("Показать более ранние")}</button>
               </div>
             )}
             {!loading && failure === null && items.length === 0 && (
@@ -273,14 +270,14 @@ export function ChatPanel({ fundId }: { fundId: string }) {
                   <span className="mx-auto mb-2 grid size-11 place-items-center rounded-[14px] bg-[#E7F4EB] text-[#0F6B45]">
                     <MessageCircle className="size-5" aria-hidden />
                   </span>
-                  <p className="text-[15px] font-extrabold">Пока нет сообщений</p>
-                  <p className="mut mt-1 text-[13px]">Напишите первое сообщение участникам фонда.</p>
+                  <p className="text-[15px] font-extrabold">{translate("Пока нет сообщений")}</p>
+                  <p className="mut mt-1 text-[13px]">{translate("Напишите первое сообщение участникам фонда.")}</p>
                 </div>
               </div>
             )}
             {items.length > 0 && <div className="mt-auto" aria-hidden />}
             {query.isSuccess && !query.hasNextPage && items.length > 0 && (
-              <p className="mut py-2 text-center text-[12px]">Это начало переписки</p>
+              <p className="mut py-2 text-center text-[12px]">{translate("Это начало переписки")}</p>
             )}
             {groups.map((group) => (
               <div key={group.key}>
@@ -307,8 +304,7 @@ export function ChatPanel({ fundId }: { fundId: string }) {
             onClick={() => scrollToBottom(true)}
             className="btn btn-bg pop-in absolute bottom-3 left-1/2 z-[2] -translate-x-1/2 !min-h-[38px] !px-4 !text-[13px] shadow-lg"
           >
-            <ArrowDown className="size-4" strokeWidth={2} />
-            Новые сообщения: {unseen}
+            <ArrowDown className="size-4" strokeWidth={2} />{translate("Новые сообщения: ")}{unseen}
           </button>
         )}
       </div>
@@ -317,19 +313,17 @@ export function ChatPanel({ fundId }: { fundId: string }) {
         <div className="mx-auto max-w-[820px]">
           {error && (
             <Alert variant="destructive" className="mb-2">
-              {secondsLeft > 0 ? `Не больше ${CHAT_RATE_LIMIT} сообщений в минуту. Писать снова можно через ${secondsLeft} с.` : error}
+              {secondsLeft > 0 ? translate("Не больше {0} сообщений в минуту. Писать снова можно через {1} с.", CHAT_RATE_LIMIT, secondsLeft) : error}
             </Alert>
           )}
           {!error && secondsLeft > 0 && (
-            <p role="status" className="mb-2 text-[13px] font-bold text-[#B54708]">
-              Не больше {CHAT_RATE_LIMIT} сообщений в минуту. Писать снова можно через {secondsLeft} с.
-            </p>
+            <p role="status" className="mb-2 text-[13px] font-bold text-[#B54708]">{translate("Не больше ")}{CHAT_RATE_LIMIT}{translate(" сообщений в минуту. Писать снова можно через ")}{secondsLeft}{translate(" с.")}</p>
           )}
           <div className={cn(
             'flex items-end gap-1.5 rounded-[15px] border bg-[#F7FAF7] p-1 focus-within:ring-2',
             overLimit ? 'border-destructive focus-within:ring-destructive/20' : 'border-[#DCE8DF] focus-within:border-[#8CB59B] focus-within:ring-[#DDEFE3]',
           )}>
-            <label htmlFor="chat-draft" className="sr-only">Сообщение</label>
+            <label htmlFor="chat-draft" className="sr-only">{translate("Сообщение")}</label>
             <textarea
               id="chat-draft"
               ref={textareaRef}
@@ -337,8 +331,8 @@ export function ChatPanel({ fundId }: { fundId: string }) {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Напишите сообщение…"
-              title="Enter — отправить, Shift+Enter — новая строка"
+              placeholder={translate("Напишите сообщение…")}
+              title={translate("Enter — отправить, Shift+Enter — новая строка")}
               aria-describedby="chat-composer-note chat-counter"
               aria-invalid={overLimit}
               className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-[11px] text-[16px] leading-[22px] !outline-none placeholder:text-[#5C7163]"
@@ -347,16 +341,14 @@ export function ChatPanel({ fundId }: { fundId: string }) {
               type="button"
               onClick={send}
               disabled={!canSend}
-              aria-label="Отправить сообщение"
+              aria-label={translate("Отправить сообщение")}
               className="btn btn-bg !size-11 shrink-0 !rounded-[11px] !p-0 disabled:bg-[#E1EBE3] disabled:text-[#52655A] disabled:opacity-100"
             >
               <ArrowUp className="size-5" strokeWidth={2.2} aria-hidden />
             </button>
           </div>
           <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[11px] text-[#52655A]">
-            <p id="chat-composer-note">
-              Сообщения нельзя изменить или удалить.
-              <span className="sr-only"> Enter — отправить, Shift+Enter — новая строка.</span>
+            <p id="chat-composer-note">{translate("Сообщения нельзя изменить или удалить.")}<span className="sr-only">{translate(" Enter — отправить, Shift+Enter — новая строка.")}</span>
             </p>
             <div id="chat-counter" className={cn('tabular ml-auto shrink-0', overLimit && 'font-bold text-destructive')} data-testid="chat-counter">
               {length} / {MAX_CHAT_LENGTH}

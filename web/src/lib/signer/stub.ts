@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import type {
   ApprovedSpend,
   CommitmentResult,
@@ -64,11 +65,11 @@ async function demoGroupPackage(sessionId: string): Promise<string> {
 
 function checkMembers(participants: { memberId: string }[], count: number, where: string): void {
   if (participants.length < count) {
-    throw signerError('invalid_input', `${where}: участников меньше ${count}`)
+    throw signerError('invalid_input', translate("{0}: участников меньше {1}", where, count))
   }
   const unique = new Set(participants.map((p) => p.memberId))
   if (unique.size !== participants.length) {
-    throw signerError('invalid_input', `${where}: дубли участников`)
+    throw signerError('invalid_input', translate("{0}: дубли участников", where))
   }
 }
 
@@ -103,14 +104,14 @@ export function createStubSigner(): Signer {
     sign(input: SignInput): Promise<SignResult> {
       const { approved } = input
       if (!input.keyShare.length || !input.nonces.length || !input.package || !input.verificationPayload) {
-        return Promise.reject(signerError('invalid_input', 'sign: не хватает данных для подписи'))
+        return Promise.reject(signerError('invalid_input', translate("sign: не хватает данных для подписи")))
       }
       if (approved.network !== 'testnet' || approved.outputs.length === 0) {
-        return Promise.reject(signerError('invalid_input', 'sign: некорректный approved'))
+        return Promise.reject(signerError('invalid_input', translate("sign: некорректный approved")))
       }
       for (const output of approved.outputs) {
         if (!output.address || !/^[1-9][0-9]{0,18}$/.test(output.amountZat)) {
-          return Promise.reject(signerError('transaction_mismatch', `sign: некорректный выход ${output.address}`))
+          return Promise.reject(signerError('transaction_mismatch', translate("sign: некорректный выход {0}", output.address)))
         }
       }
       // Заглушка не разбирает PCZT: настоящая реализация сверяет транзакцию с approved

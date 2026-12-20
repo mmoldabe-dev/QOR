@@ -1,3 +1,4 @@
+import { language, translate } from './i18n/translate'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from '@tanstack/react-router'
@@ -15,8 +16,10 @@ async function enableMocking(): Promise<void> {
   await worker.start()
 }
 
+document.documentElement.lang = language
+
 const rootElement = document.getElementById('root')
-if (!rootElement) throw new Error('Не найден #root')
+if (!rootElement) throw new Error(translate("Не найден #root"))
 
 void enableMocking().then(() => {
   watchSessionExpiry(router)

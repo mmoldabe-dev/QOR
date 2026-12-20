@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { membersOptions, meOptions } from '../api/queries'
@@ -32,7 +33,7 @@ export function useFundMembers(fundId: string): FundMembers {
     members,
     me,
     byId,
-    nameOf: (memberId) => byId.get(memberId)?.name ?? 'Участник',
+    nameOf: (memberId) => byId.get(memberId)?.name ?? translate("Участник"),
   }
 }
 

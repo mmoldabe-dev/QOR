@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { BackLabel, PageHeader } from '../components/layout/PageHeader'
 import { LoanForm, PotTransferForm, ReimbursementForm, SpendForm, WriteoffForm } from '../components/proposal/MoneyProposalForms'
@@ -25,8 +26,8 @@ export function NewProposalPage() {
             <BackLabel />
           </Link>
         }
-        title="Отправить"
-        subtitle="Создайте заявку, остальные участники проголосуют"
+        title={translate("Отправить")}
+        subtitle={translate("Создайте заявку, остальные участники проголосуют")}
       />
 
       {fundQuery.isPending && <ListSkeleton rows={2} className="h-40" />}
@@ -34,15 +35,15 @@ export function NewProposalPage() {
       {fund && !canTransact && (
         <Note tone="warn">
           {fund.status !== 'active'
-            ? 'Фонд не активен: новые заявки не принимаются.'
+            ? translate("Фонд не активен: новые заявки не принимаются.")
             : role === 'restricted'
-              ? 'Ограниченные участники могут пополнять фонд и писать в чат, но не создавать заявки.'
-              : 'Создавать заявки сейчас нельзя.'}
+              ? translate("Ограниченные участники могут пополнять фонд и писать в чат, но не создавать заявки.")
+              : translate("Создавать заявки сейчас нельзя.")}
         </Note>
       )}
       {fund && canTransact && (
         <>
-          <div role="tablist" aria-label="Вид заявки" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+          <div role="tablist" aria-label={translate("Вид заявки")} className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
             {NEW_PROPOSAL_KINDS.map((k) => (
               <button
                 key={k}

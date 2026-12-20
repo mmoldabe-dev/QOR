@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { Check, Copy } from 'lucide-react'
 import { createElement, useRef, type ComponentProps, type ReactNode } from 'react'
 import { useChanged, useInView } from '../../lib/motion/hooks'
@@ -67,7 +68,7 @@ export function Swap({ as = 'span', value, className, ...props }: Omit<RevealPro
 }
 
 /** Галочка «готово»: круг появляется, штрих дорисовывается. */
-export function SuccessCheck({ className, label = 'Готово' }: { className?: string; label?: string }) {
+export function SuccessCheck({ className, label = translate("Готово") }: { className?: string; label?: string }) {
   return (
     <span role="img" aria-label={label} className={cn('check-pop inline-grid size-5 place-items-center rounded-full bg-[#13804A] text-white', className)}>
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

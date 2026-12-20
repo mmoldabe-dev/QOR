@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { FormMoneyInput, MoneyInput } from '../money/MoneyInput'
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -18,19 +19,19 @@ import { Amount } from '../money/Amount'
 import { Alert, Spinner } from '../ui/feedback'
 
 const MODES: ReadonlyArray<{ id: SplitMode; label: string; hint: string }> = [
-  { id: 'equal', label: 'Поровну', hint: 'Сумма делится поровну между всеми участниками фонда.' },
-  { id: 'exact', label: 'Суммами', hint: 'Укажите, сколько приходится на каждого. Сумма долей должна равняться расходу.' },
-  { id: 'percent', label: 'Процентами', hint: 'Доли в процентах, всего 100. Остаток в zatoshi достаётся самым большим дробным частям.' },
-  { id: 'selected', label: 'Между выбранными', hint: 'Поровну, но только между отмеченными участниками.' },
+  { id: 'equal', label: translate("Поровну"), hint: translate("Сумма делится поровну между всеми участниками фонда.") },
+  { id: 'exact', label: translate("Суммами"), hint: translate("Укажите, сколько приходится на каждого. Сумма долей должна равняться расходу.") },
+  { id: 'percent', label: translate("Процентами"), hint: translate("Доли в процентах, всего 100. Остаток в zatoshi достаётся самым большим дробным частям.") },
+  { id: 'selected', label: translate("Между выбранными"), hint: translate("Поровну, но только между отмеченными участниками.") },
 ]
 
 const formSchema = z.object({
-  title: z.string().trim().min(1, 'Введите название расхода').max(200, 'Не больше 200 символов'),
+  title: z.string().trim().min(1, translate("Введите название расхода")).max(200, translate("Не больше 200 символов")),
   amount: z
     .string()
-    .refine((v) => parseZecToZat(v) !== null, 'Введите корректную сумму')
-    .refine((v) => (parseZecToZat(v) ?? 0n) > 0n, 'Сумма должна быть больше нуля'),
-  payerId: z.string().min(1, 'Выберите плательщика'),
+    .refine((v) => parseZecToZat(v) !== null, translate("Введите корректную сумму"))
+    .refine((v) => (parseZecToZat(v) ?? 0n) > 0n, translate("Сумма должна быть больше нуля")),
+  payerId: z.string().min(1, translate("Выберите плательщика")),
 })
 
 /** Форма «Разделить расход»: четыре режима, живое превью долей и остаток до нуля. */
@@ -99,37 +100,29 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
       aria-labelledby="split-form-title"
       noValidate
     >
-      <h2 id="split-form-title" className="text-xl font-extrabold">
-        Разделить расход
-      </h2>
-      <p className="mut mt-1.5 text-[14px]">Деньги фонда не двигаются: это учёт долгов между участниками.</p>
+      <h2 id="split-form-title" className="text-xl font-extrabold">{translate("Разделить расход")}</h2>
+      <p className="mut mt-1.5 text-[14px]">{translate("Деньги фонда не двигаются: это учёт долгов между участниками.")}</p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_190px]">
         <div>
-          <label className="l" htmlFor="split-title">
-            Название
-          </label>
-          <input id="split-title" className="f" placeholder="Ужин в кафе" autoComplete="off" {...form.register('title')} />
+          <label className="l" htmlFor="split-title">{translate("Название")}</label>
+          <input id="split-title" className="f" placeholder={translate("Ужин в кафе")} autoComplete="off" {...form.register('title')} />
           {errors.title && <p className="shake mt-1 text-xs text-destructive">{errors.title.message}</p>}
         </div>
         <div>
-          <label className="l" htmlFor="split-amount">
-            Сумма
-          </label>
+          <label className="l" htmlFor="split-amount">{translate("Сумма")}</label>
           <FormMoneyInput id="split-amount" control={form.control} name="amount" className="tabular font-bold" placeholder="0,00" autoComplete="off" />
           {errors.amount && <p className="shake mt-1 text-xs text-destructive">{errors.amount.message}</p>}
         </div>
       </div>
 
       <div className="mt-4">
-        <label className="l" htmlFor="split-payer">
-          Кто заплатил
-        </label>
+        <label className="l" htmlFor="split-payer">{translate("Кто заплатил")}</label>
         <select id="split-payer" className="f appearance-none" {...form.register('payerId')}>
           {members.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
-              {m.id === me?.id ? ' (вы)' : ''}
+              {m.id === me?.id ? translate(" (вы)") : ''}
             </option>
           ))}
         </select>
@@ -137,9 +130,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
       </div>
 
       <div className="mt-5">
-        <span className="l" id="split-mode-label">
-          Как разделить
-        </span>
+        <span className="l" id="split-mode-label">{translate("Как разделить")}</span>
         <div role="radiogroup" aria-labelledby="split-mode-label" className="grid grid-cols-2 gap-1.5 rounded-[16px] bg-[#F1F5F2] p-1.5 sm:grid-cols-4">
           {MODES.map((m) => (
             <button
@@ -160,7 +151,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
         <p className="mut mt-2 text-[13px] leading-[1.5]">{modeHint}</p>
       </div>
 
-      <ul className="mt-3 list-none p-0" aria-label="Доли участников">
+      <ul className="mt-3 list-none p-0" aria-label={translate("Доли участников")}>
         {members.map((m) => {
           const share = shareOf.get(m.id)
           const isInvalid = preview.invalid.has(m.id)
@@ -183,14 +174,14 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
               <Avatar name={m.name} size="sm" />
               <label htmlFor={mode === 'selected' ? `split-pick-${m.id}` : `split-val-${m.id}`} className="min-w-0 flex-[1_1_120px] truncate text-[15px] font-bold">
                 {m.name}
-                {m.id === me?.id && <span className="mut font-medium"> (вы)</span>}
+                {m.id === me?.id && <span className="mut font-medium">{translate(" (вы)")}</span>}
               </label>
               {mode === 'exact' && (
                 <MoneyInput
                   id={`split-val-${m.id}`}
                   className={cn('!h-10 !w-[120px] text-right', isInvalid && '!border-destructive')}
                   placeholder="0"
-                  aria-label={`Сумма: ${m.name}`}
+                  aria-label={translate("Сумма: {0}", m.name)}
                   aria-invalid={isInvalid}
                   value={values[m.id] ?? ''}
                   showConversion={false}
@@ -204,7 +195,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
                     className={cn('f tabular !h-10 !w-[110px] text-right', isInvalid && '!border-destructive')}
                     inputMode="decimal"
                     placeholder="0"
-                    aria-label={`Процент: ${m.name}`}
+                    aria-label={translate("Процент: {0}", m.name)}
                     aria-invalid={isInvalid}
                     value={values[m.id] ?? ''}
                     onChange={(e) => setPercentages((prev) => ({ ...prev, [m.id]: e.target.value }))}
@@ -221,9 +212,9 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
       </ul>
 
       <div className="sep row mt-1 flex-wrap justify-between gap-2 pt-3 text-[14px]" aria-live="polite">
-        <span className="mut">Итого по долям</span>
+        <span className="mut">{translate("Итого по долям")}</span>
         <b className="tabular">
-          <Amount fiat="inline" zat={sumShares(preview.shares)} className="text-[14px]" /> из {totalZat === null ? '—' : <Amount fiat="inline" zat={totalZat} className="text-[14px]" />}
+          <Amount fiat="inline" zat={sumShares(preview.shares)} className="text-[14px]" />{translate(" из ")}{totalZat === null ? '—' : <Amount fiat="inline" zat={totalZat} className="text-[14px]" />}
         </b>
       </div>
       {remaining && (
@@ -241,9 +232,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
         </Alert>
       )}
       {done && (
-        <p role="status" className="mt-4 rounded-xl bg-[#DDF3E4] px-3 py-2 text-[14px] font-bold text-[#13683A]">
-          Расход разделён, долги пересчитаны
-        </p>
+        <p role="status" className="mt-4 rounded-xl bg-[#DDF3E4] px-3 py-2 text-[14px] font-bold text-[#13683A]">{translate("Расход разделён, долги пересчитаны")}</p>
       )}
       {preview.problem && form.formState.submitCount > 0 && (
         <p role="alert" className="shake mt-3 text-[13px] font-bold text-destructive">
@@ -251,9 +240,7 @@ export function SplitForm({ fundId, directory }: { fundId: string; directory: Fu
         </p>
       )}
       <button type="submit" disabled={mutation.isPending} className="btn btn-bg mt-5 w-full !min-h-[52px] !text-base">
-        {mutation.isPending && <Spinner className="text-white" />}
-        Записать расход
-      </button>
+        {mutation.isPending && <Spinner className="text-white" />}{translate("Записать расход")}</button>
     </form>
   )
 }

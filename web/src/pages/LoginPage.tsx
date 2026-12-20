@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
@@ -27,10 +28,10 @@ export function LoginPage() {
   })
 
   return (
-    <AuthSidePanel heading="С возвращением" text="Войдите, чтобы голосовать за расходы и следить за балансом общих фондов.">
+    <AuthSidePanel heading={translate("С возвращением")} text={translate("Войдите, чтобы голосовать за расходы и следить за балансом общих фондов.")}>
       <div className="card w-full max-w-[420px] !p-8">
-        <h1 className="text-[28px] font-extrabold tracking-[-0.02em]">Вход</h1>
-        <p className="mut mt-1.5 text-[15px]">Введите почту и пароль</p>
+        <h1 className="text-[28px] font-extrabold tracking-[-0.02em]">{translate("Вход")}</h1>
+        <p className="mut mt-1.5 text-[15px]">{translate("Введите почту и пароль")}</p>
         <form onSubmit={form.handleSubmit(({ email, password }) => mutation.mutate({ email, password }))} noValidate className="mt-[18px]">
           <div>
             <label className="l" htmlFor="email">
@@ -40,10 +41,8 @@ export function LoginPage() {
             {form.formState.errors.email && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.email.message}</p>}
           </div>
           <div className="mt-[18px]">
-            <label className="l" htmlFor="password">
-              Пароль
-            </label>
-            <input id="password" className="f" type="password" autoComplete="current-password" placeholder="Ваш пароль" {...form.register('password', { deps: 'passwordRepeat' })} />
+            <label className="l" htmlFor="password">{translate("Пароль")}</label>
+            <input id="password" className="f" type="password" autoComplete="current-password" placeholder={translate("Ваш пароль")} {...form.register('password', { deps: 'passwordRepeat' })} />
             {form.formState.errors.password && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.password.message}</p>}
           </div>
           <PasswordRepeatField
@@ -59,15 +58,10 @@ export function LoginPage() {
             </div>
           )}
           <button type="submit" className="btn btn-bg mt-6 w-full !min-h-[50px]" disabled={mutation.isPending}>
-            {mutation.isPending && <Spinner />}
-            Войти
-          </button>
+            {mutation.isPending && <Spinner />}{translate("Войти")}</button>
         </form>
-        <p className="mut mt-5 text-center text-[14px]">
-          Нет аккаунта?{' '}
-          <Link to="/register" search={{ redirect: search.redirect }} className="lnk">
-            Создать
-          </Link>
+        <p className="mut mt-5 text-center text-[14px]">{translate("Нет аккаунта?")}{' '}
+          <Link to="/register" search={{ redirect: search.redirect }} className="lnk">{translate("Создать")}</Link>
         </p>
       </div>
     </AuthSidePanel>

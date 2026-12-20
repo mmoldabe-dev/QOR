@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import type { components } from '../api/types.gen'
 
 /**
@@ -33,7 +34,7 @@ export const DEMO_ADDRESS = 'tmQorDemoFundAddress1234567890abcdefgh'
 export function demoFund(): Fund {
   return {
     id: IDS.fund,
-    name: 'Поездка в Бурабай',
+    name: translate("Поездка в Бурабай"),
     type: 'temporary',
     status: 'active',
     threshold: 2,
@@ -46,9 +47,9 @@ export function demoFund(): Fund {
 
 export function demoMembers(): Member[] {
   return [
-    { id: IDS.memberMe, user_id: IDS.userMe, name: 'Мадияр', role: 'owner', is_signer: true, joined_at: '2026-12-15T09:00:00Z' },
-    { id: IDS.memberAzamat, user_id: IDS.userAzamat, name: 'Азамат', role: 'admin', is_signer: true, joined_at: '2026-12-15T09:05:00Z' },
-    { id: IDS.memberAbay, user_id: IDS.userAbay, name: 'Абай', role: 'member', is_signer: true, joined_at: '2026-12-15T09:10:00Z' },
+    { id: IDS.memberMe, user_id: IDS.userMe, name: translate("Мадияр"), role: 'owner', is_signer: true, joined_at: '2026-12-15T09:00:00Z' },
+    { id: IDS.memberAzamat, user_id: IDS.userAzamat, name: translate("Азамат"), role: 'admin', is_signer: true, joined_at: '2026-12-15T09:05:00Z' },
+    { id: IDS.memberAbay, user_id: IDS.userAbay, name: translate("Абай"), role: 'member', is_signer: true, joined_at: '2026-12-15T09:10:00Z' },
   ]
 }
 
@@ -63,7 +64,7 @@ function proposalVoting(): Proposal {
     amount_zat: '10000000',
     max_fee_zat: '15000',
     recipient: 'utest1qorDemoRecipientAddressForPrism',
-    purpose: 'Аренда квартиры',
+    purpose: translate("Аренда квартиры"),
     expires_at: '2026-12-24T09:00:00Z',
     created_at: '2026-12-16T09:00:00Z',
     votes: { approvals: 1, rejections: 0, eligible: 3, threshold: 2 },
@@ -81,7 +82,7 @@ function proposalConfirmed(): Proposal {
     amount_zat: '50000000',
     max_fee_zat: '15000',
     recipient: 'utest1qorDemoRecipientAddressForPrism',
-    purpose: 'Продукты на неделю',
+    purpose: translate("Продукты на неделю"),
     expires_at: '2026-12-17T09:00:00Z',
     created_at: '2026-12-15T10:00:00Z',
     votes: { approvals: 2, rejections: 0, eligible: 3, threshold: 2 },

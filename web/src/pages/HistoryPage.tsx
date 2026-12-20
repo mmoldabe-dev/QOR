@@ -1,3 +1,4 @@
+import { dateLocale, translate } from '../i18n/translate'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { CirclePlus, ShoppingCart, X } from 'lucide-react'
@@ -16,8 +17,13 @@ import type { components } from '../api/types.gen'
 type ChainTransaction = components['schemas']['ChainTransaction']
 type Proposal = components['schemas']['Proposal']
 
-const FILTERS = ['Все', 'Пополнения', 'Расходы', 'Ожидают'] as const
-type Filter = (typeof FILTERS)[number]
+const FILTERS = [
+  { id: 'all', label: translate("Все") },
+  { id: 'incoming', label: translate("Пополнения") },
+  { id: 'outgoing', label: translate("Расходы") },
+  { id: 'pending', label: translate("Ожидают") },
+] as const
+type Filter = (typeof FILTERS)[number]['id']
 
 type Tone = 'paid' | 'income' | 'voting' | 'pending' | 'rejected'
 
@@ -45,25 +51,25 @@ const TONES: Record<Tone, { icon: { background: string; color: string }; pill: s
 function dayLabel(iso: string): string {
   const date = new Date(iso)
   const today = new Date()
-  if (date.toDateString() === today.toDateString()) return 'Сегодня'
-  if (date.toDateString() === new Date(today.getTime() - 86_400_000).toDateString()) return 'Вчера'
-  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+  if (date.toDateString() === today.toDateString()) return translate("Сегодня")
+  if (date.toDateString() === new Date(today.getTime() - 86_400_000).toDateString()) return translate("Вчера")
+  return date.toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' })
 }
 
 function txEntry(tx: ChainTransaction, proposal: Proposal | undefined, nameOf: (id: string) => string): Entry {
   const incoming = tx.direction === 'incoming'
   const tone: Tone = tx.status === 'pending' ? 'pending' : tx.status === 'failed' ? 'rejected' : incoming ? 'income' : 'paid'
-  const label = tx.status === 'pending' ? 'Ожидает' : tx.status === 'failed' ? 'Ошибка' : incoming ? 'Пополнение' : 'Оплачено'
+  const label = tx.status === 'pending' ? translate("Ожидает") : tx.status === 'failed' ? translate("Ошибка") : incoming ? translate("Пополнение") : translate("Оплачено")
   return {
     key: tx.txid,
     at: proposal?.created_at ?? tx.detected_at,
-    title: proposal ? proposal.purpose : incoming ? 'Пополнение фонда' : 'Расход фонда',
+    title: proposal ? proposal.purpose : incoming ? translate("Пополнение фонда") : translate("Расход фонда"),
     who: proposal ? nameOf(proposal.author_member_id) : undefined,
     incoming,
     amountZat: tx.amount_zat,
     tone,
     label,
-    detail: proposal ? undefined : `${tx.confirmations} подтв.`,
+    detail: proposal ? undefined : translate("{0} подтв.", tx.confirmations),
   }
 }
 
@@ -77,7 +83,7 @@ function proposalEntry(p: Proposal, nameOf: (id: string) => string): Entry {
     incoming: false,
     amountZat: p.amount_zat,
     tone: rejected ? 'rejected' : 'voting',
-    label: rejected ? 'Отклонено' : 'Голосование',
+    label: rejected ? translate("Отклонено") : translate("Голосование"),
   }
 }
 
@@ -92,7 +98,7 @@ function HistoryRow({ entry, fresh }: { entry: Entry; fresh: boolean }) {
       <div className="min-w-0 flex-[1_1_200px]">
         <div className="truncate text-base font-bold">{entry.title}</div>
         <div className="mut mt-[3px] text-[14px]">
-          {[entry.who, new Date(entry.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), entry.detail].filter(Boolean).join(' · ')}
+          {[entry.who, new Date(entry.at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' }), entry.detail].filter(Boolean).join(' · ')}
         </div>
       </div>
       <div className="flex-none text-right">
@@ -112,11 +118,11 @@ function HistoryRow({ entry, fresh }: { entry: Entry; fresh: boolean }) {
 /** Экран «История» — фильтры-чипсы и группировка по дням, разметка по макету. */
 export function HistoryPage() {
   const { fundId } = useParams({ from: '/shell/funds/$fundId/history' })
-  const [filter, setFilter] = useState<Filter>('Все')
+  const [filter, setFilter] = useState<Filter>('all')
   const txQuery = useInfiniteQuery(transactionsInfiniteOptions(fundId))
   const proposalsQuery = useQuery(proposalsOptions(fundId))
   const membersQuery = useQuery(membersOptions(fundId))
-  const nameOf = (id: string): string => membersQuery.data?.items.find((m) => m.id === id)?.name ?? 'Участник'
+  const nameOf = (id: string): string => membersQuery.data?.items.find((m) => m.id === id)?.name ?? translate("Участник")
 
   const proposals = proposalsQuery.data?.items ?? []
   const txids = new Set(flattenPages(txQuery.data).map((tx) => tx.txid))
@@ -132,9 +138,9 @@ export function HistoryPage() {
   ].sort((a, b) => b.at.localeCompare(a.at))
 
   const items = entries.filter((e) => {
-    if (filter === 'Пополнения') return e.incoming
-    if (filter === 'Расходы') return !e.incoming && e.tone !== 'voting' && e.tone !== 'pending'
-    if (filter === 'Ожидают') return e.tone === 'voting' || e.tone === 'pending'
+    if (filter === 'incoming') return e.incoming
+    if (filter === 'outgoing') return !e.incoming && e.tone !== 'voting' && e.tone !== 'pending'
+    if (filter === 'pending') return e.tone === 'voting' || e.tone === 'pending'
     return true
   })
 
@@ -152,16 +158,16 @@ export function HistoryPage() {
   return (
     <div className="stagger">
       <div className="mb-6">
-        <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">История</h1>
-        <p className="mut mt-1.5 text-[15px]">Все пополнения и расходы фонда</p>
+        <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">{translate("История")}</h1>
+        <p className="mut mt-1.5 text-[15px]">{translate("Все пополнения и расходы фонда")}</p>
       </div>
 
       <div className="stagger no-enter flex flex-wrap items-start gap-6">
         <div className="card min-w-0 flex-[1_1_560px] !p-[24px_28px_12px]">
-          <div role="group" aria-label="Фильтр операций" className="flex flex-wrap gap-2">
+          <div role="group" aria-label={translate("Фильтр операций")} className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
-              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn('chip', filter === f && 'chip-on')}>
-                {f}
+              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={cn('chip', filter === f.id && 'chip-on')}>
+                {f.label}
               </button>
             ))}
           </div>
@@ -169,7 +175,7 @@ export function HistoryPage() {
             {() => (
               <>
               {txQuery.isError && <Alert variant="destructive" className="mt-5">{errorText(txQuery.error)}</Alert>}
-              {items.length === 0 && !loading && <p className="py-4 text-sm text-muted-foreground">Операций в этом фильтре нет.</p>}
+              {items.length === 0 && !loading && <p className="py-4 text-sm text-muted-foreground">{translate("Операций в этом фильтре нет.")}</p>}
               {groups.map((group) => (
                 <div key={group.label} className="stagger-fade">
                   <h2 className="mut mb-0.5 mt-[22px] text-[13px] font-bold uppercase tracking-[0.04em]">{group.label}</h2>
@@ -182,9 +188,7 @@ export function HistoryPage() {
             )}
           </Loadable>
           {txQuery.hasNextPage && (
-            <button type="button" className="btn btn-bo my-4" onClick={() => void txQuery.fetchNextPage()} disabled={txQuery.isFetchingNextPage}>
-              Показать ещё
-            </button>
+            <button type="button" className="btn btn-bo my-4" onClick={() => void txQuery.fetchNextPage()} disabled={txQuery.isFetchingNextPage}>{translate("Показать ещё")}</button>
           )}
         </div>
         <aside className="w-full min-w-[280px] flex-[0_1_340px]">

@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 
 export function PasswordRepeatField({ id, autoComplete, registration, error, className }: {
@@ -10,7 +11,7 @@ export function PasswordRepeatField({ id, autoComplete, registration, error, cla
   const errorId = `${id}-error`
   return (
     <div className={className}>
-      <label className="l" htmlFor={id}>Повторите пароль</label>
+      <label className="l" htmlFor={id}>{translate("Повторите пароль")}</label>
       <input
         id={id}
         className="f"

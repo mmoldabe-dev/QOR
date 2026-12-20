@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { BedDouble, Check, ChevronRight, CirclePlus, Info, MountainSnow, ShoppingCart, Sparkles, Target, TrainFront } from 'lucide-react'
@@ -69,13 +70,9 @@ function DashboardContent({ guest, funds, failed }: { guest: boolean; funds: Fun
   if (!fund) {
     return (
       <div className="card enter mx-auto max-w-xl p-8 text-center">
-        <p className="text-lg font-extrabold">Фондов пока нет</p>
-        <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-          Создайте общий фонд, пригласите участников по ссылке — и решайте траты коллективной подписью.
-        </p>
-        <Link to="/funds/new" className="btn btn-bg mx-auto mt-4">
-          Создать фонд
-        </Link>
+        <p className="text-lg font-extrabold">{translate("Фондов пока нет")}</p>
+        <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">{translate("Создайте общий фонд, пригласите участников по ссылке — и решайте траты коллективной подписью.")}</p>
+        <Link to="/funds/new" className="btn btn-bg mx-auto mt-4">{translate("Создать фонд")}</Link>
       </div>
     )
   }
@@ -110,10 +107,8 @@ function GuestBanner() {
   return (
     <div className="row flex-wrap rounded-[20px] border border-[#CFE6D6] bg-[#DDF3E4] px-4 py-3 text-sm">
       <Sparkles className="size-4 text-[#0F6B45]" />
-      <span className="text-[#13683A]">Демо на тестовых данных Zcash testnet. Войдите, чтобы создавать фонды и голосовать.</span>
-      <Link to="/login" className="btn btn-bg ml-auto min-h-10 px-4 text-sm">
-        Войти
-      </Link>
+      <span className="text-[#13683A]">{translate("Демо на тестовых данных Zcash testnet. Войдите, чтобы создавать фонды и голосовать.")}</span>
+      <Link to="/login" className="btn btn-bg ml-auto min-h-10 px-4 text-sm">{translate("Войти")}</Link>
     </div>
   )
 }
@@ -121,18 +116,11 @@ function GuestBanner() {
 function GuestLanding() {
   return (
     <div className="mx-auto max-w-xl space-y-5 py-10 text-center">
-      <p className="text-3xl font-extrabold leading-tight md:text-4xl">Общие деньги группы — под коллективной подписью</p>
-      <p className="text-muted-foreground">
-        Фонд на Zcash testnet: порог подписей m-из-n, доли ключей только в браузерах участников.
-        Ни создатель, ни сервер не потратят деньги в одиночку.
-      </p>
+      <p className="text-3xl font-extrabold leading-tight md:text-4xl">{translate("Общие деньги группы — под коллективной подписью")}</p>
+      <p className="text-muted-foreground">{translate("Фонд на Zcash testnet: порог подписей m-из-n, доли ключей только в браузерах участников. Ни создатель, ни сервер не потратят деньги в одиночку.")}</p>
       <div className="flex justify-center gap-3">
-        <Link to="/login" className="btn btn-bg">
-          Войти
-        </Link>
-        <Link to="/register" className="btn btn-bo">
-          Создать аккаунт
-        </Link>
+        <Link to="/login" className="btn btn-bg">{translate("Войти")}</Link>
+        <Link to="/register" className="btn btn-bo">{translate("Создать аккаунт")}</Link>
       </div>
     </div>
   )
@@ -154,14 +142,12 @@ function BalanceCard({ fundId, guest, status, canPropose }: { fundId: string; gu
         <polygon points="250,50 233,84 250,76 264,92 278,78 300,105" fill="#fff" opacity=".4" />
       </svg>
       <div className="relative">
-        <div className="row gap-2 text-[16px] font-semibold opacity-90">
-          Общий баланс фонда
-          <Info className="size-[18px] opacity-80" strokeWidth={1.8} aria-hidden />
+        <div className="row gap-2 text-[16px] font-semibold opacity-90">{translate("Общий баланс фонда")}<Info className="size-[18px] opacity-80" strokeWidth={1.8} aria-hidden />
         </div>
         {balanceQuery.isLoading ? (
           <Skeleton className="mt-2 h-14 w-72 bg-white/20" />
         ) : balanceQuery.isError || !b ? (
-          <p className="mt-2 text-white/85">Кошелёк фонда ещё не создан — пройдите церемонию ключа.</p>
+          <p className="mt-2 text-white/85">{translate("Кошелёк фонда ещё не создан — пройдите церемонию ключа.")}</p>
         ) : (
           <BalanceFigures total={sumZat([b.available_zat, b.pots_zat, b.outgoing_hold_zat, b.guarantee_hold_zat])} available={b.available_zat} />
         )}
@@ -172,23 +158,17 @@ function BalanceCard({ fundId, guest, status, canPropose }: { fundId: string; gu
               <Link to="/funds/$fundId/deposit" params={{ fundId }} className="btn btn-bs min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M12 5v14M5 12h14" />
-                </svg>
-                Пополнить
-              </Link>
+                </svg>{translate("Пополнить")}</Link>
               {guest ? (
                 <Link to="/login" search={{ redirect: '/' }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M7 17 17 7M8 7h9v9" />
-                  </svg>
-                  Отправить
-                </Link>
+                  </svg>{translate("Отправить")}</Link>
               ) : canPropose ? (
                 <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bw min-h-[52px] min-w-[190px] max-md:flex-1 max-md:min-h-[62px] max-md:min-w-0 max-md:flex-col max-md:gap-0.5 max-md:px-1.5 max-md:text-[14px]">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M7 17 17 7M8 7h9v9" />
-                  </svg>
-                  Отправить
-                </Link>
+                  </svg>{translate("Отправить")}</Link>
               ) : null}
             </>
           )}
@@ -197,9 +177,7 @@ function BalanceCard({ fundId, guest, status, canPropose }: { fundId: string; gu
               <circle cx="5" cy="12" r="1" />
               <circle cx="12" cy="12" r="1" />
               <circle cx="19" cy="12" r="1" />
-            </svg>
-            Ещё
-            <ChevronRight className="size-[18px] max-md:hidden" strokeWidth={1.8} aria-hidden />
+            </svg>{translate("Ещё")}<ChevronRight className="size-[18px] max-md:hidden" strokeWidth={1.8} aria-hidden />
           </Link>
         </div>
 
@@ -213,8 +191,7 @@ function BalanceFigures({ total, available }: { total: bigint; available: string
   return (
     <>
       <Amount zat={total} size="xl" animate className="mt-1.5 block text-[clamp(28px,8vw,38px)] md:text-[clamp(32px,4.2vw,56px)]" />
-      <div className="mt-1 text-[15px] font-medium opacity-85 md:text-[17px]">
-        Доступно <Amount zat={available} animate fiat="inline" className="!text-[1em]" />
+      <div className="mt-1 text-[15px] font-medium opacity-85 md:text-[17px]">{translate("Доступно ")}<Amount zat={available} animate fiat="inline" className="!text-[1em]" />
       </div>
     </>
   )
@@ -228,7 +205,7 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
   const voting = (proposalsQuery.data?.items ?? []).filter((p) => p.status === 'voting').slice(0, 3)
   const fresh = useFreshKeys(voting.map((p) => p.id), 'head', proposalsQuery.isSuccess)
   const rows = useExitingItems(voting, (p) => p.id)
-  const nameOf = (memberId: string) => membersQuery.data?.items.find((m) => m.id === memberId)?.name ?? 'Участник'
+  const nameOf = (memberId: string) => membersQuery.data?.items.find((m) => m.id === memberId)?.name ?? translate("Участник")
   const myUserId = useQuery(meOptions).data?.id
   const canVote = membersQuery.data?.items.some((m) => m.user_id === myUserId && m.is_signer) === true
 
@@ -242,20 +219,18 @@ function ApprovalsCard({ fundId, guest }: { fundId: string; guest: boolean }) {
               <path d="M12 7v5l3 2" />
             </svg>
           </span>
-          <h2 className="text-xl font-extrabold max-md:text-[17px]">Расходы на одобрении</h2>
+          <h2 className="text-xl font-extrabold max-md:text-[17px]">{translate("Расходы на одобрении")}</h2>
           {voting.length > 0 && (
             <span className="rounded-lg bg-[#FFD9D2] px-[9px] py-0.5 text-[14px] font-extrabold text-[#A5200F]">{voting.length}</span>
           )}
         </div>
-        <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk max-md:hidden">
-          Смотреть все
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk max-md:hidden">{translate("Смотреть все")}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
         </Link>
       </div>
       {voting.length === 0 ? (
-        <p className="py-3 text-sm text-muted-foreground">Нет расходов на голосовании. Трата появляется только после заявки.</p>
+        <p className="py-3 text-sm text-muted-foreground">{translate("Нет расходов на голосовании. Трата появляется только после заявки.")}</p>
       ) : (
         rows.map(({ item: p, key, exiting }, index) => {
           const Icon = APPROVAL_ICONS[index % APPROVAL_ICONS.length] as ComponentType<{ className?: string; strokeWidth?: number }>
@@ -299,28 +274,28 @@ function RecentCard({ fundId }: { fundId: string }) {
   return (
     <section className="card !p-[14px_14px_4px] md:!p-[22px_24px_8px]">
       <div className="row mb-1.5 flex-wrap justify-between">
-        <h2 className="text-xl font-extrabold max-md:text-[17px]">Недавние траты</h2>
+        <h2 className="text-xl font-extrabold max-md:text-[17px]">{translate("Недавние траты")}</h2>
         <Link to="/funds/$fundId/history" params={{ fundId }} className="lnk">
-          <span className="max-md:hidden">Смотреть всю историю</span>
-          <span className="md:hidden">История</span>
+          <span className="max-md:hidden">{translate("Смотреть всю историю")}</span>
+          <span className="md:hidden">{translate("История")}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
         </Link>
       </div>
-      {items.length === 0 && <p className="py-3 text-sm text-muted-foreground">Операций пока нет.</p>}
+      {items.length === 0 && <p className="py-3 text-sm text-muted-foreground">{translate("Операций пока нет.")}</p>}
       {items.map((tx, index) => {
         const incoming = tx.direction === 'incoming'
         const proposal = proposalsQuery.data?.items.find((p) => p.txid === tx.txid)
         const Icon = incoming ? CirclePlus : RECENT_ICONS[index % 2] ?? ShoppingCart
         const chip =
           incoming && tx.status !== 'pending'
-            ? 'Пополнение'
+            ? translate("Пополнение")
             : tx.status === 'confirmed'
-              ? 'Оплачено'
+              ? translate("Оплачено")
               : tx.status === 'pending'
-                ? 'Ожидает'
-                : 'Ошибка'
+                ? translate("Ожидает")
+                : translate("Ошибка")
         const chipClass = tx.status === 'pending' ? 'pill pill-soft' : tx.status === 'failed' ? 'pill pill-warn' : 'pill'
         return (
           <div key={tx.txid} className={cn('row sep flex-wrap py-[14px] max-md:flex-nowrap max-md:gap-3 max-md:py-[11px]', fresh.has(tx.txid) && 'enter flash')}>
@@ -329,10 +304,10 @@ function RecentCard({ fundId }: { fundId: string }) {
             </div>
             <div className="min-w-0 flex-[1_1_180px]">
               <div className="truncate text-base font-bold max-md:overflow-visible max-md:whitespace-normal max-md:text-clip max-md:text-sm">
-                {proposal ? proposal.purpose : incoming ? 'Пополнение фонда' : 'Расход фонда'}
+                {proposal ? proposal.purpose : incoming ? translate("Пополнение фонда") : translate("Расход фонда")}
               </div>
               <div className="mut mt-[3px] text-[14px] max-md:mt-0.5 max-md:text-xs">
-                {proposal ? formatDayTime(proposal.created_at) : `${formatDayTime(tx.detected_at)}${tx.status === 'pending' ? ` · ${tx.confirmations} подтв.` : ''}`}
+                {proposal ? formatDayTime(proposal.created_at) : `${formatDayTime(tx.detected_at)}${tx.status === 'pending' ? translate(" · {0} подтв.", tx.confirmations) : ''}`}
               </div>
             </div>
             <div className="flex-none text-right">
@@ -344,10 +319,10 @@ function RecentCard({ fundId }: { fundId: string }) {
             </div>
             <Swap value={chip} className={cn(chipClass, 'min-w-[104px] justify-center max-md:h-[26px] max-md:min-w-0 max-md:px-2 max-md:text-[11px]')}>
               <Check className="size-[14px]" strokeWidth={2.6} aria-hidden />
-              {chip === 'Пополнение' ? (
+              {chip === translate("Пополнение") ? (
                 <>
-                  <span className="max-md:hidden">Пополнение</span>
-                  <span className="md:hidden">Пополн.</span>
+                  <span className="max-md:hidden">{translate("Пополнение")}</span>
+                  <span className="md:hidden">{translate("Пополн.")}</span>
                 </>
               ) : (
                 chip
@@ -367,9 +342,9 @@ function MembersCardCompact({ fundId }: { fundId: string }) {
   return (
     <section className="card max-md:min-w-0 max-md:flex-1 max-md:!p-[14px]">
       <div className="row justify-between">
-        <h2 className="text-xl font-extrabold max-md:text-base">Участники ({members.length})</h2>
-        <Link to="/funds/$fundId/members" params={{ fundId }} className="lnk max-md:min-w-10 max-md:justify-end" aria-label="Управлять участниками">
-          <span className="max-md:hidden">Управлять</span>
+        <h2 className="text-xl font-extrabold max-md:text-base">{translate("Участники (")}{members.length})</h2>
+        <Link to="/funds/$fundId/members" params={{ fundId }} className="lnk max-md:min-w-10 max-md:justify-end" aria-label={translate("Управлять участниками")}>
+          <span className="max-md:hidden">{translate("Управлять")}</span>
           <ChevronRight className="size-5 md:hidden" strokeWidth={1.8} aria-hidden />
         </Link>
       </div>
@@ -385,7 +360,7 @@ function MembersCardCompact({ fundId }: { fundId: string }) {
         <Link
           to="/funds/$fundId/members"
           params={{ fundId }}
-          aria-label="Пригласить участника"
+          aria-label={translate("Пригласить участника")}
           className="grid size-12 place-items-center rounded-full bg-[#EEF2EF] text-[#3A4A41] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring max-md:hidden"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -407,11 +382,9 @@ function ZcashCard() {
         Z
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-base font-extrabold">
-          Работает на Zcash
-          <Info className="size-4 flex-none text-[#5B6B62]" strokeWidth={1.8} aria-hidden />
+        <div className="flex items-center gap-1.5 text-base font-extrabold">{translate("Работает на Zcash")}<Info className="size-4 flex-none text-[#5B6B62]" strokeWidth={1.8} aria-hidden />
         </div>
-        <p className="mut mt-0.5 text-[14px]">Приватные и безопасные платежи</p>
+        <p className="mut mt-0.5 text-[14px]">{translate("Приватные и безопасные платежи")}</p>
       </div>
       <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-[#D7F0DE] text-[#13683A]">
         <Check className="size-5" strokeWidth={2.6} />
@@ -443,14 +416,12 @@ function GoalCard({
             <Target className="size-[30px]" strokeWidth={1.8} aria-hidden />
           </span>
           <div>
-            <h2 className="text-xl font-extrabold max-md:text-base">Правила фонда</h2>
-            <p className="mut mt-1 text-[14px]">Каждая трата — по подписи группы</p>
+            <h2 className="text-xl font-extrabold max-md:text-base">{translate("Правила фонда")}</h2>
+            <p className="mut mt-1 text-[14px]">{translate("Каждая трата — по подписи группы")}</p>
           </div>
         </div>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Порог подписи: <b className="text-[#14231C]">{fund?.threshold ?? 2}</b>
-          {signers > 0 && <> из {signers} подписантов</>}. Доля ключа каждого участника — только в его браузере.
-        </p>
+        <p className="mt-3 text-sm text-muted-foreground">{translate("Порог подписи: ")}<b className="text-[#14231C]">{fund?.threshold ?? 2}</b>
+          {signers > 0 && <>{translate(" из ")}{signers}{translate(" подписантов")}</>}{translate(". Доля ключа каждого участника — только в его браузере.")}</p>
       </section>
     )
   }
@@ -470,19 +441,18 @@ function GoalCard({
           <Target className="size-[30px]" strokeWidth={1.8} aria-hidden />
         </span>
         <div>
-          <h2 className="text-xl font-extrabold max-md:text-base">Цель фонда</h2>
+          <h2 className="text-xl font-extrabold max-md:text-base">{translate("Цель фонда")}</h2>
           <p className="mut mt-1 text-[14px]">
             {fund?.name} · {formatDateShort(startsAt)} – {formatDateShort(endsAt)}
           </p>
         </div>
       </div>
-      <div role="img" aria-label={`Прошло ${progress} процентов срока`} className="mt-[18px] h-3 overflow-hidden rounded-full bg-[#E6ECE7]">
+      <div role="img" aria-label={translate("Прошло {0} процентов срока", progress)} className="mt-[18px] h-3 overflow-hidden rounded-full bg-[#E6ECE7]">
         <BarFill percent={progress} />
       </div>
       <div className="row justify-between mt-3 text-[14px]">
         <span>
-          <b>{daysPassed}</b> из {totalDays} дней
-        </span>
+          <b>{daysPassed}</b>{translate(" из ")}{totalDays}{translate(" дней")}</span>
         <b>{progress}%</b>
       </div>
     </section>

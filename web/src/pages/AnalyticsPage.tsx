@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { BarChart3, Table2 } from 'lucide-react'
@@ -54,7 +55,7 @@ function ChartCard({ title, subtitle, rows, columns, children }: { title: string
         </div>
         <button type="button" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)} className="btn btn-bo !min-h-10 !px-3 !text-[13px]">
           {asTable ? <BarChart3 className="size-4" strokeWidth={1.8} /> : <Table2 className="size-4" strokeWidth={1.8} />}
-          {asTable ? 'График' : 'Таблица'}
+          {asTable ? translate("График") : translate("Таблица")}
         </button>
       </div>
       <div key={String(asTable)} className="enter-fade mt-3">
@@ -64,9 +65,7 @@ function ChartCard({ title, subtitle, rows, columns, children }: { title: string
               <caption className="sr-only">{title}</caption>
               <thead>
                 <tr className="text-left text-[#5B6B62]">
-                  <th scope="col" className="py-2 pr-3 font-bold">
-                    Период
-                  </th>
+                  <th scope="col" className="py-2 pr-3 font-bold">{translate("Период")}</th>
                   {columns.map((c) => (
                     <th key={c.key} scope="col" className="py-2 pl-3 text-right font-bold">
                       {c.label}
@@ -125,12 +124,12 @@ export function AnalyticsPage() {
 
   return (
     <div className="stagger">
-      <PageHeader title="Аналитика" subtitle="Поступления, расходы, комиссии и остаток фонда по периодам" />
+      <PageHeader title={translate("Аналитика")} subtitle={translate("Поступления, расходы, комиссии и остаток фонда по периодам")} />
 
       <div className="card relative !p-[18px_22px]">
         <FetchBar active={query.isFetching && !query.isPending} />
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div role="radiogroup" aria-label="Период" className="flex flex-wrap gap-2">
+          <div role="radiogroup" aria-label={translate("Период")} className="flex flex-wrap gap-2">
             {PRESETS.map((p) => (
               <button
                 key={p.id}
@@ -148,9 +147,7 @@ export function AnalyticsPage() {
             ))}
           </div>
           <div>
-            <label className="l" htmlFor="analytics-bucket">
-              Группировка
-            </label>
+            <label className="l" htmlFor="analytics-bucket">{translate("Группировка")}</label>
             <select id="analytics-bucket" className="f appearance-none !h-10 !w-[170px]" value={bucket} onChange={(e) => setBucket(e.target.value as AnalyticsBucket)}>
               {BUCKETS.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -163,15 +160,11 @@ export function AnalyticsPage() {
         {preset === 'custom' && (
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <div>
-              <label className="l" htmlFor="analytics-from">
-                С
-              </label>
+              <label className="l" htmlFor="analytics-from">{translate("С")}</label>
               <input id="analytics-from" type="date" className="f !h-10 !w-[160px]" value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
             </div>
             <div>
-              <label className="l" htmlFor="analytics-to">
-                По
-              </label>
+              <label className="l" htmlFor="analytics-to">{translate("По")}</label>
               <input id="analytics-to" type="date" className="f !h-10 !w-[160px]" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
             </div>
           </div>
@@ -182,9 +175,7 @@ export function AnalyticsPage() {
       {query.isError && (
         <Alert variant="destructive" className="mt-5">
           {errorText(query.error)}{' '}
-          <button type="button" className="lnk" onClick={() => void query.refetch()}>
-            Повторить
-          </button>
+          <button type="button" className="lnk" onClick={() => void query.refetch()}>{translate("Повторить")}</button>
         </Alert>
       )}
 
@@ -205,10 +196,10 @@ export function AnalyticsPage() {
         {() => data && totals && (
         <div className={cn('stagger stale-fade mt-5 space-y-5', query.isPlaceholderData && 'is-stale')}>
           <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Tile label="Поступления" zat={totals.inflow} tone="bg-[#13804A]" />
-            <Tile label="Расходы" zat={totals.outflow} tone="bg-[#C26A3D]" />
-            <Tile label="Комиссии" zat={totals.fees} tone="bg-[#7A6BC4]" />
-            <Tile label="Остаток на конец периода" zat={totals.endBalance} tone="bg-[#14231C]" />
+            <Tile label={translate("Поступления")} zat={totals.inflow} tone="bg-[#13804A]" />
+            <Tile label={translate("Расходы")} zat={totals.outflow} tone="bg-[#C26A3D]" />
+            <Tile label={translate("Комиссии")} zat={totals.fees} tone="bg-[#7A6BC4]" />
+            <Tile label={translate("Остаток на конец периода")} zat={totals.endBalance} tone="bg-[#14231C]" />
           </div>
 
           {empty ? (
@@ -216,26 +207,26 @@ export function AnalyticsPage() {
               <span className="ic bg-[#EEF2EF] text-[#5B6B62]">
                 <BarChart3 className="size-6" strokeWidth={1.8} />
               </span>
-              <p className="text-[16px] font-extrabold">За выбранный период движений нет</p>
-              <p className="mut max-w-[360px] text-[14px]">Пополнения и расходы появятся здесь после подтверждения сетью. Попробуйте другой период.</p>
+              <p className="text-[16px] font-extrabold">{translate("За выбранный период движений нет")}</p>
+              <p className="mut max-w-[360px] text-[14px]">{translate("Пополнения и расходы появятся здесь после подтверждения сетью. Попробуйте другой период.")}</p>
             </div>
           ) : (
             <>
-              <ChartCard title="Остаток фонда" subtitle="На конец каждого периода" rows={rows} columns={[{ key: 'balanceZat', label: 'Остаток' }]}>
+              <ChartCard title={translate("Остаток фонда")} subtitle={translate("На конец каждого периода")} rows={rows} columns={[{ key: 'balanceZat', label: translate("Остаток") }]}>
                 <BalanceChart rows={rows} />
               </ChartCard>
               <ChartCard
-                title="Поступления и расходы"
-                subtitle="Подтверждённые операции по периодам"
+                title={translate("Поступления и расходы")}
+                subtitle={translate("Подтверждённые операции по периодам")}
                 rows={rows}
                 columns={[
-                  { key: 'inflowZat', label: 'Поступления' },
-                  { key: 'outflowZat', label: 'Расходы' },
+                  { key: 'inflowZat', label: translate("Поступления") },
+                  { key: 'outflowZat', label: translate("Расходы") },
                 ]}
               >
                 <FlowChart rows={rows} />
               </ChartCard>
-              <ChartCard title="Комиссии сети" subtitle="Сколько ушло на комиссии" rows={rows} columns={[{ key: 'feesZat', label: 'Комиссии' }]}>
+              <ChartCard title={translate("Комиссии сети")} subtitle={translate("Сколько ушло на комиссии")} rows={rows} columns={[{ key: 'feesZat', label: translate("Комиссии") }]}>
                 <FeesChart rows={rows} />
               </ChartCard>
             </>
@@ -243,11 +234,9 @@ export function AnalyticsPage() {
 
           <div className="stagger grid items-start gap-5 lg:grid-cols-2">
             <section className="card !p-[22px_24px]" aria-labelledby="by-member-title">
-              <h2 id="by-member-title" className="text-[18px] font-extrabold">
-                Взносы по участникам
-              </h2>
+              <h2 id="by-member-title" className="text-[18px] font-extrabold">{translate("Взносы по участникам")}</h2>
               {data.by_member.length === 0 ? (
-                <p className="mut mt-3 text-[14px]">В этом периоде взносов не было.</p>
+                <p className="mut mt-3 text-[14px]">{translate("В этом периоде взносов не было.")}</p>
               ) : (
                 <ul className="stagger-fade mt-3 list-none p-0">
                   {data.by_member.map((m) => {
@@ -259,7 +248,7 @@ export function AnalyticsPage() {
                           <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{directory.nameOf(m.member_id)}</span>
                           <Amount zat={m.deposits_zat} className="text-[14px] font-extrabold" />
                         </div>
-                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ECEFEC]" role="img" aria-label={`Доля взносов: ${percent}%`}>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ECEFEC]" role="img" aria-label={translate("Доля взносов: {0}%", percent)}>
                           <BarFill percent={percent} />
                         </div>
                       </li>
@@ -270,11 +259,9 @@ export function AnalyticsPage() {
             </section>
 
             <section className="card !p-[22px_24px]" aria-labelledby="recipients-title">
-              <h2 id="recipients-title" className="text-[18px] font-extrabold">
-                Крупнейшие получатели
-              </h2>
+              <h2 id="recipients-title" className="text-[18px] font-extrabold">{translate("Крупнейшие получатели")}</h2>
               {data.top_recipients.length === 0 ? (
-                <p className="mut mt-3 text-[14px]">Расходов в этом периоде не было.</p>
+                <p className="mut mt-3 text-[14px]">{translate("Расходов в этом периоде не было.")}</p>
               ) : (
                 <ol className="stagger-fade mt-3 list-none p-0">
                   {data.top_recipients.map((r, i) => (
@@ -284,7 +271,7 @@ export function AnalyticsPage() {
                         <div className="mono truncate text-[13px]" title={r.recipient}>
                           {shortAddress(r.recipient)}
                         </div>
-                        <div className="mut text-[12px]">Переводов: {r.count}</div>
+                        <div className="mut text-[12px]">{translate("Переводов: ")}{r.count}</div>
                       </div>
                       <Amount zat={r.total_zat} className="text-[14px] font-extrabold" />
                     </li>

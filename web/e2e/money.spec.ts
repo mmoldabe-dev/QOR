@@ -26,7 +26,7 @@ async function register(browser: Browser, name: string, email: string): Promise<
   const context = await browser.newContext()
   await context.route('**/api/v1/rates/zec-kzt', (route) => route.fulfill({ json: { rate: '20000', source: 'fallback', updated_at: '2026-12-01T00:00:00Z' } }))
   const page = await context.newPage()
-  await page.goto('/register')
+  await page.goto('/register?lang=ru')
   await page.locator('#name').fill(name)
   await page.locator('#email').fill(email)
   await page.locator('#password').fill(PASSWORD)

@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { ClipboardPaste, Info } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -17,7 +18,7 @@ const MANUAL = ''
  */
 export function RecipientField({
   fundId,
-  label = 'Адрес получателя',
+  label = translate("Адрес получателя"),
   value,
   registration,
   onPick,
@@ -52,28 +53,28 @@ export function RecipientField({
   const paste = async () => {
     try {
       const text = (await navigator.clipboard.readText()).trim()
-      if (text === '') setPasteNote('Буфер обмена пуст.')
+      if (text === '') setPasteNote(translate("Буфер обмена пуст."))
       else {
         onPick(text)
         setPasteNote(null)
       }
     } catch {
-      setPasteNote('Браузер не дал прочитать буфер: вставьте адрес в поле вручную (Ctrl+V).')
+      setPasteNote(translate("Браузер не дал прочитать буфер: вставьте адрес в поле вручную (Ctrl+V)."))
     }
   }
 
   return (
     <Field id="recipient" label={label} error={error}>
       {(own || recent.length > 0) && (
-        <select aria-label="Выбрать адрес из списка" className="f mb-2 appearance-none" value={selected} onChange={(e) => onPick(e.target.value)}>
-          <option value={MANUAL}>Ввести вручную</option>
+        <select aria-label={translate("Выбрать адрес из списка")} className="f mb-2 appearance-none" value={selected} onChange={(e) => onPick(e.target.value)}>
+          <option value={MANUAL}>{translate("Ввести вручную")}</option>
           {own && (
-            <optgroup label="Мой адрес выплаты">
-              <option value={own}>Мой адрес · {shortAddress(own)}</option>
+            <optgroup label={translate("Мой адрес выплаты")}>
+              <option value={own}>{translate("Мой адрес · ")}{shortAddress(own)}</option>
             </optgroup>
           )}
           {recent.length > 0 && (
-            <optgroup label="Недавние получатели фонда">
+            <optgroup label={translate("Недавние получатели фонда")}>
               {recent.map((r) => (
                 <option key={r.address} value={r.address}>
                   {shortAddress(r.address)} · {r.purpose.length > 28 ? `${r.purpose.slice(0, 28)}…` : r.purpose}
@@ -86,28 +87,21 @@ export function RecipientField({
       <div className="flex gap-2">
         <input id="recipient" className="f mono min-w-0 flex-1 !text-[13px]" placeholder={`${ADDRESS_EXAMPLE}`} autoComplete="off" spellCheck={false} {...registration} />
         <button type="button" onClick={() => void paste()} className="btn btn-bo !min-h-12 gap-1.5 !px-3.5 !text-[14px]">
-          <ClipboardPaste className="size-4" strokeWidth={1.8} aria-hidden />
-          Вставить
-        </button>
+          <ClipboardPaste className="size-4" strokeWidth={1.8} aria-hidden />{translate("Вставить")}</button>
       </div>
       {!error && hint && (
         <p className={cn('mt-1.5 text-[13px] leading-snug', hint.tone === 'ok' ? 'text-[#13804A]' : 'text-[#B54708]')} data-testid="recipient-hint">
           {hint.text}
         </p>
       )}
-      {!error && !hint && <p className="mut mt-1.5 text-[13px] leading-snug">Адрес кошелька Zcash в тестовой сети, например {ADDRESS_EXAMPLE}.</p>}
+      {!error && !hint && <p className="mut mt-1.5 text-[13px] leading-snug">{translate("Адрес кошелька Zcash в тестовой сети, например ")}{ADDRESS_EXAMPLE}.</p>}
       {pasteNote && <p className="mt-1 text-[13px] text-[#B54708]">{pasteNote}</p>}
       <details className="mt-2 rounded-[14px] bg-[#F4F7F4] px-3.5 py-2.5 text-[13px] leading-[1.5] text-[#35463C]">
         <summary className="flex cursor-pointer items-center gap-1.5 font-bold text-[#14231C]">
-          <Info className="size-4" strokeWidth={1.8} aria-hidden />
-          Что это за адрес и зачем он нужен
-        </summary>
-        <p className="mt-2">
-          Это адрес кошелька в сети Zcash, не номер банковского счёта. Получатель создаёт его в своём кошельке Zcash и присылает вам; в тестовой сети он начинается с <b>utest1…</b>
+          <Info className="size-4" strokeWidth={1.8} aria-hidden />{translate("Что это за адрес и зачем он нужен")}</summary>
+        <p className="mt-2">{translate("Это адрес кошелька в сети Zcash, не номер банковского счёта. Получатель создаёт его в своём кошельке Zcash и присылает вам; в тестовой сети он начинается с ")}<b>utest1…</b>
         </p>
-        <p className="mt-1.5">
-          Адрес входит в то, что подписывают участники: коллективная подпись покрывает и сумму, и получателя. Поэтому после голосования ни сумму, ни получателя подменить нельзя.
-        </p>
+        <p className="mt-1.5">{translate("Адрес входит в то, что подписывают участники: коллективная подпись покрывает и сумму, и получателя. Поэтому после голосования ни сумму, ни получателя подменить нельзя.")}</p>
       </details>
     </Field>
   )

@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Bell, Database, Home, MessageCircle, Plus, User } from 'lucide-react'
 import { useEffect } from 'react'
@@ -26,11 +27,11 @@ import { Pulse } from '../ui/motion'
 
 type NavEntry = { to: '/' | '/funds' | '/notifications' | '/chat' | '/profile'; label: string; icon: typeof Home; exact?: boolean }
 
-const HOME_ITEM: NavEntry = { to: '/', label: 'Главная', icon: Home, exact: true }
-const FUNDS_ITEM: NavEntry = { to: '/funds', label: 'Фонды', icon: Database }
-const NOTIFICATIONS_ITEM: NavEntry = { to: '/notifications', label: 'Уведомления', icon: Bell }
-const PROFILE_ITEM: NavEntry = { to: '/profile', label: 'Профиль', icon: User }
-const CHAT_ITEM: NavEntry = { to: '/chat', label: 'Чат', icon: MessageCircle }
+const HOME_ITEM: NavEntry = { to: '/', label: translate("Главная"), icon: Home, exact: true }
+const FUNDS_ITEM: NavEntry = { to: '/funds', label: translate("Фонды"), icon: Database }
+const NOTIFICATIONS_ITEM: NavEntry = { to: '/notifications', label: translate("Уведомления"), icon: Bell }
+const PROFILE_ITEM: NavEntry = { to: '/profile', label: translate("Профиль"), icon: User }
+const CHAT_ITEM: NavEntry = { to: '/chat', label: translate("Чат"), icon: MessageCircle }
 
 const NAV: NavEntry[] = [HOME_ITEM, FUNDS_ITEM, CHAT_ITEM, NOTIFICATIONS_ITEM]
 
@@ -67,7 +68,7 @@ function NavItem({ item, mobile, badge }: { item: NavEntry; mobile?: boolean; ba
       <span className="relative grid">
         <Icon className="size-6" strokeWidth={1.8} aria-hidden />
         {mobile && badge !== undefined && badge > 0 && (
-          <span className="pop-in absolute -right-2 -top-1.5 min-w-4 rounded-full bg-[#D92D20] px-1 text-center text-[10px] font-bold leading-4 text-white" aria-label={`Непрочитанных: ${badge}`}>
+          <span className="pop-in absolute -right-2 -top-1.5 min-w-4 rounded-full bg-[#D92D20] px-1 text-center text-[10px] font-bold leading-4 text-white" aria-label={translate("Непрочитанных: {0}", badge)}>
             {Math.min(badge, 9)}
           </span>
         )}
@@ -75,7 +76,7 @@ function NavItem({ item, mobile, badge }: { item: NavEntry; mobile?: boolean; ba
       <span>{item.label}</span>
       {!mobile && badge !== undefined && badge > 0 && (
         <Pulse value={badge} className="ml-auto rounded-full bg-[#FFE1DC] px-2 py-[3px] text-[12px] font-bold leading-[1.2] text-[#A5200F]">
-          {item.to === '/chat' ? <span aria-label={`Непрочитанных: ${badge}`}>{Math.min(badge, 99)}</span> : Math.min(badge, 9)}
+          {item.to === '/chat' ? <span aria-label={translate("Непрочитанных: {0}", badge)}>{Math.min(badge, 99)}</span> : Math.min(badge, 9)}
         </Pulse>
       )}
     </Link>
@@ -90,18 +91,10 @@ function PrivacyCard() {
           <path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z" />
           <path d="m9 12 2 2 4-4" />
         </svg>
-        <span>
-          Приватность
-          <br />
-          на Zcash
-        </span>
+        <span>{translate("Приватность")}<br />{translate("на Zcash")}</span>
       </span>
-      <p className="mt-[10px] text-[13px] leading-[1.45] text-[#35463C]">
-        Ваши платежи и баланс защищены технологией Zcash.
-      </p>
-      <span className="lnk mt-[10px] text-[13px]">
-        Подробнее
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <p className="mt-[10px] text-[13px] leading-[1.45] text-[#35463C]">{translate("Ваши платежи и баланс защищены технологией Zcash.")}</p>
+      <span className="lnk mt-[10px] text-[13px]">{translate("Подробнее")}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
       </span>
@@ -170,15 +163,13 @@ function PageShell() {
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:shadow-lg"
-      >
-        К содержимому
-      </a>
+      >{translate("К содержимому")}</a>
       {/* Сайдбар — десктоп */}
       <aside className="sticky top-0 hidden h-dvh w-[249px] shrink-0 flex-col gap-8 border-r border-[#E3EAE4] bg-[#FBFCFB] px-4 pb-6 pt-7 md:flex">
-        <Link to="/" className="rounded-xl px-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring" aria-label="QOR: главная">
+        <Link to="/" className="rounded-xl px-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring" aria-label={translate("QOR: главная")}>
           <BrandMark />
         </Link>
-        <nav className="flex flex-col gap-1.5" aria-label="Основное меню">
+        <nav className="flex flex-col gap-1.5" aria-label={translate("Основное меню")}>
           {NAV.map((item) => (
             <NavItem key={item.to} item={item} badge={item.to === '/notifications' ? feedCount : item.to === '/chat' ? chatUnread : undefined} />
           ))}
@@ -192,28 +183,26 @@ function PageShell() {
       <div className="min-w-0 flex-1">
         {/* Верхняя панель — мобильные */}
         <header className="sticky top-0 z-10 flex h-16 items-center gap-3 bg-[#F4F7F4]/95 px-4 backdrop-blur md:hidden">
-          <Link to="/" aria-label="QOR: главная" className="flex min-h-11 items-center rounded-xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+          <Link to="/" aria-label={translate("QOR: главная")} className="flex min-h-11 items-center rounded-xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
             <BrandMark compact />
           </Link>
           <span className="ml-auto flex items-center gap-3">
             <Link
               to="/notifications"
-              aria-label={feedCount > 0 ? 'Уведомления, есть новые' : 'Уведомления'}
+              aria-label={feedCount > 0 ? translate("Уведомления, есть новые") : translate("Уведомления")}
               className="relative grid size-11 place-items-center rounded-full text-[#14231C] outline-offset-0 focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Bell className="size-6" strokeWidth={1.8} aria-hidden />
               {feedCount > 0 && <span className="pop-in absolute right-[9px] top-[8px] size-[9px] rounded-full bg-[#D92D20]" aria-hidden />}
             </Link>
             {me ? (
-              <Link to="/profile" aria-label="Профиль" className="rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+              <Link to="/profile" aria-label={translate("Профиль")} className="rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
                 <span className="av size-10 bg-[#C26A3D] text-[13px]" aria-hidden>
                   {me.name[0]}
                 </span>
               </Link>
             ) : (
-              <Link to="/login" className="flex min-h-11 items-center px-1 text-sm font-bold text-[#0F6B45]">
-                Войти
-              </Link>
+              <Link to="/login" className="flex min-h-11 items-center px-1 text-sm font-bold text-[#0F6B45]">{translate("Войти")}</Link>
             )}
           </span>
         </header>
@@ -232,7 +221,7 @@ function PageShell() {
       </div>
 
       {/* Таб-бар с FAB — мобильные */}
-      <nav aria-label="Навигация" className="fixed inset-x-0 bottom-0 z-10 border-t border-[#E3EAE4] bg-white px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-1 md:hidden">
+      <nav aria-label={translate("Навигация")} className="fixed inset-x-0 bottom-0 z-10 border-t border-[#E3EAE4] bg-white px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-1 md:hidden">
         <div className="relative mx-auto grid max-w-lg grid-cols-5 items-end">
           <NavItem item={HOME_ITEM} mobile />
           <NavItem item={FUNDS_ITEM} mobile />
@@ -240,7 +229,7 @@ function PageShell() {
             <Link
               to={fabTarget.to}
               params={'params' in fabTarget ? fabTarget.params : undefined}
-              aria-label="Новая заявка"
+              aria-label={translate("Новая заявка")}
               className="absolute bottom-1 grid size-[60px] place-items-center rounded-full bg-[#0F6B45] text-white shadow-[0_8px_20px_-6px_rgba(15,100,60,0.6)] outline-offset-2 transition-transform duration-150 ease-out focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
             >
               <Plus className="size-[30px]" strokeWidth={2.4} aria-hidden />

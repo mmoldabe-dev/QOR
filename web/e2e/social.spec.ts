@@ -42,7 +42,7 @@ async function register(browser: Browser, name: string, email: string): Promise<
   await context.route('**/api/v1/rates/zec-kzt', (route) => route.fulfill({ status: 404, json: { code: 'not_found', message: 'Курс недоступен' } }))
   const page = await context.newPage()
   watch(page, name)
-  await page.goto('/register')
+  await page.goto('/register?lang=ru')
   await page.locator('#name').fill(name)
   await page.locator('#email').fill(email)
   await page.locator('#password').fill(PASSWORD)

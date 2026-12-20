@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -66,7 +67,7 @@ export function FundSectionNav() {
   return (
     <>
       <FundHeader fundId={fund.id} />
-      <nav aria-label="Разделы фонда" className="-mx-4 mb-6 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+      <nav aria-label={translate("Разделы фонда")} className="-mx-4 mb-6 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
         <ul ref={listRef} className="relative flex w-max min-w-full list-none gap-1.5 md:w-full md:flex-wrap">
           {pill && (
             <span

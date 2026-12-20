@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -85,8 +86,8 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
 
   return (
     <FormFrame
-      title="Новая заявка на расход"
-      intro="Перевод на внешний адрес Zcash. Деньги уйдут только после голосования и подписи порогом участников."
+      title={translate("Новая заявка на расход")}
+      intro={translate("Перевод на внешний адрес Zcash. Деньги уйдут только после голосования и подписи порогом участников.")}
       onSubmit={() => {
         mutation.reset()
         void form.handleSubmit(() => mutation.mutate())()
@@ -94,45 +95,39 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
       aside={
         <>
           <div className="card">
-            <h2 className="text-[18px] font-extrabold">Итог</h2>
-            <SummaryRow label={sourcePot ? `В копилке «${sourcePot.name}»` : 'Доступно'}><Zat zat={available} /></SummaryRow>
-            <SummaryRow label="Сумма"><Zat zat={amountZat} /></SummaryRow>
-            <SummaryRow label="Комиссия (максимум)"><Zat zat={feeZat} /></SummaryRow>
-            <SummaryRow label="Будет зарезервировано" strong>
+            <h2 className="text-[18px] font-extrabold">{translate("Итог")}</h2>
+            <SummaryRow label={sourcePot ? translate("В копилке «{0}»", sourcePot.name) : translate("Доступно")}><Zat zat={available} /></SummaryRow>
+            <SummaryRow label={translate("Сумма")}><Zat zat={amountZat} /></SummaryRow>
+            <SummaryRow label={translate("Комиссия (максимум)")}><Zat zat={feeZat} /></SummaryRow>
+            <SummaryRow label={translate("Будет зарезервировано")} strong>
               <Zat zat={reserved} />
             </SummaryRow>
           </div>
           {reserved > available && (
-            <Note tone="warn">
-              Сейчас {sourcePot ? 'в копилке' : 'в фонде'} не хватает средств. Заявку можно создать: после голосования она получит статус «Недостаточно средств» и дождётся пополнения.
-            </Note>
+            <Note tone="warn">{translate("Сейчас ")}{sourcePot ? translate("в копилке") : translate("в фонде")}{translate(" не хватает средств. Заявку можно создать: после голосования она получит статус «Недостаточно средств» и дождётся пополнения.")}</Note>
           )}
-          <ThresholdCard fundId={fundId}>
-            Сумма заморозится до решения. Если заявку отклонят или срок истечёт, деньги вернутся на доступный баланс.
-          </ThresholdCard>
+          <ThresholdCard fundId={fundId}>{translate("Сумма заморозится до решения. Если заявку отклонят или срок истечёт, деньги вернутся на доступный баланс.")}</ThresholdCard>
         </>
       }
     >
       <RecipientField fundId={fundId} value={recipient} registration={form.register('recipient')} onPick={pickRecipient} error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')} />
       <Field
         id="amount"
-        label="Сумма"
+        label={translate("Сумма")}
         error={errors.amount?.message}
         action={
-          <button type="button" className="lnk !text-[13px]" onClick={() => form.setValue('amount', zatToZecInput(available > feeZat ? available - feeZat : 0n), { shouldValidate: true })}>
-            Весь баланс
-          </button>
+          <button type="button" className="lnk !text-[13px]" onClick={() => form.setValue('amount', zatToZecInput(available > feeZat ? available - feeZat : 0n), { shouldValidate: true })}>{translate("Весь баланс")}</button>
         }
       >
         <FormMoneyInput id="amount" control={form.control} name="amount" className="!h-14 !text-[22px] font-extrabold" placeholder="0,00" />
       </Field>
-      <Field id="maxFee" label="Лимит комиссии" error={errors.maxFee?.message} hint="Заявка зарезервирует сумму плюс этот лимит; неиспользованное вернётся.">
+      <Field id="maxFee" label={translate("Лимит комиссии")} error={errors.maxFee?.message} hint={translate("Заявка зарезервирует сумму плюс этот лимит; неиспользованное вернётся.")}>
         <FormMoneyInput id="maxFee" control={form.control} name="maxFee" />
       </Field>
       {pots.length > 0 && (
-        <Field id="sourcePotId" label="Списать из копилки" hint="Без выбора деньги берутся из свободного остатка фонда.">
+        <Field id="sourcePotId" label={translate("Списать из копилки")} hint={translate("Без выбора деньги берутся из свободного остатка фонда.")}>
           <select id="sourcePotId" className="f appearance-none" {...form.register('sourcePotId')}>
-            <option value="">Из свободного остатка</option>
+            <option value="">{translate("Из свободного остатка")}</option>
             {pots.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} · {formatMoneyPrimary(p.balance_zat, rate)}
@@ -141,12 +136,12 @@ function SpendFormBody({ fundId, initialPotId, pots }: { fundId: string; initial
           </select>
         </Field>
       )}
-      <Field id="purpose" label="Комментарий" error={errors.purpose?.message}>
-        <input id="purpose" className="f" placeholder="Проживание (гостевой дом)" {...form.register('purpose')} />
+      <Field id="purpose" label={translate("Комментарий")} error={errors.purpose?.message}>
+        <input id="purpose" className="f" placeholder={translate("Проживание (гостевой дом)")} {...form.register('purpose')} />
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} fieldCodes={['invalid_recipient']} />
-      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>Создать заявку</SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>{translate("Создать заявку")}</SubmitButton>
     </FormFrame>
   )
 }
@@ -183,8 +178,8 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
 
   return (
     <FormFrame
-      title="Перенос денег"
-      intro="Внутренний перевод между свободным остатком фонда и копилкой. Сетевой транзакции нет: после набора голосов деньги переносятся сразу."
+      title={translate("Перенос денег")}
+      intro={translate("Внутренний перевод между свободным остатком фонда и копилкой. Сетевой транзакции нет: после набора голосов деньги переносятся сразу.")}
       onSubmit={() => {
         mutation.reset()
         void form.handleSubmit(() => mutation.mutate())()
@@ -192,26 +187,25 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
       aside={
         <>
           <div className="card">
-            <h2 className="text-[18px] font-extrabold">Итог</h2>
-            <SummaryRow label="Свободно в фонде"><Zat zat={fundAvailable} /></SummaryRow>
-            <SummaryRow label={pot ? `В копилке «${pot.name}»` : 'В копилке'}><Zat zat={potBalance} /></SummaryRow>
-            <SummaryRow label="Переносится" strong>
+            <h2 className="text-[18px] font-extrabold">{translate("Итог")}</h2>
+            <SummaryRow label={translate("Свободно в фонде")}><Zat zat={fundAvailable} /></SummaryRow>
+            <SummaryRow label={pot ? translate("В копилке «{0}»", pot.name) : translate("В копилке")}><Zat zat={potBalance} /></SummaryRow>
+            <SummaryRow label={translate("Переносится")} strong>
               <Zat zat={amountZat} />
             </SummaryRow>
           </div>
           {amountZat > max && (
             <Note tone="warn">
-              {direction === 'to_pot' ? 'Свободного остатка фонда меньше этой суммы.' : 'В копилке меньше этой суммы.'} Заявку можно создать, но она будет ждать средств.
-            </Note>
+              {direction === 'to_pot' ? translate("Свободного остатка фонда меньше этой суммы.") : translate("В копилке меньше этой суммы.")}{translate(" Заявку можно создать, но она будет ждать средств.")}</Note>
           )}
-          <ThresholdCard fundId={fundId}>Перенос выполняется после набора порога голосов. Подпись ключом не нужна: деньги не покидают фонд.</ThresholdCard>
+          <ThresholdCard fundId={fundId}>{translate("Перенос выполняется после набора порога голосов. Подпись ключом не нужна: деньги не покидают фонд.")}</ThresholdCard>
         </>
       }
     >
       {fixedPotId === undefined && (
-        <Field id="potId" label="Копилка" error={errors.potId?.message}>
+        <Field id="potId" label={translate("Копилка")} error={errors.potId?.message}>
           <select id="potId" className="f appearance-none" {...form.register('potId')}>
-            <option value="">Выберите копилку</option>
+            <option value="">{translate("Выберите копилку")}</option>
             {pots.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} · {formatMoneyPrimary(p.balance_zat, rate)}
@@ -220,8 +214,8 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
           </select>
         </Field>
       )}
-      <Field id="direction" label="Направление">
-        <div role="radiogroup" aria-label="Направление переноса" className="grid grid-cols-2 gap-2">
+      <Field id="direction" label={translate("Направление")}>
+        <div role="radiogroup" aria-label={translate("Направление переноса")} className="grid grid-cols-2 gap-2">
           {(['to_pot', 'from_pot'] as const).map((d) => (
             <button
               key={d}
@@ -238,22 +232,20 @@ function PotTransferFormBody({ fundId, fixedPotId, initialPotId, initialDirectio
       </Field>
       <Field
         id="amount"
-        label="Сумма"
+        label={translate("Сумма")}
         error={errors.amount?.message}
         action={
-          <button type="button" className="lnk !text-[13px]" onClick={() => form.setValue('amount', zatToZecInput(max), { shouldValidate: true })}>
-            Максимум
-          </button>
+          <button type="button" className="lnk !text-[13px]" onClick={() => form.setValue('amount', zatToZecInput(max), { shouldValidate: true })}>{translate("Максимум")}</button>
         }
       >
         <FormMoneyInput id="amount" control={form.control} name="amount" className="!h-14 !text-[22px] font-extrabold" placeholder="0,00" />
       </Field>
-      <Field id="purpose" label="Комментарий" error={errors.purpose?.message}>
-        <input id="purpose" className="f" placeholder="Откладываем на билеты" {...form.register('purpose')} />
+      <Field id="purpose" label={translate("Комментарий")} error={errors.purpose?.message}>
+        <input id="purpose" className="f" placeholder={translate("Откладываем на билеты")} {...form.register('purpose')} />
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} />
-      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>Создать заявку на перенос</SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>{translate("Создать заявку на перенос")}</SubmitButton>
     </FormFrame>
   )
 }
@@ -277,8 +269,8 @@ export function LoanForm({ fundId }: { fundId: string }) {
 
   return (
     <FormFrame
-      title="Новая заявка на заём"
-      intro="Фонд переводит деньги участнику. После подтверждения сетью создаётся заём: долг заёмщика учитывается в фонде, пока он не вернёт деньги."
+      title={translate("Новая заявка на заём")}
+      intro={translate("Фонд переводит деньги участнику. После подтверждения сетью создаётся заём: долг заёмщика учитывается в фонде, пока он не вернёт деньги.")}
       onSubmit={() => {
         mutation.reset()
         void form.handleSubmit(() => mutation.mutate())()
@@ -286,23 +278,21 @@ export function LoanForm({ fundId }: { fundId: string }) {
       aside={
         <>
           <div className="card">
-            <h2 className="text-[18px] font-extrabold">Итог</h2>
-            <SummaryRow label="Доступно"><Zat zat={available} /></SummaryRow>
-            <SummaryRow label="Сумма займа"><Zat zat={amountZat} /></SummaryRow>
-            <SummaryRow label="Комиссия (максимум)"><Zat zat={feeZat} /></SummaryRow>
-            <SummaryRow label="Будет зарезервировано" strong>
+            <h2 className="text-[18px] font-extrabold">{translate("Итог")}</h2>
+            <SummaryRow label={translate("Доступно")}><Zat zat={available} /></SummaryRow>
+            <SummaryRow label={translate("Сумма займа")}><Zat zat={amountZat} /></SummaryRow>
+            <SummaryRow label={translate("Комиссия (максимум)")}><Zat zat={feeZat} /></SummaryRow>
+            <SummaryRow label={translate("Будет зарезервировано")} strong>
               <Zat zat={amountZat + feeZat} />
             </SummaryRow>
           </div>
-          <ThresholdCard fundId={fundId}>
-            Нужен порог голосов и подпись. Возврат заёмщик делает обычным пополнением на свой адрес фонда, а владелец, админ или он сам засчитывает пополнение в погашение на странице займа. Другие участники могут дать гарантию.
-          </ThresholdCard>
+          <ThresholdCard fundId={fundId}>{translate("Нужен порог голосов и подпись. Возврат заёмщик делает обычным пополнением на свой адрес фонда, а владелец, админ или он сам засчитывает пополнение в погашение на странице займа. Другие участники могут дать гарантию.")}</ThresholdCard>
         </>
       }
     >
-      <Field id="borrowerMemberId" label="Заёмщик" error={errors.borrowerMemberId?.message}>
+      <Field id="borrowerMemberId" label={translate("Заёмщик")} error={errors.borrowerMemberId?.message}>
         <select id="borrowerMemberId" className="f appearance-none" {...form.register('borrowerMemberId')}>
-          <option value="">Выберите участника</option>
+          <option value="">{translate("Выберите участника")}</option>
           {members.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
@@ -311,21 +301,21 @@ export function LoanForm({ fundId }: { fundId: string }) {
         </select>
       </Field>
       <RecipientField fundId={fundId} value={recipient} registration={form.register('recipient')} onPick={pickRecipient} error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')} />
-      <Field id="amount" label="Сумма" error={errors.amount?.message}>
+      <Field id="amount" label={translate("Сумма")} error={errors.amount?.message}>
         <FormMoneyInput id="amount" control={form.control} name="amount" className="!h-14 !text-[22px] font-extrabold" placeholder="0,00" />
       </Field>
-      <Field id="maxFee" label="Лимит комиссии" error={errors.maxFee?.message}>
+      <Field id="maxFee" label={translate("Лимит комиссии")} error={errors.maxFee?.message}>
         <FormMoneyInput id="maxFee" control={form.control} name="maxFee" />
       </Field>
-      <Field id="dueDate" label="Вернуть до (необязательно)" error={errors.dueDate?.message}>
+      <Field id="dueDate" label={translate("Вернуть до (необязательно)")} error={errors.dueDate?.message}>
         <input id="dueDate" type="date" className="f" {...form.register('dueDate')} />
       </Field>
-      <Field id="purpose" label="Комментарий" error={errors.purpose?.message}>
-        <input id="purpose" className="f" placeholder="До зарплаты" {...form.register('purpose')} />
+      <Field id="purpose" label={translate("Комментарий")} error={errors.purpose?.message}>
+        <input id="purpose" className="f" placeholder={translate("До зарплаты")} {...form.register('purpose')} />
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} fieldCodes={['invalid_recipient']} />
-      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>Создать заявку на заём</SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>{translate("Создать заявку на заём")}</SubmitButton>
     </FormFrame>
   )
 }
@@ -348,8 +338,8 @@ export function ReimbursementForm({ fundId }: { fundId: string }) {
 
   return (
     <FormFrame
-      title="Возмещение"
-      intro="Вы заплатили за общее из своих денег и просите фонд вернуть их. Получатель только вы, как автор заявки."
+      title={translate("Возмещение")}
+      intro={translate("Вы заплатили за общее из своих денег и просите фонд вернуть их. Получатель только вы, как автор заявки.")}
       onSubmit={() => {
         mutation.reset()
         void form.handleSubmit(() => mutation.mutate())()
@@ -357,31 +347,31 @@ export function ReimbursementForm({ fundId }: { fundId: string }) {
       aside={
         <>
           <div className="card">
-            <h2 className="text-[18px] font-extrabold">Итог</h2>
-            <SummaryRow label="Доступно"><Zat zat={available} /></SummaryRow>
-            <SummaryRow label="К возмещению"><Zat zat={amountZat} /></SummaryRow>
-            <SummaryRow label="Комиссия (максимум)"><Zat zat={feeZat} /></SummaryRow>
-            <SummaryRow label="Будет зарезервировано" strong>
+            <h2 className="text-[18px] font-extrabold">{translate("Итог")}</h2>
+            <SummaryRow label={translate("Доступно")}><Zat zat={available} /></SummaryRow>
+            <SummaryRow label={translate("К возмещению")}><Zat zat={amountZat} /></SummaryRow>
+            <SummaryRow label={translate("Комиссия (максимум)")}><Zat zat={feeZat} /></SummaryRow>
+            <SummaryRow label={translate("Будет зарезервировано")} strong>
               <Zat zat={amountZat + feeZat} />
             </SummaryRow>
           </div>
-          <ThresholdCard fundId={fundId}>Участники голосуют за возмещение, затем подписывают перевод на ваш адрес. В комментарии опишите, что именно вы оплатили.</ThresholdCard>
+          <ThresholdCard fundId={fundId}>{translate("Участники голосуют за возмещение, затем подписывают перевод на ваш адрес. В комментарии опишите, что именно вы оплатили.")}</ThresholdCard>
         </>
       }
     >
-      <Field id="purpose" label="Что вы оплатили" error={errors.purpose?.message}>
-        <input id="purpose" className="f" placeholder="Продукты для поездки" {...form.register('purpose')} />
+      <Field id="purpose" label={translate("Что вы оплатили")} error={errors.purpose?.message}>
+        <input id="purpose" className="f" placeholder={translate("Продукты для поездки")} {...form.register('purpose')} />
       </Field>
-      <Field id="amount" label="Сумма" error={errors.amount?.message}>
+      <Field id="amount" label={translate("Сумма")} error={errors.amount?.message}>
         <FormMoneyInput id="amount" control={form.control} name="amount" className="!h-14 !text-[22px] font-extrabold" placeholder="0,00" />
       </Field>
-      <RecipientField fundId={fundId} label="Ваш адрес Zcash testnet" value={recipient} registration={form.register('recipient')} onPick={pickRecipient} error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')} />
-      <Field id="maxFee" label="Лимит комиссии" error={errors.maxFee?.message}>
+      <RecipientField fundId={fundId} label={translate("Ваш адрес Zcash testnet")} value={recipient} registration={form.register('recipient')} onPick={pickRecipient} error={errors.recipient?.message ?? serverFieldError(mutation.error, 'invalid_recipient')} />
+      <Field id="maxFee" label={translate("Лимит комиссии")} error={errors.maxFee?.message}>
         <FormMoneyInput id="maxFee" control={form.control} name="maxFee" />
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} fieldCodes={['invalid_recipient']} />
-      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>Создать заявку на возмещение</SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess}>{translate("Создать заявку на возмещение")}</SubmitButton>
     </FormFrame>
   )
 }
@@ -408,16 +398,16 @@ function WriteoffFormBody({ fundId, initialLoanId, activeLoans }: { fundId: stri
   const loanId = form.watch('loanId')
   const loan = activeLoans.find((l) => l.id === loanId)
   const mutation = useCreateProposal(fundId, (key) => {
-    if (!loan) throw new Error('Заём не выбран')
+    if (!loan) throw new Error(translate("Заём не выбран"))
     return createLoanWriteoffProposal(fundId, buildWriteoffInput(form.getValues(), loan.outstanding_zat), key)
   })
-  const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? 'Участник'
+  const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? translate("Участник")
   const errors = form.formState.errors
 
   return (
     <FormFrame
-      title="Списание долга"
-      intro="Фонд прощает остаток долга по займу. Сумма равна остатку и не редактируется."
+      title={translate("Списание долга")}
+      intro={translate("Фонд прощает остаток долга по займу. Сумма равна остатку и не редактируется.")}
       onSubmit={() => {
         mutation.reset()
         void form.handleSubmit(() => mutation.mutate())()
@@ -425,38 +415,34 @@ function WriteoffFormBody({ fundId, initialLoanId, activeLoans }: { fundId: stri
       aside={
         <>
           <div className="card">
-            <h2 className="text-[18px] font-extrabold">Что будет</h2>
-            <SummaryRow label="Остаток долга">{loan ? <Zat zat={loan.outstanding_zat} /> : '—'}</SummaryRow>
-            <SummaryRow label="Заёмщик">{loan ? nameOf(loan.borrower_member_id) : '—'}</SummaryRow>
+            <h2 className="text-[18px] font-extrabold">{translate("Что будет")}</h2>
+            <SummaryRow label={translate("Остаток долга")}>{loan ? <Zat zat={loan.outstanding_zat} /> : '—'}</SummaryRow>
+            <SummaryRow label={translate("Заёмщик")}>{loan ? nameOf(loan.borrower_member_id) : '—'}</SummaryRow>
           </div>
-          <ThresholdCard fundId={fundId}>
-            Подпись ключом не нужна: после набора порога голосов остаток списывается сразу. Если по займу есть гарантии, они покрывают потерю в порядке выдачи.
-          </ThresholdCard>
+          <ThresholdCard fundId={fundId}>{translate("Подпись ключом не нужна: после набора порога голосов остаток списывается сразу. Если по займу есть гарантии, они покрывают потерю в порядке выдачи.")}</ThresholdCard>
         </>
       }
     >
-      <Field id="loanId" label="Заём" error={errors.loanId?.message}>
+      <Field id="loanId" label={translate("Заём")} error={errors.loanId?.message}>
         <select id="loanId" className="f appearance-none" {...form.register('loanId')}>
-          <option value="">Выберите заём</option>
+          <option value="">{translate("Выберите заём")}</option>
           {activeLoans.map((l) => (
             <option key={l.id} value={l.id}>
-              {nameOf(l.borrower_member_id)} · остаток {formatMoneyPrimary(l.outstanding_zat, rate)}
+              {nameOf(l.borrower_member_id)}{translate(" · остаток ")}{formatMoneyPrimary(l.outstanding_zat, rate)}
             </option>
           ))}
         </select>
       </Field>
-      {activeLoans.length === 0 && <p className="mut mt-2 text-[13px]">Действующих займов нет: списывать нечего.</p>}
-      <Field id="amount" label="Сумма списания" hint="Равна остатку долга по займу.">
-        <MoneyInput id="amount" readOnly value={loan ? zatToZecInput(loan.outstanding_zat) : ''} placeholder="Выберите заём" />
+      {activeLoans.length === 0 && <p className="mut mt-2 text-[13px]">{translate("Действующих займов нет: списывать нечего.")}</p>}
+      <Field id="amount" label={translate("Сумма списания")} hint={translate("Равна остатку долга по займу.")}>
+        <MoneyInput id="amount" readOnly value={loan ? zatToZecInput(loan.outstanding_zat) : ''} placeholder={translate("Выберите заём")} />
       </Field>
-      <Field id="purpose" label="Причина" error={errors.purpose?.message}>
-        <input id="purpose" className="f" placeholder="Заёмщик не сможет вернуть" {...form.register('purpose')} />
+      <Field id="purpose" label={translate("Причина")} error={errors.purpose?.message}>
+        <input id="purpose" className="f" placeholder={translate("Заёмщик не сможет вернуть")} {...form.register('purpose')} />
       </Field>
       <DurationSelect registration={form.register('hours')} />
       <ServerError error={mutation.error} />
-      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess} disabled={!loan}>
-        Создать заявку на списание
-      </SubmitButton>
+      <SubmitButton pending={mutation.isPending} success={mutation.isSuccess} disabled={!loan}>{translate("Создать заявку на списание")}</SubmitButton>
     </FormFrame>
   )
 }

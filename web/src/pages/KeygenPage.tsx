@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -18,7 +19,7 @@ import { Alert, Spinner } from '../components/ui/feedback'
 import { SuccessCheck, Swap } from '../components/ui/motion'
 import { cn } from '../lib/utils'
 
-const STAGES = ['Приглашения', 'Раунд 1', 'Раунд 2', 'Готово'] as const
+const STAGES = [translate("Приглашения"), translate("Раунд 1"), translate("Раунд 2"), translate("Готово")] as const
 
 /** Экран «Создание ключа» — церемония DKG по макету: степпер, участники, действия раундов. */
 export function KeygenPage() {
@@ -47,7 +48,7 @@ export function KeygenPage() {
   const readyToSubmit = progress?.finalize !== undefined && (isDemoSigner || backupAck)
   const members = membersQuery.data?.items ?? []
   const myMember = members.find((m) => m.user_id === meQuery.data?.id)
-  const nameOf = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Участник'
+  const nameOf = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? translate("Участник")
   // После завершения фонд active и сессию уже не отдаёт: готовность читаем по статусу фонда
   const done = session?.status === 'completed' || (fund !== undefined && fund.status !== 'keygen')
   const stage = done ? 4 : session ? (session.status === 'finalizing' || session.status === 'registering_wallet' ? 3 : session.status === 'round2' ? 3 : session.status === 'round1' ? 2 : 1) : 1
@@ -69,7 +70,7 @@ export function KeygenPage() {
 
   const round1Mutation = useMutation({
     mutationFn: async () => {
-      if (!session || !myMember) throw new Error('Нет сессии')
+      if (!session || !myMember) throw new Error(translate("Нет сессии"))
       const local = getKeygenProgress(session.id) ?? beginKeygenProgress(session.id)
       if (!local.round1) {
         const signer = await loadSigner()
@@ -94,9 +95,9 @@ export function KeygenPage() {
 
   const round2Mutation = useMutation({
     mutationFn: async () => {
-      if (!session) throw new Error('Нет сессии')
+      if (!session) throw new Error(translate("Нет сессии"))
       const local = getKeygenProgress(session.id)
-      if (!local?.state) throw new Error('Состояние раунда 1 потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию')
+      if (!local?.state) throw new Error(translate("Состояние раунда 1 потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию"))
       if (!local.round2) {
         const signer = await loadSigner()
         const { state, ...payload } = await signer.keygenRound2({
@@ -124,17 +125,17 @@ export function KeygenPage() {
 
   const finalizeMutation = useMutation({
     mutationFn: async () => {
-      if (!session) throw new Error('Нет сессии')
+      if (!session) throw new Error(translate("Нет сессии"))
       const local = getKeygenProgress(session.id)
-      const lostState = 'Состояние церемонии потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию'
+      const lostState = translate("Состояние церемонии потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию")
       if (!local) throw new Error(lostState)
       setError(null)
       if (!local.finalize) {
         const state = local.state
         if (!state) throw new Error(lostState)
-        if (!isDemoSigner && (!local.round2?.payload.safetyCode || !codeCompared)) throw new Error('Сначала сверьте код безопасности')
-        if (password.length < 12) throw new Error('Пароль для доли ключа: минимум 12 символов')
-        if (password !== passwordRepeat) throw new Error('Пароли не совпадают')
+        if (!isDemoSigner && (!local.round2?.payload.safetyCode || !codeCompared)) throw new Error(translate("Сначала сверьте код безопасности"))
+        if (password.length < 12) throw new Error(translate("Пароль для доли ключа: минимум 12 символов"))
+        if (password !== passwordRepeat) throw new Error(translate("Пароли не совпадают"))
         const signer = await loadSigner()
         const result = await signer.keygenFinalize({
           state,
@@ -156,7 +157,7 @@ export function KeygenPage() {
         setPasswordRepeat('')
         if (!isDemoSigner) return
       }
-      if (!isDemoSigner && !backupAck) throw new Error('Сохраните резервную копию доли')
+      if (!isDemoSigner && !backupAck) throw new Error(translate("Сохраните резервную копию доли"))
       const { groupPublicPackage, requestId } = local.finalize
       const accepted = await runRound(
         () => keygenFinalize(session.id, { group_public_package: groupPublicPackage }, requestId),
@@ -175,21 +176,15 @@ export function KeygenPage() {
 
   const backupPanel = (
     <section className="rounded-2xl border border-[#F6DFCF] bg-[#FFF6EF] p-4" aria-labelledby="backup-title">
-      <h3 id="backup-title" className="text-[16px] font-extrabold text-[#8A4B05]">
-        Сохраните бэкап доли
-      </h3>
-      <p className="mt-1 text-[14px] leading-[1.55] text-[#5A3A12]">
-        Если очистить данные браузера или сменить устройство, доля пропадёт, а бэкап-файл вернёт её. Файл зашифрован вашим паролем: без пароля он бесполезен, а с паролем может вернуть долю, поэтому храните его в надёжном месте.
-      </p>
+      <h3 id="backup-title" className="text-[16px] font-extrabold text-[#8A4B05]">{translate("Сохраните бэкап доли")}</h3>
+      <p className="mt-1 text-[14px] leading-[1.55] text-[#5A3A12]">{translate("Если очистить данные браузера или сменить устройство, доля пропадёт, а бэкап-файл вернёт её. Файл зашифрован вашим паролем: без пароля он бесполезен, а с паролем может вернуть долю, поэтому храните его в надёжном месте.")}</p>
       <button
         type="button"
         className="btn btn-bo mt-3"
         onClick={() => {
           void downloadBackup(fundId, fund?.name).then(() => setBackupDownloaded(true)).catch((err: unknown) => setError(errorText(err)))
         }}
-      >
-        Скачать бэкап доли
-      </button>
+      >{translate("Скачать бэкап доли")}</button>
       {!backupAck && (
         <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[14px] leading-[1.5]">
           <input
@@ -203,7 +198,7 @@ export function KeygenPage() {
               setBackupAck(true)
             }}
           />
-          <span className={cn(!backupDownloaded && 'text-[#5B6B62]')}>Я скачал бэкап и сохранил его в надёжном месте{backupDownloaded ? '' : ' (сначала скачайте файл)'}.</span>
+          <span className={cn(!backupDownloaded && 'text-[#5B6B62]')}>{translate("Я скачал бэкап и сохранил его в надёжном месте")}{backupDownloaded ? '' : translate(" (сначала скачайте файл)")}.</span>
         </label>
       )}
     </section>
@@ -231,11 +226,8 @@ export function KeygenPage() {
             })}
           </div>
 
-          <h2 className="mt-7 text-[22px] font-extrabold">Создание ключа: {done ? 'завершено' : `раунд ${stage}`}</h2>
-          <p className="mut mt-2 text-[15px] leading-[1.55]">
-            Каждый участник создаёт свою долю ключа в браузере и отправляет открытую часть.
-            Секретная доля остаётся только у вас.
-          </p>
+          <h2 className="mt-7 text-[22px] font-extrabold">{translate("Создание ключа: ")}{done ? translate("завершено") : translate("раунд {0}", stage)}</h2>
+          <p className="mut mt-2 text-[15px] leading-[1.55]">{translate("Каждый участник создаёт свою долю ключа в браузере и отправляет открытую часть. Секретная доля остаётся только у вас.")}</p>
 
           <div className="mt-3">
             {(session?.participants ?? []).map((p) => {
@@ -245,19 +237,15 @@ export function KeygenPage() {
                   <Avatar name={nameOf(p.member_id)} size="md" className="!h-11 !w-11 !text-[14px]" />
                   <div className="min-w-0 flex-[1_1_180px] text-base font-bold">
                     {nameOf(p.member_id)}
-                    {p.member_id === myMember?.id && ' (вы)'}
+                    {p.member_id === myMember?.id && translate(" (вы)")}
                   </div>
                   <Swap value={sent} className={cn('pill', sent ? '' : 'bg-[#ECEFEC] text-[#3A4A41]')}>
                     {sent ? (
                       <>
-                        <Check className="size-[14px]" strokeWidth={2.4} />
-                        Отправлено
-                      </>
+                        <Check className="size-[14px]" strokeWidth={2.4} />{translate("Отправлено")}</>
                     ) : (
                       <>
-                        <Clock3 className="size-[14px]" strokeWidth={2.4} />
-                        Ожидает
-                      </>
+                        <Clock3 className="size-[14px]" strokeWidth={2.4} />{translate("Ожидает")}</>
                     )}
                   </Swap>
                 </div>
@@ -269,34 +257,28 @@ export function KeygenPage() {
             <div className="mt-5 space-y-3">
               {session.status === 'round1' && !session.my_round1_submitted && (
                 <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => round1Mutation.mutate()} disabled={pending}>
-                  {round1Mutation.isPending && <Spinner />}
-                  Отправить пакет раунда 1
-                </button>
+                  {round1Mutation.isPending && <Spinner />}{translate("Отправить пакет раунда 1")}</button>
               )}
               {session.status === 'round2' && !session.my_round2_submitted && (
                 <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => round2Mutation.mutate()} disabled={pending}>
-                  {round2Mutation.isPending && <Spinner />}
-                  Отправить пакеты раунда 2
-                </button>
+                  {round2Mutation.isPending && <Spinner />}{translate("Отправить пакеты раунда 2")}</button>
               )}
               {((session.status === 'round1' && session.my_round1_submitted) ||
                 (session.status === 'round2' && session.my_round2_submitted) ||
                 (session.status === 'finalizing' && session.my_finalized) ||
                 session.status === 'registering_wallet') && (
                 <Alert>
-                  {session.status === 'registering_wallet' ? 'Все подтвердили результат, создаём кошелёк фонда…' : 'Ваша часть готова. Ждём остальных участников.'}
+                  {session.status === 'registering_wallet' ? translate("Все подтвердили результат, создаём кошелёк фонда…") : translate("Ваша часть готова. Ждём остальных участников.")}
                 </Alert>
               )}
               {!isDemoSigner && safetyCode && (
                 <section className="rounded-2xl border border-[#CDE6D5] bg-[#F0F9F3] p-4" aria-labelledby="safety-code-title">
-                  <h3 id="safety-code-title" className="font-extrabold">Код безопасности фонда</h3>
+                  <h3 id="safety-code-title" className="font-extrabold">{translate("Код безопасности фонда")}</h3>
                   <p className="mono mt-1 break-words text-lg font-bold" data-testid="fund-safety-code">{safetyCode}</p>
-                  <p className="mut mt-1 text-sm">Сверьте код с остальными подписантами голосом или через доверенный мессенджер.</p>
+                  <p className="mut mt-1 text-sm">{translate("Сверьте код с остальными подписантами голосом или через доверенный мессенджер.")}</p>
                   {!progress?.finalize && (
                     <label className="mt-3 flex items-start gap-2.5 text-sm">
-                      <input type="checkbox" className="mt-0.5 size-4 accent-[#13804A]" checked={codeCompared} onChange={(e) => setComparedSessionId(e.target.checked ? session.id : undefined)} />
-                      У всех подписантов совпал код
-                    </label>
+                      <input type="checkbox" className="mt-0.5 size-4 accent-[#13804A]" checked={codeCompared} onChange={(e) => setComparedSessionId(e.target.checked ? session.id : undefined)} />{translate("У всех подписантов совпал код")}</label>
                   )}
                 </section>
               )}
@@ -304,32 +286,26 @@ export function KeygenPage() {
                 <>
                   {backupPanel}
                   <button type="button" className="btn btn-bg w-full" disabled={pending || !readyToSubmit} onClick={() => finalizeMutation.mutate()}>
-                    {finalizeMutation.isPending && <Spinner />}
-                    Завершить церемонию
-                  </button>
+                    {finalizeMutation.isPending && <Spinner />}{translate("Завершить церемонию")}</button>
                 </>
               )}
               {(session.status === 'finalizing' && !session.my_finalized && (isDemoSigner || !progress?.finalize)) && (
                 <div className="space-y-3">
                   <KeyShareWarning variant="full" />
                   <div>
-                    <label className="l" htmlFor="share-password">
-                      Пароль доли ключа (минимум 12 символов)
-                    </label>
+                    <label className="l" htmlFor="share-password">{translate("Пароль доли ключа (минимум 12 символов)")}</label>
                     <input
                       id="share-password"
                       type="password"
                       autoComplete="new-password"
                       className="f"
-                      placeholder="Придумайте пароль для шифрования доли"
+                      placeholder={translate("Придумайте пароль для шифрования доли")}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
                   </div>
                   <div>
-                    <label className="l" htmlFor="share-password-repeat">
-                      Повторите пароль
-                    </label>
+                    <label className="l" htmlFor="share-password-repeat">{translate("Повторите пароль")}</label>
                     <input
                       id="share-password-repeat"
                       type="password"
@@ -341,18 +317,16 @@ export function KeygenPage() {
                       onChange={(e) => setPasswordRepeat(e.target.value)}
                     />
                     {passwordMismatch && (
-                      <p id="share-password-mismatch" role="alert" className="mt-1 text-xs text-destructive">
-                        Пароли не совпадают
-                      </p>
+                      <p id="share-password-mismatch" role="alert" className="mt-1 text-xs text-destructive">{translate("Пароли не совпадают")}</p>
                     )}
                   </div>
                   <label className="flex cursor-pointer items-start gap-2.5 text-[14px] leading-[1.5]">
                     <input id="share-understood" type="checkbox" className="mt-1 size-4 flex-none accent-[#13804A]" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-                    <span>Я понимаю, что для восстановления доли без пароля нужен заранее сохранённый комплект из файла и кода.</span>
+                    <span>{translate("Я понимаю, что для восстановления доли без пароля нужен заранее сохранённый комплект из файла и кода.")}</span>
                   </label>
                   <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => finalizeMutation.mutate()} disabled={pending || !passwordReady}>
                     {finalizeMutation.isPending && <Spinner />}
-                    {isDemoSigner ? 'Завершить церемонию и сохранить долю' : 'Сохранить долю ключа'}
+                    {isDemoSigner ? translate("Завершить церемонию и сохранить долю") : translate("Сохранить долю ключа")}
                   </button>
                 </div>
               )}
@@ -362,19 +336,13 @@ export function KeygenPage() {
           {done && (
             <div className="enter mt-5 space-y-3">
               <div className="row gap-2.5 rounded-2xl border border-[#CDE6D5] bg-[#F0F9F3] p-4 text-[15px] font-bold text-[#0F5C3A]">
-                <SuccessCheck className="size-6 flex-none" label="Ключ создан" />
-                Ключ создан, фонд активен. Доля сохранена в этом браузере.
-              </div>
+                <SuccessCheck className="size-6 flex-none" label={translate("Ключ создан")} />{translate("Ключ создан, фонд активен. Доля сохранена в этом браузере.")}</div>
               {shareStatus !== 'none' && backupPanel}
               <div className="flex flex-wrap gap-3">
                 {backupRequired ? (
-                  <button type="button" className="btn btn-bg" disabled title="Сначала скачайте бэкап и подтвердите, что сохранили его">
-                    Открыть фонд
-                  </button>
+                  <button type="button" className="btn btn-bg" disabled title={translate("Сначала скачайте бэкап и подтвердите, что сохранили его")}>{translate("Открыть фонд")}</button>
                 ) : (
-                  <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bg">
-                    Открыть фонд
-                  </Link>
+                  <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bg">{translate("Открыть фонд")}</Link>
                 )}
               </div>
               <KeyShareWarning />
@@ -382,7 +350,7 @@ export function KeygenPage() {
           )}
 
           {!session && !done && (
-            <Alert>Церемония ещё не начата. Запустите её на экране фонда.</Alert>
+            <Alert>{translate("Церемония ещё не начата. Запустите её на экране фонда.")}</Alert>
           )}
 
           {error && <Alert variant="destructive" className="mt-4">{error}</Alert>}

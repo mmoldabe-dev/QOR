@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useKztRate } from '../lib/use-kzt-rate'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
@@ -39,7 +40,7 @@ export function FundPage() {
         const fund = fundQuery.data
         return (
           <div className="stagger space-y-5">
-            <h1 className="sr-only">{fund.name}: обзор</h1>
+            <h1 className="sr-only">{fund.name}{translate(": обзор")}</h1>
 
             {fund.status === 'keygen' ? (
               <KeygenPanel fundId={fund.id} keygenSessionId={fund.keygen_session_id ?? null} threshold={fund.threshold} isOwner={fund.my_role === 'owner'} />
@@ -89,15 +90,15 @@ function BalanceCard({ fundId }: { fundId: string }) {
         return (
           <Card>
             <CardHeader>
-              <CardTitle>Баланс</CardTitle>
+              <CardTitle>{translate("Баланс")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <Amount zat={b.available_zat} size="lg" animate />
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label="В копилках" zat={b.pots_zat} fundId={fundId} to="/funds/$fundId/pots" />
-                <Stat label="Резерв под выплаты" zat={b.outgoing_hold_zat} fundId={fundId} to="/funds/$fundId/proposals" />
-                <Stat label="Гарантии" zat={b.guarantee_hold_zat} fundId={fundId} to="/funds/$fundId/loans" />
-                <Stat label="Ожидает подтверждений" zat={b.pending_incoming_zat} fundId={fundId} />
+                <Stat label={translate("В копилках")} zat={b.pots_zat} fundId={fundId} to="/funds/$fundId/pots" />
+                <Stat label={translate("Резерв под выплаты")} zat={b.outgoing_hold_zat} fundId={fundId} to="/funds/$fundId/proposals" />
+                <Stat label={translate("Гарантии")} zat={b.guarantee_hold_zat} fundId={fundId} to="/funds/$fundId/loans" />
+                <Stat label={translate("Ожидает подтверждений")} zat={b.pending_incoming_zat} fundId={fundId} />
               </div>
             </CardContent>
           </Card>
@@ -113,11 +114,9 @@ function DepositCard({ fundId }: { fundId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Мой адрес пополнения</CardTitle>
-        <p className="mut text-sm">Переводите тестовые ZEC на этот адрес — они появятся в балансе после подтверждений.</p>
-        <Link to="/funds/$fundId/deposit" params={{ fundId }} className="lnk">
-          Открыть страницу пополнения
-        </Link>
+        <CardTitle>{translate("Мой адрес пополнения")}</CardTitle>
+        <p className="mut text-sm">{translate("Переводите тестовые ZEC на этот адрес — они появятся в балансе после подтверждений.")}</p>
+        <Link to="/funds/$fundId/deposit" params={{ fundId }} className="lnk">{translate("Открыть страницу пополнения")}</Link>
       </CardHeader>
       <CardContent className="flex flex-wrap items-start gap-4">
         {addressQuery.isPending && <Skeleton className="size-28" />}
@@ -132,7 +131,7 @@ function DepositCard({ fundId }: { fundId: string }) {
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => void copy(addressQuery.data.address)}>
                   <CopyGlyph copied={copied} />
-                  {copied ? 'Скопировано' : 'Копировать'}
+                  {copied ? translate("Скопировано") : translate("Копировать")}
                 </Button>
                 <Badge tone="warning">testnet</Badge>
               </div>
@@ -151,11 +150,9 @@ function MembersCard({ fundId, threshold }: { fundId: string; threshold: number 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Участники</CardTitle>
-        <p className="mut text-sm">Подпись: {formatThreshold(threshold, signers || threshold)}</p>
-        <Link to="/funds/$fundId/members" params={{ fundId }} className="lnk">
-          Управлять составом
-        </Link>
+        <CardTitle>{translate("Участники")}</CardTitle>
+        <p className="mut text-sm">{translate("Подпись: ")}{formatThreshold(threshold, signers || threshold)}</p>
+        <Link to="/funds/$fundId/members" params={{ fundId }} className="lnk">{translate("Управлять составом")}</Link>
       </CardHeader>
       <CardContent className="stagger-fade">
         {membersQuery.data?.items.map((member) => (
@@ -163,9 +160,9 @@ function MembersCard({ fundId, threshold }: { fundId: string; threshold: number 
             <Avatar name={member.name} size="sm" />
             <span className="min-w-0 flex-1 font-bold">
               {member.name}
-              {member.user_id === meQuery.data?.id && <span className="mut ml-1.5 text-[13px] font-normal">— это вы</span>}
+              {member.user_id === meQuery.data?.id && <span className="mut ml-1.5 text-[13px] font-normal">{translate("— это вы")}</span>}
             </span>
-            {member.is_signer && <Badge tone="accent">подписант</Badge>}
+            {member.is_signer && <Badge tone="accent">{translate("подписант")}</Badge>}
             <Badge tone={member.role === 'restricted' ? 'warning' : member.role === 'admin' ? 'info' : member.role === 'owner' ? 'success' : 'neutral'}>{ROLE_META[member.role].label}</Badge>
           </div>
         ))}
@@ -175,7 +172,7 @@ function MembersCard({ fundId, threshold }: { fundId: string; threshold: number 
 }
 
 const TX_STATUS_TONE = { pending: 'warning', confirmed: 'success', failed: 'destructive' } as const
-const TX_STATUS_LABEL = { pending: 'Ожидает', confirmed: 'Подтверждена', failed: 'Отклонена' } as const
+const TX_STATUS_LABEL = { pending: translate("Ожидает"), confirmed: translate("Подтверждена"), failed: translate("Отклонена") } as const
 
 function TransactionsCard({ fundId }: { fundId: string }) {
   const txQuery = useQuery(transactionsOptions(fundId))
@@ -183,10 +180,10 @@ function TransactionsCard({ fundId }: { fundId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Транзакции</CardTitle>
+        <CardTitle>{translate("Транзакции")}</CardTitle>
       </CardHeader>
       <CardContent className="stagger-fade">
-        {txQuery.data?.items.length === 0 && <p className="mut text-sm">Пока ничего не переводили.</p>}
+        {txQuery.data?.items.length === 0 && <p className="mut text-sm">{translate("Пока ничего не переводили.")}</p>}
         {txQuery.data?.items.map((tx) => (
           <div key={tx.txid} className={cn('row sep flex-wrap gap-2.5 py-3 text-[15px]', fresh.has(tx.txid) && 'flash')}>
             {tx.direction === 'incoming' ? (
@@ -198,7 +195,7 @@ function TransactionsCard({ fundId }: { fundId: string }) {
             <Swap value={tx.status} className="inline-flex">
               <Badge tone={TX_STATUS_TONE[tx.status]}>{TX_STATUS_LABEL[tx.status]}</Badge>
             </Swap>
-            {tx.status === 'pending' && <span className="mut text-[13px]">{tx.confirmations} подтв.</span>}
+            {tx.status === 'pending' && <span className="mut text-[13px]">{tx.confirmations}{translate(" подтв.")}</span>}
             <a
               href={explorerTxUrl(tx.txid)}
               target="_blank"
@@ -221,15 +218,13 @@ function ProposalsCard({ fundId }: { fundId: string }) {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
-        <CardTitle>Заявки</CardTitle>
+        <CardTitle>{translate("Заявки")}</CardTitle>
         <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bo ml-auto !min-h-10">
-          <Plus className="size-[18px]" aria-hidden />
-          Новая заявка
-        </Link>
+          <Plus className="size-[18px]" aria-hidden />{translate("Новая заявка")}</Link>
       </CardHeader>
       <CardContent className="stagger-fade">
         {proposalsQuery.data?.items.length === 0 && (
-          <p className="mut text-sm">Заявок нет. Расход появляется только после голосования.</p>
+          <p className="mut text-sm">{translate("Заявок нет. Расход появляется только после голосования.")}</p>
         )}
         {proposalsQuery.data?.items.map((proposal) => (
           <Link
@@ -264,11 +259,11 @@ function FeedCard({ fundId }: { fundId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Лента событий</CardTitle>
-        <p className="mut text-sm">Приходит в реальном времени по WebSocket.</p>
+        <CardTitle>{translate("Лента событий")}</CardTitle>
+        <p className="mut text-sm">{translate("Приходит в реальном времени по WebSocket.")}</p>
       </CardHeader>
       <CardContent>
-        {feed.length === 0 && <p className="mut text-sm">События появятся здесь: голоса, пополнения, статусы транзакций.</p>}
+        {feed.length === 0 && <p className="mut text-sm">{translate("События появятся здесь: голоса, пополнения, статусы транзакций.")}</p>}
         {feed.map((event) => (
           <div key={event.id} className={cn('sep flex flex-wrap gap-x-3 gap-y-0.5 py-2.5 text-[14px]', fresh.has(event.id) && 'enter flash')}>
             <span className="mut text-[13px]">{formatDateTime(event.occurred_at)}</span>
@@ -286,7 +281,7 @@ function KeygenPanel({ fundId, keygenSessionId, threshold, isOwner }: { fundId: 
   const sessionQuery = useQuery({ ...keygenSessionOptions(keygenSessionId ?? ''), enabled: keygenSessionId !== null })
   // Право подписи у всех, кроме ограниченных участников
   const signers = (membersQuery.data?.items ?? []).filter((m) => m.role !== 'restricted')
-  const nameOf = (memberId: string) => membersQuery.data?.items.find((m) => m.id === memberId)?.name ?? 'Участник'
+  const nameOf = (memberId: string) => membersQuery.data?.items.find((m) => m.id === memberId)?.name ?? translate("Участник")
   const startMutation = useMutation({
     mutationFn: () => startKeygen(fundId, { member_ids: signers.map((m) => m.id) }, freshIdempotencyKey()),
     onSuccess: async () => {
@@ -298,26 +293,22 @@ function KeygenPanel({ fundId, keygenSessionId, threshold, isOwner }: { fundId: 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Создание ключа фонда</CardTitle>
-        <p className="mut text-sm">
-          Доля ключа каждого участника живёт только в его браузере. Порог: {threshold} подписей.
-        </p>
+        <CardTitle>{translate("Создание ключа фонда")}</CardTitle>
+        <p className="mut text-sm">{translate("Доля ключа каждого участника живёт только в его браузере. Порог: ")}{threshold}{translate(" подписей.")}</p>
       </CardHeader>
       <CardContent className="space-y-3">
         {keygenSessionId === null ? (
           <div className="space-y-3">
             <Alert>
               {isOwner
-                ? 'Церемония ещё не начата. Пригласите участников, затем запустите создание ключа.'
-                : 'Владелец ещё не запустил создание ключа. Когда он начнёт, здесь появится переход к церемонии.'}
+                ? translate("Церемония ещё не начата. Пригласите участников, затем запустите создание ключа.")
+                : translate("Владелец ещё не запустил создание ключа. Когда он начнёт, здесь появится переход к церемонии.")}
             </Alert>
             {isOwner && (
               <>
                 <button type="button" className="btn btn-bg" onClick={() => startMutation.mutate()} disabled={startMutation.isPending || signers.length < 2}>
-                  {startMutation.isPending && <Spinner className="text-white" />}
-                  Запустить церемонию
-                </button>
-                {signers.length < 2 && <p className="mut text-[13px]">Нужно минимум два участника: пригласите по ссылке.</p>}
+                  {startMutation.isPending && <Spinner className="text-white" />}{translate("Запустить церемонию")}</button>
+                {signers.length < 2 && <p className="mut text-[13px]">{translate("Нужно минимум два участника: пригласите по ссылке.")}</p>}
               </>
             )}
             {startMutation.isError && <Alert variant="destructive">{errorText(startMutation.error)}</Alert>}
@@ -327,20 +318,18 @@ function KeygenPanel({ fundId, keygenSessionId, threshold, isOwner }: { fundId: 
             <div className="flex items-center gap-2">
               <KeygenStatusBadge status={sessionQuery.data.status} />
               {timeLeft(sessionQuery.data.expires_at) && (
-                <span className="mut text-sm">истекает через {timeLeft(sessionQuery.data.expires_at)}</span>
+                <span className="mut text-sm">{translate("истекает через ")}{timeLeft(sessionQuery.data.expires_at)}</span>
               )}
             </div>
             <div className="space-y-1.5">
               {sessionQuery.data.participants.map((p) => (
                 <div key={p.member_id} className="flex items-center gap-2 text-sm">
                   <span>{nameOf(p.member_id)}</span>
-                  {p.round1_package ? <Badge tone="success">раунд 1 ✓</Badge> : <Badge tone="neutral">ждём раунд 1</Badge>}
+                  {p.round1_package ? <Badge tone="success">{translate("раунд 1 ✓")}</Badge> : <Badge tone="neutral">{translate("ждём раунд 1")}</Badge>}
                 </div>
               ))}
             </div>
-            <Link to="/funds/$fundId/keygen" params={{ fundId }} className="btn btn-bg">
-              Перейти к церемонии
-            </Link>
+            <Link to="/funds/$fundId/keygen" params={{ fundId }} className="btn btn-bg">{translate("Перейти к церемонии")}</Link>
           </div>
         ) : sessionQuery.isError ? (
           <Alert variant="destructive">{errorText(sessionQuery.error)}</Alert>

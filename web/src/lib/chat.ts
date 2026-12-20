@@ -1,3 +1,4 @@
+import { dateLocale, translate } from '../i18n/translate'
 import type { components } from '../api/types.gen'
 
 export type ChatMessage = components['schemas']['ChatMessage']
@@ -86,9 +87,9 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
     (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()) /
       86_400_000,
   )
-  if (diff === 0) return 'Сегодня'
-  if (diff === 1) return 'Вчера'
-  return new Intl.DateTimeFormat('ru-RU', {
+  if (diff === 0) return translate("Сегодня")
+  if (diff === 1) return translate("Вчера")
+  return new Intl.DateTimeFormat(dateLocale, {
     day: 'numeric',
     month: 'long',
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),

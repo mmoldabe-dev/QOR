@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import type { components } from '../api/types.gen'
 
 export type ProposalStatus = components['schemas']['ProposalStatus']
@@ -16,85 +17,85 @@ export interface StatusMeta {
 }
 
 export const PROPOSAL_STATUS_META: Record<ProposalStatus, StatusMeta> = {
-  voting: { label: 'Голосование', tone: 'info' },
-  approved: { label: 'Одобрена', tone: 'success' },
-  insufficient_funds: { label: 'Недостаточно средств', tone: 'warning' },
-  rejected: { label: 'Отклонена', tone: 'destructive' },
-  cancelled: { label: 'Отменена', tone: 'muted' },
-  expired: { label: 'Истекла', tone: 'muted' },
-  signing: { label: 'Сбор подписей', tone: 'accent' },
-  broadcast: { label: 'Отправлена', tone: 'info' },
-  confirmed: { label: 'Подтверждена', tone: 'success' },
-  failed: { label: 'Не удалась', tone: 'destructive' },
+  voting: { label: translate("Голосование"), tone: 'info' },
+  approved: { label: translate("Одобрена"), tone: 'success' },
+  insufficient_funds: { label: translate("Недостаточно средств"), tone: 'warning' },
+  rejected: { label: translate("Отклонена"), tone: 'destructive' },
+  cancelled: { label: translate("Отменена"), tone: 'muted' },
+  expired: { label: translate("Истекла"), tone: 'muted' },
+  signing: { label: translate("Сбор подписей"), tone: 'accent' },
+  broadcast: { label: translate("Отправлена"), tone: 'info' },
+  confirmed: { label: translate("Подтверждена"), tone: 'success' },
+  failed: { label: translate("Не удалась"), tone: 'destructive' },
 }
 
 export const FUND_STATUS_META: Record<FundStatus, StatusMeta> = {
-  keygen: { label: 'Создание ключа', tone: 'accent' },
-  active: { label: 'Активен', tone: 'success' },
-  closing: { label: 'Закрывается', tone: 'warning' },
-  closed: { label: 'Закрыт', tone: 'muted' },
+  keygen: { label: translate("Создание ключа"), tone: 'accent' },
+  active: { label: translate("Активен"), tone: 'success' },
+  closing: { label: translate("Закрывается"), tone: 'warning' },
+  closed: { label: translate("Закрыт"), tone: 'muted' },
 }
 
 /** Почему адрес пополнения недоступен: пополнять можно только действующий фонд. */
 export const DEPOSIT_BLOCKED_TEXT: Partial<Record<FundStatus, string>> = {
-  keygen: 'Адрес появится после создания ключа: пройдите церемонию на экране фонда.',
-  closing: 'Фонд закрывается и больше не принимает пополнения.',
-  closed: 'Фонд закрыт и не принимает пополнения.',
+  keygen: translate("Адрес появится после создания ключа: пройдите церемонию на экране фонда."),
+  closing: translate("Фонд закрывается и больше не принимает пополнения."),
+  closed: translate("Фонд закрыт и не принимает пополнения."),
 }
 
 export const FUND_TYPE_META: Record<FundType, StatusMeta> = {
-  permanent: { label: 'Постоянный', tone: 'muted' },
-  temporary: { label: 'Временный', tone: 'muted' },
-  family: { label: 'Семейный', tone: 'muted' },
+  permanent: { label: translate("Постоянный"), tone: 'muted' },
+  temporary: { label: translate("Временный"), tone: 'muted' },
+  family: { label: translate("Семейный"), tone: 'muted' },
 }
 
 export const KEYGEN_STATUS_META: Record<KeygenStatus, StatusMeta> = {
-  round1: { label: 'Раунд 1', tone: 'info' },
-  round2: { label: 'Раунд 2', tone: 'info' },
-  finalizing: { label: 'Финализация', tone: 'info' },
-  registering_wallet: { label: 'Регистрация кошелька', tone: 'accent' },
-  completed: { label: 'Ключ создан', tone: 'success' },
-  failed: { label: 'Не удалась', tone: 'destructive' },
-  expired: { label: 'Истекла', tone: 'muted' },
+  round1: { label: translate("Раунд 1"), tone: 'info' },
+  round2: { label: translate("Раунд 2"), tone: 'info' },
+  finalizing: { label: translate("Финализация"), tone: 'info' },
+  registering_wallet: { label: translate("Регистрация кошелька"), tone: 'accent' },
+  completed: { label: translate("Ключ создан"), tone: 'success' },
+  failed: { label: translate("Не удалась"), tone: 'destructive' },
+  expired: { label: translate("Истекла"), tone: 'muted' },
 }
 
 export const SIGNING_STATUS_META: Record<SigningStatus, StatusMeta> = {
-  collecting_commitments: { label: 'Сбор commitments', tone: 'info' },
-  preparing_package: { label: 'Подготовка пакета', tone: 'info' },
-  collecting_shares: { label: 'Сбор подписей', tone: 'info' },
-  broadcasting: { label: 'Отправка', tone: 'accent' },
-  broadcast: { label: 'Отправлена', tone: 'success' },
-  expired: { label: 'Истекла', tone: 'warning' },
-  failed: { label: 'Не удалась', tone: 'destructive' },
+  collecting_commitments: { label: translate("Сбор commitments"), tone: 'info' },
+  preparing_package: { label: translate("Подготовка пакета"), tone: 'info' },
+  collecting_shares: { label: translate("Сбор подписей"), tone: 'info' },
+  broadcasting: { label: translate("Отправка"), tone: 'accent' },
+  broadcast: { label: translate("Отправлена"), tone: 'success' },
+  expired: { label: translate("Истекла"), tone: 'warning' },
+  failed: { label: translate("Не удалась"), tone: 'destructive' },
 }
 
 export const ROLE_META: Record<Role, { label: string }> = {
-  owner: { label: 'Владелец' },
-  admin: { label: 'Админ' },
-  member: { label: 'Участник' },
-  restricted: { label: 'Ограниченный' },
+  owner: { label: translate("Владелец") },
+  admin: { label: translate("Админ") },
+  member: { label: translate("Участник") },
+  restricted: { label: translate("Ограниченный") },
 }
 
 export const VOTE_DECISION_META: Record<VoteDecision, { label: string; tone: Tone }> = {
-  approve: { label: 'За', tone: 'success' },
-  reject: { label: 'Против', tone: 'destructive' },
+  approve: { label: translate("За"), tone: 'success' },
+  reject: { label: translate("Против"), tone: 'destructive' },
 }
 
 export type ProposalKind = components['schemas']['ProposalKind']
 export type PotDirection = components['schemas']['PotDirection']
 
 export const PROPOSAL_KIND_META: Record<ProposalKind, { label: string }> = {
-  spend: { label: 'Расход' },
-  pot_transfer: { label: 'Перевод в копилку' },
-  loan: { label: 'Заём' },
-  reimbursement: { label: 'Возмещение' },
-  loan_writeoff: { label: 'Списание долга' },
-  closing: { label: 'Выплата при закрытии' },
+  spend: { label: translate("Расход") },
+  pot_transfer: { label: translate("Перевод в копилку") },
+  loan: { label: translate("Заём") },
+  reimbursement: { label: translate("Возмещение") },
+  loan_writeoff: { label: translate("Списание долга") },
+  closing: { label: translate("Выплата при закрытии") },
 }
 
 export const POT_DIRECTION_META: Record<PotDirection, { label: string }> = {
-  to_pot: { label: 'В копилку' },
-  from_pot: { label: 'Из копилки' },
+  to_pot: { label: translate("В копилку") },
+  from_pot: { label: translate("Из копилки") },
 }
 
 export type PotStatus = components['schemas']['Pot']['status']
@@ -102,18 +103,18 @@ export type LoanStatus = components['schemas']['Loan']['status']
 export type GuaranteeStatus = components['schemas']['LoanGuarantee']['status']
 
 export const POT_STATUS_META: Record<PotStatus, StatusMeta> = {
-  active: { label: 'Активна', tone: 'success' },
-  closed: { label: 'Закрыта', tone: 'muted' },
+  active: { label: translate("Активна"), tone: 'success' },
+  closed: { label: translate("Закрыта"), tone: 'muted' },
 }
 
 export const LOAN_STATUS_META: Record<LoanStatus, StatusMeta> = {
-  active: { label: 'Действует', tone: 'info' },
-  repaid: { label: 'Возвращён', tone: 'success' },
-  written_off: { label: 'Списан', tone: 'muted' },
+  active: { label: translate("Действует"), tone: 'info' },
+  repaid: { label: translate("Возвращён"), tone: 'success' },
+  written_off: { label: translate("Списан"), tone: 'muted' },
 }
 
 export const GUARANTEE_STATUS_META: Record<GuaranteeStatus, StatusMeta> = {
-  active: { label: 'Действует', tone: 'info' },
-  released: { label: 'Снята', tone: 'success' },
-  called: { label: 'Покрыла долг', tone: 'warning' },
+  active: { label: translate("Действует"), tone: 'info' },
+  released: { label: translate("Снята"), tone: 'success' },
+  called: { label: translate("Покрыла долг"), tone: 'warning' },
 }

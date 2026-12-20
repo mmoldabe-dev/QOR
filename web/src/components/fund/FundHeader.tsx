@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronDown } from 'lucide-react'
@@ -6,8 +7,8 @@ import { formatDateShort } from '../../lib/dates'
 import { pluralMembers } from '../../lib/plural'
 import { FundAvatar } from './FundAvatar'
 
-const TYPE_SUBTITLE = { permanent: 'Общий фонд', temporary: 'Временный фонд', family: 'Семейный фонд' } as const
-const STATUS_SUBTITLE = { keygen: 'Ожидает создания ключа', closing: 'Фонд закрывается', closed: 'Фонд закрыт' } as const
+const TYPE_SUBTITLE = { permanent: translate("Общий фонд"), temporary: translate("Временный фонд"), family: translate("Семейный фонд") } as const
+const STATUS_SUBTITLE = { keygen: translate("Ожидает создания ключа"), closing: translate("Фонд закрывается"), closed: translate("Фонд закрыт") } as const
 
 /** Шапка фонда из макетов: аватар, название со стрелкой (к списку фондов), подпись. */
 export function FundHeader({ fundId, heading = 'h2' }: { fundId: string; heading?: 'h1' | 'h2' }) {
@@ -19,13 +20,13 @@ export function FundHeader({ fundId, heading = 'h2' }: { fundId: string; heading
   const subtitle =
     fund.status !== 'active'
       ? STATUS_SUBTITLE[fund.status]
-      : `${TYPE_SUBTITLE[fund.type]}${fund.ends_at ? ` · до ${formatDateShort(fund.ends_at).replace('.', '')}` : ''} · ${count ?? '…'} ${pluralMembers(count ?? 0)}`
+      : `${TYPE_SUBTITLE[fund.type]}${fund.ends_at ? translate(" · до {0}", formatDateShort(fund.ends_at).replace('.', '')) : ''} · ${count ?? '…'} ${pluralMembers(count ?? 0)}`
   const Heading = heading
   return (
     <header className="mb-3.5 md:mb-6">
       <Link
         to="/funds"
-        aria-label={`${fund.name}: к списку фондов`}
+        aria-label={translate("{0}: к списку фондов", fund.name)}
         className="flex items-center gap-3.5 rounded-[22px] outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring md:gap-4"
       >
         <FundAvatar type={fund.type} className="size-[76px] rounded-[22px] md:size-[72px] md:rounded-[20px]" />

@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useKztRate } from '../lib/use-kzt-rate'
 import { useQuery } from '@tanstack/react-query'
 import { BellRing, Clock3, PlusCircle, Receipt } from 'lucide-react'
@@ -35,18 +36,15 @@ export function NotificationsPage() {
   return (
     <div className="stagger">
       <div className="mb-6">
-        <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Уведомления</h1>
-        <p className="mut mt-1.5 text-[15px]">Что произошло в ваших фондах</p>
+        <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">{translate("Уведомления")}</h1>
+        <p className="mut mt-1.5 text-[15px]">{translate("Что произошло в ваших фондах")}</p>
       </div>
 
       <div className="card enter-fade max-w-[860px] overflow-hidden !p-[12px_16px_4px]">
         <div className="row flex-wrap justify-between px-3 pb-3 pt-2">
           <div className="flex gap-2">
-            <span className="inline-flex h-[38px] items-center rounded-full bg-[#14231C] px-4 text-[14px] font-bold text-white">
-              Все
-            </span>
-            <span className="inline-flex h-[38px] items-center rounded-full border border-[#CFD9D2] bg-white px-4 text-[14px] font-bold text-[#14231C]">
-              Непрочитанные · <Pulse value={events.length}>{events.length}</Pulse>
+            <span className="inline-flex h-[38px] items-center rounded-full bg-[#14231C] px-4 text-[14px] font-bold text-white">{translate("Все")}</span>
+            <span className="inline-flex h-[38px] items-center rounded-full border border-[#CFD9D2] bg-white px-4 text-[14px] font-bold text-[#14231C]">{translate("Непрочитанные · ")}<Pulse value={events.length}>{events.length}</Pulse>
             </span>
           </div>
           {events.length > 0 && (
@@ -54,22 +52,18 @@ export function NotificationsPage() {
               type="button"
               onClick={() => eventFeed.clear()}
               className="lnk"
-            >
-              Отметить всё прочитанным
-            </button>
+            >{translate("Отметить всё прочитанным")}</button>
           )}
         </div>
         {events.length === 0 && (
-          <p className="py-4 text-sm text-muted-foreground">
-            Пока тихо. Голоса, пополнения и статусы транзакций появятся здесь в реальном времени.
-          </p>
+          <p className="py-4 text-sm text-muted-foreground">{translate("Пока тихо. Голоса, пополнения и статусы транзакций появятся здесь в реальном времени.")}</p>
         )}
         {rows.map(({ item: event, key, exiting }) => {
           const icon = iconFor(event.type)
           return (
             <ExitItem key={key} exiting={exiting} className={cn(fresh.has(event.id) && 'enter')}>
             <div className={cn('row sep flex-wrap gap-[14px] rounded-xl bg-[#F7FBF8] p-4', fresh.has(event.id) && 'flash')}>
-              <span className="size-2.5 flex-none rounded-full bg-[#D92D20]" role="img" aria-label="Не прочитано" />
+              <span className="size-2.5 flex-none rounded-full bg-[#D92D20]" role="img" aria-label={translate("Не прочитано")} />
               <div className="ic" style={{ background: icon.bg, color: icon.color }}>
                 {icon.icon}
               </div>

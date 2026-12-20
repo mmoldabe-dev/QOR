@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -48,28 +49,21 @@ export function AcceptInvitePage() {
               </svg>
             </span>
           </div>
-          <p className="mut mt-[22px] text-[15px]">Вас приглашают в общий фонд</p>
-          <h1 className="mt-1.5 text-[30px] font-extrabold tracking-[-0.02em]">Приглашение в фонд</h1>
+          <p className="mut mt-[22px] text-[15px]">{translate("Вас приглашают в общий фонд")}</p>
+          <h1 className="mt-1.5 text-[30px] font-extrabold tracking-[-0.02em]">{translate("Приглашение в фонд")}</h1>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <span className="pill">Роль: участник</span>
-            <span className="pill bg-[#EEF2EF] text-[#3A4A41]">Одноразовая ссылка</span>
+            <span className="pill">{translate("Роль: участник")}</span>
+            <span className="pill bg-[#EEF2EF] text-[#3A4A41]">{translate("Одноразовая ссылка")}</span>
           </div>
-          <p className="mut mt-5 text-[14px] leading-[1.55]">
-            После принятия вы сможете смотреть баланс, голосовать за расходы и создавать заявки.
-            Чтобы стать подписантом, нужно пройти церемонию создания ключа.
-          </p>
+          <p className="mut mt-5 text-[14px] leading-[1.55]">{translate("После принятия вы сможете смотреть баланс, голосовать за расходы и создавать заявки. Чтобы стать подписантом, нужно пройти церемонию создания ключа.")}</p>
           <button
             type="button"
             onClick={() => mutation.mutate(token)}
             disabled={mutation.isPending || !token}
             className="btn btn-bg mt-[26px] w-full !min-h-[52px]"
           >
-            {mutation.isPending && <Spinner />}
-            Принять приглашение
-          </button>
-          <Link to="/" className="btn btn-bo mt-2.5 w-full !min-h-[52px]">
-            Не сейчас
-          </Link>
+            {mutation.isPending && <Spinner />}{translate("Принять приглашение")}</button>
+          <Link to="/" className="btn btn-bo mt-2.5 w-full !min-h-[52px]">{translate("Не сейчас")}</Link>
           {mutation.isError && (
             <Alert variant="destructive" className="mt-4">
               {mutation.error instanceof ApiError && (mutation.error.status === 404 || mutation.error.status === 410)
@@ -77,7 +71,7 @@ export function AcceptInvitePage() {
                 : errorText(mutation.error)}
             </Alert>
           )}
-          {!token && <p className="mut mt-4 text-[13px]">Ссылка неполная: в адресе нет токена приглашения.</p>}
+          {!token && <p className="mut mt-4 text-[13px]">{translate("Ссылка неполная: в адресе нет токена приглашения.")}</p>}
         </div>
       </div>
     </div>

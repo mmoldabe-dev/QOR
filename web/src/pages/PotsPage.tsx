@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { ChevronRight, PiggyBank, Plus } from 'lucide-react'
@@ -38,16 +39,15 @@ function PotCard({ fundId, pot, fresh }: { fundId: string; pot: Pot; fresh: bool
       </div>
       {pot.target_zat ? (
         <div className="mt-4">
-          <ProgressBar part={pot.balance_zat} total={pot.target_zat} label={`Накоплено ${formatBps(shareBps(pot.balance_zat, pot.target_zat))} цели`} tone={closed ? 'gray' : 'green'} />
+          <ProgressBar part={pot.balance_zat} total={pot.target_zat} label={translate("Накоплено {0} цели", formatBps(shareBps(pot.balance_zat, pot.target_zat)))} tone={closed ? 'gray' : 'green'} />
           <div className="mut mt-2 flex flex-wrap justify-between gap-x-3 text-[13px]">
-            <span>
-              Цель <Amount fiat="inline" zat={pot.target_zat} size="sm" />
+            <span>{translate("Цель ")}<Amount fiat="inline" zat={pot.target_zat} size="sm" />
             </span>
             <b className="text-[#14231C]">{formatBps(shareBps(pot.balance_zat, pot.target_zat))}</b>
           </div>
         </div>
       ) : (
-        <p className="mut mt-3 text-[13px]">Цель не задана</p>
+        <p className="mut mt-3 text-[13px]">{translate("Цель не задана")}</p>
       )}
     </Link>
   )
@@ -68,20 +68,18 @@ export function PotsPage() {
   return (
     <div className="stagger">
       <PageHeader
-        title="Копилки"
-        subtitle="Деньги внутри фонда, отложенные на отдельную цель"
+        title={translate("Копилки")}
+        subtitle={translate("Деньги внутри фонда, отложенные на отдельную цель")}
         actions={
           canCreate && (
             <button type="button" className="btn btn-bg" onClick={() => setCreating(true)}>
-              <Plus className="size-5" strokeWidth={2.2} />
-              Создать копилку
-            </button>
+              <Plus className="size-5" strokeWidth={2.2} />{translate("Создать копилку")}</button>
           )
         }
       />
       {fund && !canCreate && (
         <div className="mb-4">
-          <Note>{!fundActive ? 'Фонд не активен: новые копилки не создаются.' : 'Создавать копилки могут владелец и администраторы. Переносить деньги предлагают все участники заявкой.'}</Note>
+          <Note>{!fundActive ? translate("Фонд не активен: новые копилки не создаются.") : translate("Создавать копилки могут владелец и администраторы. Переносить деньги предлагают все участники заявкой.")}</Note>
         </div>
       )}
 
@@ -92,21 +90,18 @@ export function PotsPage() {
           {query.isSuccess && pots.length === 0 && (
             <EmptyState
               icon={<PiggyBank className="size-6" strokeWidth={1.8} />}
-              title="Копилок пока нет"
-              text="Копилка резервирует часть денег фонда под цель, например отпуск. Перенос денег в копилку и обратно решают голосованием."
+              title={translate("Копилок пока нет")}
+              text={translate("Копилка резервирует часть денег фонда под цель, например отпуск. Перенос денег в копилку и обратно решают голосованием.")}
               action={
                 canCreate && (
-                  <button type="button" className="btn btn-bg" onClick={() => setCreating(true)}>
-                    Создать копилку
-                  </button>
+                  <button type="button" className="btn btn-bg" onClick={() => setCreating(true)}>{translate("Создать копилку")}</button>
                 )
               }
             />
           )}
           {pots.length > 0 && (
             <>
-              <p className="mut mb-3 text-sm">
-                Всего в активных копилках: <Amount fiat="inline" zat={sumZat(active.map((p) => p.balance_zat))} size="md" className="font-extrabold text-[#14231C]" />
+              <p className="mut mb-3 text-sm">{translate("Всего в активных копилках: ")}<Amount fiat="inline" zat={sumZat(active.map((p) => p.balance_zat))} size="md" className="font-extrabold text-[#14231C]" />
               </p>
               <div className="stagger grid gap-4 md:grid-cols-2">
                 {active.map((p) => (
@@ -115,7 +110,7 @@ export function PotsPage() {
               </div>
               {closedPots.length > 0 && (
                 <>
-                  <h2 className="mb-3 mt-8 text-base font-extrabold text-[#5B6B62]">Закрытые</h2>
+                  <h2 className="mb-3 mt-8 text-base font-extrabold text-[#5B6B62]">{translate("Закрытые")}</h2>
                   <div className="stagger grid gap-4 md:grid-cols-2">
                     {closedPots.map((p) => (
                       <PotCard key={p.id} fundId={fundId} pot={p} fresh={fresh.has(p.id)} />
@@ -128,9 +123,7 @@ export function PotsPage() {
           {query.hasNextPage && (
             <div className="mt-4 text-center">
               <button type="button" className="btn btn-bo" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-                {query.isFetchingNextPage && <Spinner />}
-                Показать ещё
-              </button>
+                {query.isFetchingNextPage && <Spinner />}{translate("Показать ещё")}</button>
             </div>
           )}
           </>

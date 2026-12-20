@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ScrollText, ShieldCheck, ShieldX } from 'lucide-react'
 import { fundOptions, verifyAudit, type AuditVerification } from '../../api/queries'
@@ -24,29 +25,27 @@ export function AuditCard({ fundId }: { fundId: string }) {
           {broken ? <ShieldX className="size-6" strokeWidth={1.8} aria-hidden /> : result ? <ShieldCheck className="size-6" strokeWidth={1.8} aria-hidden /> : <ScrollText className="size-6" strokeWidth={1.8} aria-hidden />}
         </Swap>
         <div>
-          <h2 className="text-[17px] font-extrabold">{broken ? 'Журнал нарушен' : result ? 'Журнал в порядке' : 'Журнал действий'}</h2>
-          <p className="mut mt-0.5 text-[13px]">{result ? 'Проверено только что' : 'Проверка ещё не запускалась'}</p>
+          <h2 className="text-[17px] font-extrabold">{broken ? translate("Журнал нарушен") : result ? translate("Журнал в порядке") : translate("Журнал действий")}</h2>
+          <p className="mut mt-0.5 text-[13px]">{result ? translate("Проверено только что") : translate("Проверка ещё не запускалась")}</p>
         </div>
       </div>
       {result && (
         <div className="row enter mt-[18px] justify-between text-[15px]">
-          <span className="mut">{broken ? 'Первая нарушенная запись' : 'Записей в цепочке'}</span>
+          <span className="mut">{broken ? translate("Первая нарушенная запись") : translate("Записей в цепочке")}</span>
           <b>{broken ? `№ ${result.broken_seq ?? '—'}` : result.entries}</b>
         </div>
       )}
-      <p className="mut mt-3 text-[13px] leading-[1.55]">
-        Каждая запись связана с предыдущей хешем. Если кто-то изменит или удалит запись, проверка покажет номер первой нарушенной.
-      </p>
+      <p className="mut mt-3 text-[13px] leading-[1.55]">{translate("Каждая запись связана с предыдущей хешем. Если кто-то изменит или удалит запись, проверка покажет номер первой нарушенной.")}</p>
       <button type="button" className="btn btn-bo mt-4 min-h-[46px] w-full" onClick={() => mutation.mutate()} disabled={mutation.isPending || !canVerify}>
         <ShieldCheck className="size-[18px]" strokeWidth={1.8} aria-hidden />
-        {mutation.isPending ? 'Проверяем…' : result ? 'Проверить заново' : 'Проверить'}
+        {mutation.isPending ? translate("Проверяем…") : result ? translate("Проверить заново") : translate("Проверить")}
       </button>
       {mutation.isError && (
         <p role="alert" className="shake mt-2.5 text-[13px] font-medium text-destructive">
           {errorText(mutation.error)}
         </p>
       )}
-      <p className="mut mt-2.5 text-xs">Доступно владельцу и администраторам</p>
+      <p className="mut mt-2.5 text-xs">{translate("Доступно владельцу и администраторам")}</p>
     </section>
   )
 }
