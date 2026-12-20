@@ -398,7 +398,7 @@ test.describe('чат', () => {
     const b = bek.page
     await a.goto(`/funds/${fundId}/chat`)
     await b.goto(`/funds/${fundId}/chat`)
-    await expect(a.getByText('Здесь пока тихо')).toBeVisible()
+    await expect(a.getByText('Пока нет сообщений')).toBeVisible()
 
     // Медленный ответ сервера: сообщение сразу в ленте, помечено «Отправляется…»
     await a.route('**/chat/messages', async (route) => {
