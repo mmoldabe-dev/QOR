@@ -4,6 +4,7 @@ import { Check, Clock3 } from 'lucide-react'
 import { fundsOptions, meOptions } from '../api/queries'
 import { KeyShareWarning } from '../components/keys/KeyShareWarning'
 import { KeyShareActions, useFreshKeyShareStatus } from '../components/keys/KeyShare'
+import { RecoveryKeyShareActions } from '../components/keys/RecoveryKeyShareActions'
 import { Avatar } from '../lib/avatars'
 import { useLogout } from '../components/layout/shells'
 import { Skeleton } from '../components/ui/feedback'
@@ -90,7 +91,7 @@ export function ProfilePage() {
           <KeyShareWarning className="mt-3" />
           <div className="mt-2">
             {(fundsQuery.data?.items ?? []).map((fund) => (
-              <KeyFundRow key={fund.id} fundId={fund.id} name={fund.name} />
+              <KeyFundRow key={fund.id} fundId={fund.id} userId={me.id} name={fund.name} />
             ))}
             {(fundsQuery.data?.items.length ?? 0) === 0 && <p className="py-3 text-sm text-muted-foreground">Фондов пока нет.</p>}
           </div>
@@ -132,7 +133,7 @@ export function ProfilePage() {
   )
 }
 
-function KeyFundRow({ fundId, name }: { fundId: string; name: string }) {
+function KeyFundRow({ fundId, userId, name }: { fundId: string; userId: string; name: string }) {
   const status = useFreshKeyShareStatus(fundId)
   return (
     <div className="row sep flex-wrap justify-between py-[14px]">
@@ -149,6 +150,7 @@ function KeyFundRow({ fundId, name }: { fundId: string; name: string }) {
         </Swap>
       )}
       <KeyShareActions fundId={fundId} />
+      <RecoveryKeyShareActions fundId={fundId} userId={userId} unlocked={status === 'unlocked'} />
     </div>
   )
 }

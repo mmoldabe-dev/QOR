@@ -1,0 +1,33 @@
+services:
+  zcash:
+    build:
+      context: .
+      dockerfile: zcash-svc/Dockerfile
+    environment:
+      ZCASH_NETWORK: testnet
+      ZCASH_LIGHTWALLETD_URL: ${ZCASH_LIGHTWALLETD_URL:-https://testnet.zec.rocks:443}
+    volumes:
+      - zcash-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9102/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  api:
+    environment:
+      ZCASH_SVC_ADDR: zcash:50051
+      ZCASH_SVC_TLS: "false"
+    depends_on:
+      zcash:
+        condition: service_healthy
+
+  web:
+    build:
+      target: testnet
+    environment:
+      VITE_SIGNER_MODE: ""
+
+volumes:
+  zcash-data:

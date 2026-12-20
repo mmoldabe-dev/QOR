@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { saveKeyShare, unlockKeyShare, lockKeyShare, getUnlockedShare, getKeyShareOrDemo, exportBackup, importBackup, putNonces, takeNonces, keyShareStatus, clearAllForTests, downloadBackup, type Envelope } from './vault'
+import { saveKeyShare, unlockKeyShare, lockKeyShare, getUnlockedShare, getKeyShareOrDemo, exportBackup, importBackup, createRecoveryBackup, restoreRecoveryBackup, putNonces, takeNonces, keyShareStatus, clearAllForTests, downloadBackup, type Envelope } from './vault'
 
 // jsdom не имеет IndexedDB — включаем fake-indexeddb до импортов vault
 beforeEach(async () => {
@@ -57,14 +57,14 @@ describe('хранилище доли ключа', () => {
   })
 
   it('getKeyShareOrDemo: нет доли — эфемерная демо-доля; есть и заблокирована — ошибка', async () => {
-    const demo = await getKeyShareOrDemo('fund-1')
+    const demo = await getKeyShareOrDemo('fund-1', true)
     expect(demo.length).toBe(32)
 
     await saveKeyShare('fund-1', new Uint8Array(32), 'пароль-минимум-12')
-    await expect(getKeyShareOrDemo('fund-1')).rejects.toThrow('заблокирована')
+    await expect(getKeyShareOrDemo('fund-1', true)).rejects.toThrow('заблокирована')
 
     await unlockKeyShare('fund-1', 'пароль-минимум-12')
-    const share = await getKeyShareOrDemo('fund-1')
+    const share = await getKeyShareOrDemo('fund-1', true)
     expect(share.length).toBe(32)
   })
 
@@ -93,6 +93,30 @@ describe('хранилище доли ключа', () => {
 
     // Повторное извлечение — null (нельзя подписать дважды одними nonces)
     expect(await takeNonces('fund-1', 'proposal-1', 1)).toBeNull()
+  })
+
+  it('комплект восстановления переносит долю на новое устройство с новым паролем', async () => {
+    const oldPassword = 'старый-пароль-123'
+    const newPassword = 'новый-пароль-456'
+    const share = new Uint8Array([21, 37, 81])
+    await saveKeyShare('fund-1', share, oldPassword)
+    await unlockKeyShare('fund-1', oldPassword)
+    const { code, json } = await createRecoveryBackup('fund-1', 'user-1')
+    expect(code).toMatch(/^[A-Za-z0-9_-]{32}$/)
+    expect(json).not.toContain(code)
+
+    await expect(restoreRecoveryBackup('fund-1', 'user-2', json, code, newPassword))
+      .rejects.toThrow('другого фонда или аккаунта')
+    await expect(restoreRecoveryBackup('fund-1', 'user-1', json, 'неверный-код', newPassword))
+      .rejects.toThrow('Проверьте код и файл')
+    expect(getUnlockedShare('fund-1')).toEqual(share)
+
+    await clearAllForTests()
+    await restoreRecoveryBackup('fund-1', 'user-1', json, code, newPassword)
+    expect(keyShareStatus('fund-1')).toBe('locked')
+    await expect(unlockKeyShare('fund-1', oldPassword)).rejects.toThrow('неверный пароль')
+    await unlockKeyShare('fund-1', newPassword)
+    expect(getUnlockedShare('fund-1')).toEqual(share)
   })
 
   it('nonces в демо-режиме живут в памяти вкладки', async () => {

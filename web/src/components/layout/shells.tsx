@@ -10,6 +10,7 @@ import { startFundSocket, stopFundSocket } from '../../app/fund-socket'
 import { useFeedCount } from '../../lib/ws/feed'
 import { useTotalChatUnread } from '../../lib/chat-unread'
 import { rememberFundId } from '../../lib/last-fund'
+import { clearSigningSession } from '../../lib/keys/session'
 import { ChatDrawer } from '../chat/ChatDrawer'
 import { cn } from '../../lib/utils'
 import { primaryFund } from '../../lib/primary-fund'
@@ -262,6 +263,7 @@ export function useLogout(): () => void {
     mutationFn: logout,
     onSuccess: () => {
       stopFundSocket()
+      clearSigningSession()
       queryClient.clear()
       void navigate({ to: '/login' })
     },
