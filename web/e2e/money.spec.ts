@@ -125,7 +125,7 @@ test('временный фонд: копилки, займы, вклады, з�
   }
   await expect(owner.page.getByText('Ключ создан, фонд активен')).toBeVisible({ timeout: 60_000 })
 
-  // Навигация по разделам видна на экране фонда, «Закрытие» только у временного
+  // Навигация по разделам фонда.
   await owner.page.goto(`/funds/${fundId}`)
   const nav = owner.page.getByRole('navigation', { name: 'Разделы фонда' })
   for (const label of ['Обзор', 'Заявки', 'Копилки', 'Займы', 'Вклады', 'Закрытие', 'Участники', 'Пополнить', 'История']) {
@@ -271,7 +271,7 @@ test('временный фонд: копилки, займы, вклады, з�
   await shot(owner.page, '09-closing-active')
   for (const person of everyone) {
     await person.page.goto(`/funds/${fundId}/closing`)
-    await expect(person.page.getByText('Адрес выплаты ещё не задан')).toBeVisible()
+    await expect(person.page.getByText('Если у вас есть чистый вклад, укажите адрес до создания заявки на выплату.')).toBeVisible()
     await person.page.locator('#payout-input').fill(`utest1qorpayout${person.name === 'Алия' ? 'owner' : person.name === 'Бек' ? 'bek' : 'vera'}0123456789abcdefghijklmnopqrstuvwxyz`)
     await person.page.getByRole('button', { name: 'Сохранить' }).click()
     await expect(person.page.getByTestId('payout-address')).toBeVisible({ timeout: 15_000 })

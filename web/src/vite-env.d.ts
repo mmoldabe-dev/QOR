@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_BACKEND_URL?: string
   /** 1 — включить моки MSW в dev (по умолчанию настоящий бэкенд через прокси) */
   readonly VITE_ENABLE_MSW?: string
+  /** Явный режим заглушки для локального FakePaymentProvider. */
+  readonly VITE_SIGNER_MODE?: 'stub'
 }
 
 interface ImportMeta {

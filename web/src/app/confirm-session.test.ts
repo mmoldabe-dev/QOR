@@ -5,8 +5,8 @@ import { confirmSession } from './confirm-session'
 import { queryClient } from './query-client'
 
 vi.mock('./fund-socket', () => ({ stopFundSocket: vi.fn() }))
-vi.mock('../api/queries', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../api/queries')>(),
+vi.mock(import('../api/queries'), async (importOriginal) => ({
+  ...await importOriginal(),
   fetchCurrentUser: vi.fn(),
 }))
 

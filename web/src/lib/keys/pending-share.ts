@@ -19,3 +19,7 @@ export function setPendingShare(sessionId: string, signatureShare: string, idemp
 export function settlePendingShare(sessionId: string, error?: unknown): void {
   if (error === undefined || error instanceof ApiError) pending.delete(sessionId)
 }
+
+export function clearPendingShares(): void {
+  pending.clear()
+}

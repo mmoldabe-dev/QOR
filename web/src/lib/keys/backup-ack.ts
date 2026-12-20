@@ -16,3 +16,11 @@ export function acknowledgeBackup(fundId: string): void {
     // без хранилища подтверждение просто спросят снова
   }
 }
+
+export function clearBackupAcknowledgement(fundId: string): void {
+  try {
+    localStorage.removeItem(key(fundId))
+  } catch {
+    // Без хранилища подтверждение живёт до закрытия формы.
+  }
+}

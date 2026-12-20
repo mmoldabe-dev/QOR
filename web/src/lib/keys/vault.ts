@@ -161,7 +161,8 @@ async function encryptToEnvelope(fundId: string, password: string, plain: Uint8A
 }
 
 /** Расшифровка конверта (экспортирована для проверки AAD в тестах). */
-export async function decryptEnvelope(fundId: string, password: string, envelopeJson: string): Promise<Uint8Array> {  const envelope = JSON.parse(envelopeJson) as Envelope
+export async function decryptEnvelope(fundId: string, password: string, envelopeJson: string): Promise<Uint8Array> {
+  const envelope = JSON.parse(envelopeJson) as Envelope
   if (envelope.v !== 1 || envelope.fundId !== fundId) {
     throw new VaultError('Конверт ключа не совпадает с фондом')
   }
@@ -211,6 +212,7 @@ export async function unlockKeyShare(fundId: string, password: string): Promise<
   const record = (await database.get(SHARES, fundId)) as ShareRecord | undefined
   if (!record) throw new VaultError('Доля ключа ещё не сохранена в этом браузере')
   const share = await decryptEnvelope(fundId, password, record.envelope)
+  unlocked.get(fundId)?.fill(0)
   unlocked.set(fundId, share)
   setStatus(fundId, 'unlocked')
 }
@@ -230,14 +232,17 @@ export function getUnlockedShare(fundId: string): Uint8Array | null {
 
 /**
  * Доля для криптографии. Если доля сохранена, но заблокирована — ошибка (нужно разлокить).
- * Если доли нет вовсе — эфемерная демо-доля в памяти этой вкладки (до церемонии DKG).
+ * В режиме демо при отсутствии доли возвращается эфемерная заглушка.
  */
-export async function getKeyShareOrDemo(fundId: string): Promise<Uint8Array> {
+export async function getKeyShareOrDemo(fundId: string, allowDemo: boolean): Promise<Uint8Array> {
   const share = unlocked.get(fundId)
   if (share) return share
   const stored = (await (await db()).get(SHARES, fundId)) as ShareRecord | undefined
   if (stored) {
     throw new VaultError('Доля ключа сохранена, но заблокирована. Разблокируйте её на экране фонда.')
+  }
+  if (!allowDemo) {
+    throw new VaultError('На этом устройстве нет доли ключа. Импортируйте резервную копию в профиле.')
   }
   const demo = new Uint8Array(32)
   crypto.getRandomValues(demo)
@@ -271,13 +276,69 @@ export async function exportBackup(fundId: string, fundName?: string): Promise<s
 /** Скачивание бэкапа файлом. */
 export async function downloadBackup(fundId: string, fundName?: string): Promise<void> {
   const json = await exportBackup(fundId, fundName)
+  downloadJson(json, `qor-key-backup-${fundId}.json`)
+}
+
+function downloadJson(json: string, filename: string): void {
   const blob = new Blob([json], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `qor-key-backup-${fundId}.json`
+  anchor.download = filename
   anchor.click()
   URL.revokeObjectURL(url)
+}
+
+const recoveryScope = (fundId: string, userId: string) => `recovery:${fundId}:${userId}`
+const RECOVERY_KIND = 'qor-key-share-recovery-v1'
+export const MAX_RECOVERY_BYTES = 64 * 1024
+
+/** Создаёт отдельную копию для офлайн-кода. Пароль основной копии не нужен. */
+export async function createRecoveryBackup(fundId: string, userId: string): Promise<{ code: string; json: string }> {
+  const share = getUnlockedShare(fundId)?.slice()
+  if (!share) throw new VaultError('Сначала разблокируйте долю ключа')
+  try {
+    const code = toBase64(crypto.getRandomValues(new Uint8Array(24))).replaceAll('+', '-').replaceAll('/', '_')
+    const envelope = await encryptToEnvelope(recoveryScope(fundId, userId), code, share)
+    return { code, json: JSON.stringify({ kind: RECOVERY_KIND, fundId, userId, envelope }) }
+  } finally {
+    share.fill(0)
+  }
+}
+
+export async function downloadRecoveryBackup(fundId: string, userId: string): Promise<string> {
+  const { code, json } = await createRecoveryBackup(fundId, userId)
+  downloadJson(json, `qor-key-recovery-${fundId}.json`)
+  return code
+}
+
+/** Сначала проверяет комплект, затем заменяет локальную копию и закрывает старую сессию. */
+export async function restoreRecoveryBackup(fundId: string, userId: string, json: string, code: string, password: string): Promise<void> {
+  if (json.length > MAX_RECOVERY_BYTES) throw new VaultError('Файл восстановления слишком большой')
+  let backup: { kind?: unknown; fundId?: unknown; userId?: unknown; envelope?: unknown } | null
+  try {
+    backup = JSON.parse(json) as typeof backup
+  } catch {
+    throw new VaultError('Файл восстановления не читается')
+  }
+  if (!backup || backup.kind !== RECOVERY_KIND || typeof backup.envelope !== 'string') {
+    throw new VaultError('Это не файл восстановления QOR')
+  }
+  if (backup.fundId !== fundId || backup.userId !== userId) {
+    throw new VaultError('Комплект создан для другого фонда или аккаунта')
+  }
+  let share: Uint8Array
+  try {
+    share = await decryptEnvelope(recoveryScope(fundId, userId), code, backup.envelope)
+  } catch {
+    throw new VaultError('Проверьте код и файл восстановления')
+  }
+  try {
+    await saveKeyShare(fundId, share, password)
+    lockKeyShare(fundId)
+  } finally {
+    share.fill(0)
+  }
 }
 
 /** Импорт бэкапа: конверт кладётся в хранилище как есть (пароль тот же, что при экспорте). */
@@ -312,12 +373,19 @@ function nonceScope(fundId: string, proposalId: string, version: number): string
 // Демо-режим (доли ещё нет): nonces живут только в памяти вкладки
 const memoryNonces = new Map<string, Uint8Array>()
 
+export function clearUnlockedKeys(): void {
+  for (const fundId of unlocked.keys()) lockKeyShare(fundId)
+  for (const nonces of memoryNonces.values()) nonces.fill(0)
+  memoryNonces.clear()
+}
+
 /** Сохранить nonces от createCommitment. С разблокированной долей — зашифрованными в IndexedDB. */
 export async function putNonces(fundId: string, proposalId: string, version: number, nonces: Uint8Array): Promise<void> {
   const scope = nonceScope(fundId, proposalId, version)
   const share = unlocked.get(fundId)
   if (!share) {
-    memoryNonces.set(scope, nonces)
+    memoryNonces.get(scope)?.fill(0)
+    memoryNonces.set(scope, nonces.slice())
     return
   }
   const key = await deriveSessionKey(fundId, share)
@@ -380,8 +448,7 @@ export async function clearAllForTests(): Promise<void> {
   const database = await db()
   await database.clear(SHARES)
   await database.clear(NONCES)
-  unlocked.clear()
+  clearUnlockedKeys()
   statusCache.clear()
-  memoryNonces.clear()
   notify()
 }

@@ -1,12 +1,14 @@
 import { ApiError } from '../api/errors'
 import { fetchCurrentUser, meOptions } from '../api/queries'
 import type { components } from '../api/types.gen'
+import { clearSigningSession } from '../lib/keys/session'
 import { stopFundSocket } from './fund-socket'
 import { queryClient } from './query-client'
 
 /** Проверяет новую cookie до перехода и удаляет данные предыдущей сессии. */
 export async function confirmSession(user: components['schemas']['User']): Promise<void> {
   stopFundSocket()
+  clearSigningSession()
   await queryClient.cancelQueries()
   queryClient.removeQueries()
 

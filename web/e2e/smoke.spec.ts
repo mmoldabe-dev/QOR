@@ -75,6 +75,7 @@ test('занятый email остаётся уникальным после ре
   await page.goto('/register')
   await expect(page.getByRole('heading', { name: 'Регистрация' })).toBeVisible()
   const result = await page.evaluate(async () => {
+    const readUser = async (response: Response) => (await response.json()) as { id: string }
     const post = (url: string, body: Record<string, string>) => fetch('/api/v1/auth/' + url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' },
@@ -82,12 +83,12 @@ test('занятый email остаётся уникальным после ре
     })
     const first = { name: 'Алия', email: 'first@example.test', password: 'first-password' }
     const original = await post('register', first)
-    const originalUser = await original.json()
+    const originalUser = await readUser(original)
     const second = await post('register', { name: 'Бек', email: 'second@example.test', password: 'second-password' })
     const duplicate = await post('register', { ...first, email: '  FIRST@example.test  ', password: 'other-password' })
     const login = await post('login', { email: 'FIRST@example.test', password: first.password })
-    const loggedInUser = await login.json()
-    const activeUser = await fetch('/api/v1/me').then((response) => response.json())
+    const loggedInUser = await readUser(login)
+    const activeUser = await fetch('/api/v1/me').then(readUser)
     return {
       originalStatus: original.status,
       secondStatus: second.status,

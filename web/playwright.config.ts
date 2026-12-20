@@ -5,7 +5,9 @@ import { defineConfig, devices } from '@playwright/test'
 // E2E_BACKEND=1 — dev-сервер без моков, проксирует на E2E_BACKEND_URL (backend.spec.ts).
 const port = process.env['E2E_PORT'] ?? '5174'
 const realBackend = process.env['E2E_BACKEND'] === '1'
+const realSigner = process.env['E2E_SIGNER_WASM'] === '1'
 const backendUrl = process.env['E2E_BACKEND_URL'] ?? 'http://127.0.0.1:8080'
+const deployedUrl = process.env['E2E_BASE_URL']
 
 // Прежние сценарии идут с «уменьшить движение»: анимации не мешают селекторам и срокам ожидания.
 // motion.spec.ts проверяет движение само, поэтому работает в отдельном проекте без этой настройки.
@@ -17,13 +19,13 @@ export default defineConfig({
   retries: process.env['CI'] ? 2 : 0,
   reporter: 'list',
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: deployedUrl ?? `http://localhost:${port}`,
     trace: 'retain-on-failure',
     launchOptions: { executablePath: process.env['E2E_CHROMIUM_PATH'] },
   },
-  webServer: {
+  webServer: deployedUrl ? undefined : {
     command: `npm run dev -- --port ${port} --strictPort --bypass-lock`,
-    env: realBackend ? { VITE_BACKEND_URL: backendUrl } : { VITE_ENABLE_MSW: '1' },
+    env: realBackend ? { VITE_BACKEND_URL: backendUrl, VITE_SIGNER_MODE: realSigner ? '' : 'stub' } : { VITE_ENABLE_MSW: '1' },
     url: `http://localhost:${port}`,
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,

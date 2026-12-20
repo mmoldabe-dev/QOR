@@ -5,7 +5,7 @@ import { errorText } from '../../api/errors'
 import { castVote } from '../../api/mutations'
 import { freshIdempotencyKey } from '../../api/idempotency'
 import { getKeyShareOrDemo, putNonces } from '../../lib/keys/vault'
-import { loadSigner } from '../../lib/signer/signer'
+import { isDemoSigner, loadSigner } from '../../lib/signer/signer'
 import { cn } from '../../lib/utils'
 import { Spinner } from '../ui/feedback'
 
@@ -35,7 +35,7 @@ export function VoteButtonsInline({
       if (decision === 'approve') {
         // Голос «за» = commitment, созданный на устройстве (signer.d.ts)
         const signer = await loadSigner()
-        const keyShare = await getKeyShareOrDemo(fundId)
+        const keyShare = await getKeyShareOrDemo(fundId, isDemoSigner)
         const { nonces, commitment } = await signer.createCommitment(keyShare)
         await putNonces(fundId, proposalId, version, nonces)
         return castVote(

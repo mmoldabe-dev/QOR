@@ -7,7 +7,7 @@ import { cancelProposal, castVote, submitCommitment, submitSignatureShare } from
 import { freshIdempotencyKey } from '../api/idempotency'
 import { queryClient } from '../app/query-client'
 import { getKeyShareOrDemo, putNonces, takeNonces } from '../lib/keys/vault'
-import { loadSigner } from '../lib/signer/signer'
+import { isDemoSigner, loadSigner } from '../lib/signer/signer'
 import { getPendingShare, setPendingShare, settlePendingShare } from '../lib/keys/pending-share'
 import { Avatar } from '../lib/avatars'
 import { explorerTxUrl, formatDateTime, formatDayTime, timeLeft } from '../lib/dates'
@@ -351,7 +351,7 @@ function YourVoteCardBody({
   const approveMutation = useMutation({
     mutationFn: async () => {
       const signer = await loadSigner()
-      const keyShare = await getKeyShareOrDemo(fundId)
+      const keyShare = await getKeyShareOrDemo(fundId, isDemoSigner)
       const { nonces, commitment } = await signer.createCommitment(keyShare)
       await putNonces(fundId, proposalId, version, nonces)
       return castVote(proposalId, { decision: 'approve', commitment, proposal_version: version }, freshIdempotencyKey())
@@ -457,7 +457,7 @@ function SigningCard({ fundId, proposal, sessionId }: { fundId: string; proposal
   const commitmentMutation = useMutation({
     mutationFn: async () => {
       const signer = await loadSigner()
-      const keyShare = await getKeyShareOrDemo(fundId)
+      const keyShare = await getKeyShareOrDemo(fundId, isDemoSigner)
       const { nonces, commitment } = await signer.createCommitment(keyShare)
       await putNonces(fundId, proposalId, session.proposal_version, nonces)
       return submitCommitment(sessionId, { commitment }, freshIdempotencyKey())
@@ -472,22 +472,20 @@ function SigningCard({ fundId, proposal, sessionId }: { fundId: string; proposal
       let ready = getPendingShare(sessionId)
       if (!ready) {
         const signer = await loadSigner()
-        const keyShare = await getKeyShareOrDemo(fundId)
+        const keyShare = await getKeyShareOrDemo(fundId, isDemoSigner)
         const pkg = await queryClient.fetchQuery(signingPackageOptions(sessionId))
-        const nonces = await takeNonces(fundId, proposalId, session.proposal_version)
-        if (!nonces) throw new Error('Nonces не найдены: сессия подписи потеряна')
         // Подписываем то, что участник видел в заявке, а не то, что прислал сервер
         const outputs = proposalOutputs(proposal)
-        if (!outputsMatch(outputs, intentOutputs(pkg.intent))) {
+        const maxFeeZat = proposal.max_fee_zat
+        if (maxFeeZat === undefined || maxFeeZat !== pkg.intent.max_fee_zat || !outputsMatch(outputs, intentOutputs(pkg.intent))) {
           throw new Error('Пакет подписи не совпадает с заявкой: подпись отменена')
         }
+        const nonces = await takeNonces(fundId, proposalId, session.proposal_version)
+        if (!nonces) throw new Error('Данные этой сессии подписи не найдены')
         const { signatureShare } = await signer.sign({
-          keyShare,
-          nonces,
-          package: pkg.package,
-          verificationPayload: pkg.verification_payload,
-          approved: { network: 'testnet', outputs, maxFeeZat: proposal.max_fee_zat ?? pkg.intent.max_fee_zat },
-        })
+          keyShare, nonces, package: pkg.package, verificationPayload: pkg.verification_payload,
+          approved: { network: 'testnet', outputs, maxFeeZat },
+        }).finally(() => nonces.fill(0))
         ready = { signatureShare, idempotencyKey: freshIdempotencyKey() }
         setPendingShare(sessionId, ready.signatureShare, ready.idempotencyKey)
       }

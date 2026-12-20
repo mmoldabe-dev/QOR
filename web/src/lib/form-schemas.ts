@@ -16,6 +16,15 @@ const normalizedEmail = z.string().trim().toLowerCase().pipe(z.email('Некор
 export const unlockPasswordFormSchema = z.object(passwordConfirmationFields).refine(passwordsMatch, passwordMismatch)
 export type UnlockPasswordFormValues = z.infer<typeof unlockPasswordFormSchema>
 
+const newPassword = z.string().min(12, 'Минимум 12 символов').max(128, 'Не больше 128 символов')
+
+export const recoveryPasswordFormSchema = z.object({
+  ...passwordConfirmationFields,
+  password: newPassword,
+  code: z.string().trim().regex(/^[A-Za-z0-9_-]{32}$/, 'Введите полный код восстановления'),
+}).refine(passwordsMatch, passwordMismatch)
+export type RecoveryPasswordFormValues = z.infer<typeof recoveryPasswordFormSchema>
+
 export const loginFormSchema = z.object({
   email: normalizedEmail,
   ...passwordConfirmationFields,
@@ -26,7 +35,7 @@ export const registerFormSchema = z.object({
   name: z.string().min(1, 'Введите имя').max(100, 'Не больше 100 символов'),
   email: normalizedEmail,
   ...passwordConfirmationFields,
-  password: z.string().min(12, 'Минимум 12 символов').max(128, 'Не больше 128 символов'),
+  password: newPassword,
 }).refine(passwordsMatch, passwordMismatch)
 export type RegisterFormValues = z.infer<typeof registerFormSchema>
 

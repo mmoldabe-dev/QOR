@@ -8,12 +8,12 @@ import { freshIdempotencyKey } from '../api/idempotency'
 import { errorText } from '../api/errors'
 import { queryClient } from '../app/query-client'
 import { Avatar } from '../lib/avatars'
-import { loadSigner } from '../lib/signer/signer'
+import { isDemoSigner, loadSigner } from '../lib/signer/signer'
 import { downloadBackup, saveKeyShare, unlockKeyShare } from '../lib/keys/vault'
-import { acknowledgeBackup, isBackupAcknowledged } from '../lib/keys/backup-ack'
+import { acknowledgeBackup, clearBackupAcknowledgement, isBackupAcknowledged } from '../lib/keys/backup-ack'
 import { KeyShareWarning } from '../components/keys/KeyShareWarning'
 import { useFreshKeyShareStatus } from '../components/keys/KeyShare'
-import { clearKeygenState, getKeygenState, setKeygenState } from '../lib/keys/keygen-state'
+import { beginKeygenProgress, clearKeygenState, getKeygenProgress, replaceKeygenState } from '../lib/keys/keygen-state'
 import { Alert, Spinner } from '../components/ui/feedback'
 import { SuccessCheck, Swap } from '../components/ui/motion'
 import { cn } from '../lib/utils'
@@ -34,12 +34,17 @@ export function KeygenPage() {
   const [password, setPassword] = useState('')
   const [passwordRepeat, setPasswordRepeat] = useState('')
   const [understood, setUnderstood] = useState(false)
+  const [comparedSessionId, setComparedSessionId] = useState<string>()
   const [backupDownloaded, setBackupDownloaded] = useState(false)
   const [backupAck, setBackupAck] = useState(() => isBackupAcknowledged(fundId))
   const shareStatus = useFreshKeyShareStatus(fundId)
   const [error, setError] = useState<string | null>(null)
 
   const session = sessionQuery.data
+  const progress = session && getKeygenProgress(session.id)
+  const safetyCode = progress?.round2?.payload.safetyCode
+  const codeCompared = session !== undefined && comparedSessionId === session.id
+  const readyToSubmit = progress?.finalize !== undefined && (isDemoSigner || backupAck)
   const members = membersQuery.data?.items ?? []
   const myMember = members.find((m) => m.user_id === meQuery.data?.id)
   const nameOf = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Участник'
@@ -65,17 +70,22 @@ export function KeygenPage() {
   const round1Mutation = useMutation({
     mutationFn: async () => {
       if (!session || !myMember) throw new Error('Нет сессии')
-      const signer = await loadSigner()
-      const result = await signer.keygenRound1({
-        keygenSessionId: session.id,
-        fundId: session.fund_id,
-        threshold: session.threshold,
-        myMemberId: myMember.id,
-        participants: session.participants.map((p) => ({ memberId: p.member_id, identifier: p.identifier })),
-      })
-      setKeygenState(session.id, result.state)
+      const local = getKeygenProgress(session.id) ?? beginKeygenProgress(session.id)
+      if (!local.round1) {
+        const signer = await loadSigner()
+        const { state, ...payload } = await signer.keygenRound1({
+          keygenSessionId: session.id,
+          fundId: session.fund_id,
+          threshold: session.threshold,
+          myMemberId: myMember.id,
+          participants: session.participants.map((p) => ({ memberId: p.member_id, identifier: p.identifier })),
+        })
+        replaceKeygenState(local, state)
+        local.round1 = { payload, requestId: freshIdempotencyKey() }
+      }
+      const { payload, requestId } = local.round1
       return runRound(
-        () => keygenRound1(session.id, { public_package: result.publicPackage, transport_public_key: result.transportPublicKey }, freshIdempotencyKey()),
+        () => keygenRound1(session.id, { public_package: payload.publicPackage, transport_public_key: payload.transportPublicKey }, requestId),
         [['keygen', session.id], ['fund', session.fund_id]],
       )
     },
@@ -85,26 +95,27 @@ export function KeygenPage() {
   const round2Mutation = useMutation({
     mutationFn: async () => {
       if (!session) throw new Error('Нет сессии')
-      const state = getKeygenState(session.id)
-      if (!state) throw new Error('Состояние раунда 1 потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию')
-      const signer = await loadSigner()
-      const result = await signer.keygenRound2({
-        state,
-        participants: session.participants.map((p) => ({
-          memberId: p.member_id,
-          identifier: p.identifier,
-          round1Package: p.round1_package ?? '',
-          transportPublicKey: p.transport_public_key ?? '',
-        })),
-      })
-      setKeygenState(session.id, result.state)
+      const local = getKeygenProgress(session.id)
+      if (!local?.state) throw new Error('Состояние раунда 1 потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию')
+      if (!local.round2) {
+        const signer = await loadSigner()
+        const { state, ...payload } = await signer.keygenRound2({
+          state: local.state,
+          participants: session.participants.map((p) => ({
+            memberId: p.member_id,
+            identifier: p.identifier,
+            round1Package: p.round1_package ?? '',
+            transportPublicKey: p.transport_public_key ?? '',
+          })),
+        })
+        replaceKeygenState(local, state)
+        local.round2 = { payload, requestId: freshIdempotencyKey() }
+      }
+      const { payload, requestId } = local.round2
       return runRound(
-        () =>
-          keygenRound2(
-            session.id,
-            { packages: result.packages.map((p) => ({ recipient_member_id: p.recipientMemberId, encrypted_package: p.encryptedPackage })) },
-            freshIdempotencyKey(),
-          ),
+        () => keygenRound2(session.id, {
+          packages: payload.packages.map((p) => ({ recipient_member_id: p.recipientMemberId, encrypted_package: p.encryptedPackage })),
+        }, requestId),
         [['keygen', session.id]],
       )
     },
@@ -114,22 +125,41 @@ export function KeygenPage() {
   const finalizeMutation = useMutation({
     mutationFn: async () => {
       if (!session) throw new Error('Нет сессии')
-      if (password.length < 12) {
-        throw new Error('Пароль для доли ключа: минимум 12 символов')
+      const local = getKeygenProgress(session.id)
+      const lostState = 'Состояние церемонии потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию'
+      if (!local) throw new Error(lostState)
+      setError(null)
+      if (!local.finalize) {
+        const state = local.state
+        if (!state) throw new Error(lostState)
+        if (!isDemoSigner && (!local.round2?.payload.safetyCode || !codeCompared)) throw new Error('Сначала сверьте код безопасности')
+        if (password.length < 12) throw new Error('Пароль для доли ключа: минимум 12 символов')
+        if (password !== passwordRepeat) throw new Error('Пароли не совпадают')
+        const signer = await loadSigner()
+        const result = await signer.keygenFinalize({
+          state,
+          received: session.my_received_packages.map((p) => ({ senderMemberId: p.sender_member_id, encryptedPackage: p.encrypted_package })),
+        })
+        try {
+          await saveKeyShare(session.fund_id, result.keyShare, password)
+          await unlockKeyShare(session.fund_id, password)
+        } finally {
+          result.keyShare.fill(0)
+        }
+        local.finalize = { groupPublicPackage: result.groupPublicPackage, requestId: freshIdempotencyKey() }
+        state.fill(0)
+        delete local.state
+        clearBackupAcknowledgement(session.fund_id)
+        setBackupAck(false)
+        setBackupDownloaded(false)
+        setPassword('')
+        setPasswordRepeat('')
+        if (!isDemoSigner) return
       }
-      if (password !== passwordRepeat) throw new Error('Пароли не совпадают')
-      const state = getKeygenState(session.id)
-      if (!state) throw new Error('Состояние церемонии потеряно после перезагрузки страницы: попросите владельца перезапустить церемонию')
-      const signer = await loadSigner()
-      const result = await signer.keygenFinalize({
-        state,
-        received: session.my_received_packages.map((p) => ({ senderMemberId: p.sender_member_id, encryptedPackage: p.encrypted_package })),
-      })
-      // Доля шифруется паролем и сохраняется в этом браузере до отправки результата на сервер
-      await saveKeyShare(session.fund_id, result.keyShare, password)
-      await unlockKeyShare(session.fund_id, password)
+      if (!isDemoSigner && !backupAck) throw new Error('Сохраните резервную копию доли')
+      const { groupPublicPackage, requestId } = local.finalize
       const accepted = await runRound(
-        () => keygenFinalize(session.id, { group_public_package: result.groupPublicPackage }, freshIdempotencyKey()),
+        () => keygenFinalize(session.id, { group_public_package: groupPublicPackage }, requestId),
         [['keygen', session.id], ['fund', session.fund_id], ['funds']],
       )
       if (accepted) clearKeygenState(session.id)
@@ -138,10 +168,46 @@ export function KeygenPage() {
   })
 
   const passwordMismatch = passwordRepeat.length > 0 && password !== passwordRepeat
-  const passwordReady = password.length >= 12 && password === passwordRepeat && understood
+  const passwordReady = password.length >= 12 && password === passwordRepeat && understood && (isDemoSigner || codeCompared)
   // Бэкап требуем, пока доля лежит в этом браузере и подтверждения ещё не было
   const backupRequired = shareStatus !== 'none' && !backupAck
   const pending = round1Mutation.isPending || round2Mutation.isPending || finalizeMutation.isPending
+
+  const backupPanel = (
+    <section className="rounded-2xl border border-[#F6DFCF] bg-[#FFF6EF] p-4" aria-labelledby="backup-title">
+      <h3 id="backup-title" className="text-[16px] font-extrabold text-[#8A4B05]">
+        Сохраните бэкап доли
+      </h3>
+      <p className="mt-1 text-[14px] leading-[1.55] text-[#5A3A12]">
+        Если очистить данные браузера или сменить устройство, доля пропадёт, а бэкап-файл вернёт её. Файл зашифрован вашим паролем: без пароля он бесполезен, а с паролем может вернуть долю, поэтому храните его в надёжном месте.
+      </p>
+      <button
+        type="button"
+        className="btn btn-bo mt-3"
+        onClick={() => {
+          void downloadBackup(fundId, fund?.name).then(() => setBackupDownloaded(true)).catch((err: unknown) => setError(errorText(err)))
+        }}
+      >
+        Скачать бэкап доли
+      </button>
+      {!backupAck && (
+        <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[14px] leading-[1.5]">
+          <input
+            id="backup-saved"
+            type="checkbox"
+            className="mt-1 size-4 flex-none accent-[#13804A]"
+            disabled={!backupDownloaded}
+            onChange={(e) => {
+              if (!e.target.checked) return
+              acknowledgeBackup(fundId)
+              setBackupAck(true)
+            }}
+          />
+          <span className={cn(!backupDownloaded && 'text-[#5B6B62]')}>Я скачал бэкап и сохранил его в надёжном месте{backupDownloaded ? '' : ' (сначала скачайте файл)'}.</span>
+        </label>
+      )}
+    </section>
+  )
 
   return (
     <div>
@@ -202,13 +268,13 @@ export function KeygenPage() {
           {session && !done && (
             <div className="mt-5 space-y-3">
               {session.status === 'round1' && !session.my_round1_submitted && (
-                <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => void round1Mutation.mutateAsync()} disabled={pending}>
+                <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => round1Mutation.mutate()} disabled={pending}>
                   {round1Mutation.isPending && <Spinner />}
                   Отправить пакет раунда 1
                 </button>
               )}
               {session.status === 'round2' && !session.my_round2_submitted && (
-                <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => void round2Mutation.mutateAsync()} disabled={pending}>
+                <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => round2Mutation.mutate()} disabled={pending}>
                   {round2Mutation.isPending && <Spinner />}
                   Отправить пакеты раунда 2
                 </button>
@@ -221,7 +287,29 @@ export function KeygenPage() {
                   {session.status === 'registering_wallet' ? 'Все подтвердили результат, создаём кошелёк фонда…' : 'Ваша часть готова. Ждём остальных участников.'}
                 </Alert>
               )}
-              {(session.status === 'finalizing' && !session.my_finalized) && (
+              {!isDemoSigner && safetyCode && (
+                <section className="rounded-2xl border border-[#CDE6D5] bg-[#F0F9F3] p-4" aria-labelledby="safety-code-title">
+                  <h3 id="safety-code-title" className="font-extrabold">Код безопасности фонда</h3>
+                  <p className="mono mt-1 break-words text-lg font-bold" data-testid="fund-safety-code">{safetyCode}</p>
+                  <p className="mut mt-1 text-sm">Сверьте код с остальными подписантами голосом или через доверенный мессенджер.</p>
+                  {!progress?.finalize && (
+                    <label className="mt-3 flex items-start gap-2.5 text-sm">
+                      <input type="checkbox" className="mt-0.5 size-4 accent-[#13804A]" checked={codeCompared} onChange={(e) => setComparedSessionId(e.target.checked ? session.id : undefined)} />
+                      У всех подписантов совпал код
+                    </label>
+                  )}
+                </section>
+              )}
+              {session.status === 'finalizing' && !session.my_finalized && !isDemoSigner && progress?.finalize && (
+                <>
+                  {backupPanel}
+                  <button type="button" className="btn btn-bg w-full" disabled={pending || !readyToSubmit} onClick={() => finalizeMutation.mutate()}>
+                    {finalizeMutation.isPending && <Spinner />}
+                    Завершить церемонию
+                  </button>
+                </>
+              )}
+              {(session.status === 'finalizing' && !session.my_finalized && (isDemoSigner || !progress?.finalize)) && (
                 <div className="space-y-3">
                   <KeyShareWarning variant="full" />
                   <div>
@@ -260,11 +348,11 @@ export function KeygenPage() {
                   </div>
                   <label className="flex cursor-pointer items-start gap-2.5 text-[14px] leading-[1.5]">
                     <input id="share-understood" type="checkbox" className="mt-1 size-4 flex-none accent-[#13804A]" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-                    <span>Я понимаю: пароль восстановить нельзя, а забыв его, я навсегда потеряю свою долю ключа.</span>
+                    <span>Я понимаю, что для восстановления доли без пароля нужен заранее сохранённый комплект из файла и кода.</span>
                   </label>
-                  <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => void finalizeMutation.mutateAsync()} disabled={pending || !passwordReady}>
+                  <button type="button" className="btn btn-bg w-full !min-h-[50px]" onClick={() => finalizeMutation.mutate()} disabled={pending || !passwordReady}>
                     {finalizeMutation.isPending && <Spinner />}
-                    Завершить церемонию и сохранить долю
+                    {isDemoSigner ? 'Завершить церемонию и сохранить долю' : 'Сохранить долю ключа'}
                   </button>
                 </div>
               )}
@@ -277,41 +365,7 @@ export function KeygenPage() {
                 <SuccessCheck className="size-6 flex-none" label="Ключ создан" />
                 Ключ создан, фонд активен. Доля сохранена в этом браузере.
               </div>
-              {shareStatus !== 'none' && (
-                <section className="rounded-2xl border border-[#F6DFCF] bg-[#FFF6EF] p-4" aria-labelledby="backup-title">
-                  <h3 id="backup-title" className="text-[16px] font-extrabold text-[#8A4B05]">
-                    Сохраните бэкап доли
-                  </h3>
-                  <p className="mt-1 text-[14px] leading-[1.55] text-[#5A3A12]">
-                    Если очистить данные браузера или сменить устройство, доля пропадёт, а бэкап-файл вернёт её. Файл зашифрован вашим паролем: без пароля он бесполезен, а с паролем может вернуть долю, поэтому храните его в надёжном месте.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-bo mt-3"
-                    onClick={() => {
-                      void downloadBackup(fundId, fund?.name).then(() => setBackupDownloaded(true))
-                    }}
-                  >
-                    Скачать бэкап доли
-                  </button>
-                  {!backupAck && (
-                    <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[14px] leading-[1.5]">
-                      <input
-                        id="backup-saved"
-                        type="checkbox"
-                        className="mt-1 size-4 flex-none accent-[#13804A]"
-                        disabled={!backupDownloaded}
-                        onChange={(e) => {
-                          if (!e.target.checked) return
-                          acknowledgeBackup(fundId)
-                          setBackupAck(true)
-                        }}
-                      />
-                      <span className={cn(!backupDownloaded && 'text-[#5B6B62]')}>Я скачал бэкап и сохранил его в надёжном месте{backupDownloaded ? '' : ' (сначала скачайте файл)'}.</span>
-                    </label>
-                  )}
-                </section>
-              )}
+              {shareStatus !== 'none' && backupPanel}
               <div className="flex flex-wrap gap-3">
                 {backupRequired ? (
                   <button type="button" className="btn btn-bg" disabled title="Сначала скачайте бэкап и подтвердите, что сохранили его">
