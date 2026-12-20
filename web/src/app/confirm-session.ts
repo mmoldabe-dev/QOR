@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { ApiError } from '../api/errors'
 import { fetchCurrentUser, meOptions } from '../api/queries'
 import type { components } from '../api/types.gen'
@@ -14,12 +15,12 @@ export async function confirmSession(user: components['schemas']['User']): Promi
 
   const activeUser = await fetchCurrentUser().catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 401) {
-      throw new Error('Сессия не сохранилась. Проверьте, что браузер разрешает cookie для этого сайта, и войдите ещё раз.')
+      throw new Error(translate("Сессия не сохранилась. Проверьте, что браузер разрешает cookie для этого сайта, и войдите ещё раз."))
     }
     throw error
   })
   if (activeUser.id !== user.id) {
-    throw new Error('В браузере открыта другая сессия. Войдите ещё раз.')
+    throw new Error(translate("В браузере открыта другая сессия. Войдите ещё раз."))
   }
   queryClient.setQueryData(meOptions.queryKey, activeUser)
 }

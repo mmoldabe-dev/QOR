@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { ArrowDownToLine, BarChart3, CalendarClock, CalendarDays, ClipboardList, Clock3, HandCoins, LayoutDashboard, PiggyBank, Receipt, Scale, Users, type LucideIcon } from 'lucide-react'
 import type { components } from '../api/types.gen'
 
@@ -31,18 +32,18 @@ export type FundSection = SectionBase & { to: FundSectionPath }
  * (components/layout/FundSectionNav). Новый раздел добавляется записью сюда и маршрутом в router.
  */
 export const FUND_SECTIONS: readonly FundSection[] = [
-  { key: 'overview', label: 'Обзор', icon: LayoutDashboard, to: '/funds/$fundId' },
-  { key: 'proposals', label: 'Заявки', icon: ClipboardList, to: '/funds/$fundId/proposals' },
-  { key: 'pots', label: 'Копилки', icon: PiggyBank, to: '/funds/$fundId/pots' },
-  { key: 'loans', label: 'Займы', icon: HandCoins, to: '/funds/$fundId/loans' },
-  { key: 'contributions', label: 'Вклады', icon: Scale, to: '/funds/$fundId/contributions' },
-  { key: 'splits', label: 'Долги', icon: Receipt, to: '/funds/$fundId/splits' },
-  { key: 'closing', label: 'Закрытие', icon: CalendarClock, to: '/funds/$fundId/closing' },
-  { key: 'calendar', label: 'Календарь', icon: CalendarDays, to: '/funds/$fundId/calendar' },
-  { key: 'analytics', label: 'Аналитика', icon: BarChart3, to: '/funds/$fundId/analytics' },
-  { key: 'members', label: 'Участники', icon: Users, to: '/funds/$fundId/members' },
-  { key: 'deposit', label: 'Пополнить', icon: ArrowDownToLine, to: '/funds/$fundId/deposit' },
-  { key: 'history', label: 'История', icon: Clock3, to: '/funds/$fundId/history' },
+  { key: 'overview', label: translate("Обзор"), icon: LayoutDashboard, to: '/funds/$fundId' },
+  { key: 'proposals', label: translate("Заявки"), icon: ClipboardList, to: '/funds/$fundId/proposals' },
+  { key: 'pots', label: translate("Копилки"), icon: PiggyBank, to: '/funds/$fundId/pots' },
+  { key: 'loans', label: translate("Займы"), icon: HandCoins, to: '/funds/$fundId/loans' },
+  { key: 'contributions', label: translate("Вклады"), icon: Scale, to: '/funds/$fundId/contributions' },
+  { key: 'splits', label: translate("Долги"), icon: Receipt, to: '/funds/$fundId/splits' },
+  { key: 'closing', label: translate("Закрытие"), icon: CalendarClock, to: '/funds/$fundId/closing' },
+  { key: 'calendar', label: translate("Календарь"), icon: CalendarDays, to: '/funds/$fundId/calendar' },
+  { key: 'analytics', label: translate("Аналитика"), icon: BarChart3, to: '/funds/$fundId/analytics' },
+  { key: 'members', label: translate("Участники"), icon: Users, to: '/funds/$fundId/members' },
+  { key: 'deposit', label: translate("Пополнить"), icon: ArrowDownToLine, to: '/funds/$fundId/deposit' },
+  { key: 'history', label: translate("История"), icon: Clock3, to: '/funds/$fundId/history' },
 ]
 
 /** Разделы, доступные в этом контексте. До создания ключа денежные разделы недоступны. */

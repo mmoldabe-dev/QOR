@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { Link } from '@tanstack/react-router'
 import { SearchX } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -20,12 +21,10 @@ export function NotFoundState({ title, text, action }: { title: string; text: st
 export function NotFoundPage() {
   return (
     <NotFoundState
-      title="Страница не найдена"
-      text="Такого адреса нет: возможно, ссылка устарела или в ней опечатка."
+      title={translate("Страница не найдена")}
+      text={translate("Такого адреса нет: возможно, ссылка устарела или в ней опечатка.")}
       action={
-        <Link to="/" className="btn btn-bg">
-          На главную
-        </Link>
+        <Link to="/" className="btn btn-bg">{translate("На главную")}</Link>
       }
     />
   )
@@ -35,12 +34,10 @@ export function NotFoundPage() {
 export function FundUnavailable() {
   return (
     <NotFoundState
-      title="Фонд не найден"
-      text="Такого фонда нет, либо вы в нём не участвуете. Попросите владельца прислать приглашение по ссылке."
+      title={translate("Фонд не найден")}
+      text={translate("Такого фонда нет, либо вы в нём не участвуете. Попросите владельца прислать приглашение по ссылке.")}
       action={
-        <Link to="/funds" className="btn btn-bg">
-          К списку фондов
-        </Link>
+        <Link to="/funds" className="btn btn-bg">{translate("К списку фондов")}</Link>
       }
     />
   )
@@ -51,11 +48,9 @@ export function EntityNotFound({ fundId, title }: { fundId: string; title: strin
   return (
     <NotFoundState
       title={title}
-      text="Записи нет в этом фонде или у вас нет к ней доступа."
+      text={translate("Записи нет в этом фонде или у вас нет к ней доступа.")}
       action={
-        <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bg">
-          В фонд
-        </Link>
+        <Link to="/funds/$fundId" params={{ fundId }} className="btn btn-bg">{translate("В фонд")}</Link>
       }
     />
   )

@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { Link } from '@tanstack/react-router'
 import { BellRing, X } from 'lucide-react'
 import { useExitingItems } from '../../lib/motion/hooks'
@@ -36,7 +37,7 @@ export function Toaster() {
                   </Link>
                 )}
               </div>
-              <button type="button" aria-label="Закрыть уведомление" onClick={() => toastStore.dismiss(toast.id)} className="-mr-1 -mt-1 grid size-8 flex-none place-items-center rounded-full text-[#5B6B62] transition-colors duration-150 hover:bg-[#F1F5F2]">
+              <button type="button" aria-label={translate("Закрыть уведомление")} onClick={() => toastStore.dismiss(toast.id)} className="-mr-1 -mt-1 grid size-8 flex-none place-items-center rounded-full text-[#5B6B62] transition-colors duration-150 hover:bg-[#F1F5F2]">
                 <X className="size-4" strokeWidth={1.8} />
               </button>
             </div>

@@ -25,7 +25,7 @@ export default defineConfig({
   },
   webServer: deployedUrl ? undefined : {
     command: `npm run dev -- --port ${port} --strictPort --bypass-lock`,
-    env: realBackend ? { VITE_BACKEND_URL: backendUrl, VITE_SIGNER_MODE: realSigner ? '' : 'stub' } : { VITE_ENABLE_MSW: '1' },
+    env: realBackend ? { VITE_UI_LANGUAGE: 'ru', VITE_BACKEND_URL: backendUrl, VITE_SIGNER_MODE: realSigner ? '' : 'stub' } : { VITE_UI_LANGUAGE: 'ru', VITE_ENABLE_MSW: '1' },
     url: `http://localhost:${port}`,
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,

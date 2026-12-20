@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { z } from 'zod'
 import type { components } from '../api/types.gen'
 import { positiveZecField } from './money-forms'
@@ -52,15 +53,15 @@ export function minZat(a: bigint, b: bigint): bigint {
 
 
 export const repaymentFormSchema = z.object({
-  txid: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/, 'Txid: 64 символа 0-9 и a-f'),
-  outputIndex: z.string().regex(/^\d{1,9}$/, 'Номер выхода: целое число от 0'),
+  txid: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/, translate("Txid: 64 символа 0-9 и a-f")),
+  outputIndex: z.string().regex(/^\d{1,9}$/, translate("Номер выхода: целое число от 0")),
   amount: positiveZecField,
 })
 export type RepaymentFormValues = z.infer<typeof repaymentFormSchema>
 
 export function buildRepaymentBody(v: RepaymentFormValues): { txid: string; output_index: number; amount_zat: string } {
   const amount = parseZecToZat(v.amount)
-  if (amount === null) throw new Error(`Некорректная сумма: ${v.amount}`)
+  if (amount === null) throw new Error(translate("Некорректная сумма: {0}", v.amount))
   return { txid: v.txid.trim().toLowerCase(), output_index: Number(v.outputIndex), amount_zat: amount.toString() }
 }
 

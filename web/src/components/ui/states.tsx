@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import type { ReactNode } from 'react'
 import { errorText } from '../../api/errors'
 import { useDelayedUnmount } from '../../lib/motion/hooks'
@@ -10,9 +11,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     <div role="alert" className="card enter flex flex-wrap items-center gap-3 border-[#F2C9C2] bg-[#FFF3F1] text-[#A5200F]">
       <span className="min-w-0 flex-1 text-sm font-semibold">{errorText(error)}</span>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="btn btn-bo !min-h-[38px] !px-4 !text-[14px]">
-          Повторить
-        </button>
+        <button type="button" onClick={onRetry} className="btn btn-bo !min-h-[38px] !px-4 !text-[14px]">{translate("Повторить")}</button>
       )}
     </div>
   )
@@ -33,7 +32,7 @@ export function EmptyState({ icon, title, text, action }: { icon?: ReactNode; ti
 /** Заглушка списка карточек на время загрузки. */
 export function ListSkeleton({ rows = 3, className = 'h-24' }: { rows?: number; className?: string }) {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Загрузка">
+    <div className="space-y-3" aria-busy="true" aria-label={translate("Загрузка")}>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className={cn('rounded-[20px]', className)} />
       ))}
@@ -44,7 +43,7 @@ export function ListSkeleton({ rows = 3, className = 'h-24' }: { rows?: number; 
 /** Скелетон экрана-карточки: заголовок и два блока; по высоте близок к настоящему содержимому. */
 export function DetailSkeleton({ blocks = [192, 128] }: { blocks?: number[] }) {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Загрузка">
+    <div className="space-y-6" aria-busy="true" aria-label={translate("Загрузка")}>
       <div>
         <Skeleton className="h-8 w-56 max-w-full" />
         <Skeleton className="mt-3 h-4 w-80 max-w-full" />

@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -39,9 +40,7 @@ export function UnlockKeyShare({ fundId, warning = true }: { fundId: string; war
 
   return (
     <form className="space-y-2" noValidate onSubmit={form.handleSubmit(submit)}>
-      <label className="l" htmlFor={`unlock-${fundId}`}>
-        Пароль доли ключа
-      </label>
+      <label className="l" htmlFor={`unlock-${fundId}`}>{translate("Пароль доли ключа")}</label>
       <input
         id={`unlock-${fundId}`}
         type="password"
@@ -59,9 +58,7 @@ export function UnlockKeyShare({ fundId, warning = true }: { fundId: string; war
         error={errors.passwordRepeat?.message}
       />
       <button type="submit" className="btn btn-bo w-full" disabled={isSubmitting}>
-        {isSubmitting && <Spinner />}
-        Разблокировать долю
-      </button>
+        {isSubmitting && <Spinner />}{translate("Разблокировать долю")}</button>
       {error && <Alert variant="destructive">{error}</Alert>}
       {warning && <KeyShareWarning className="!mt-3" />}
     </form>
@@ -77,10 +74,8 @@ export function KeyShareGate({ fundId }: { fundId: string }) {
   return (
     <ExitItem exiting={closing}>
       <div className="card">
-        <h2 className="text-[18px] font-extrabold">Разблокируйте долю ключа</h2>
-        <p className="mut mt-1.5 mb-3 text-[14px] leading-[1.5]">
-          Доля хранится в этом браузере зашифрованной. Введите пароль, который задали при создании ключа, чтобы голосовать и подписывать.
-        </p>
+        <h2 className="text-[18px] font-extrabold">{translate("Разблокируйте долю ключа")}</h2>
+        <p className="mut mt-1.5 mb-3 text-[14px] leading-[1.5]">{translate("Доля хранится в этом браузере зашифрованной. Введите пароль, который задали при создании ключа, чтобы голосовать и подписывать.")}</p>
         <UnlockKeyShare fundId={fundId} />
       </div>
     </ExitItem>
@@ -105,14 +100,10 @@ export function KeyShareActions({ fundId }: { fundId: string }) {
     <div className="w-full space-y-2 pb-3">
       {status === 'locked' && <UnlockKeyShare fundId={fundId} warning={false} />}
       {status === 'unlocked' && (
-        <button type="button" className="btn btn-bo !min-h-[38px] !px-[14px] !text-[14px]" onClick={() => lockKeyShare(fundId)}>
-          Заблокировать
-        </button>
+        <button type="button" className="btn btn-bo !min-h-[38px] !px-[14px] !text-[14px]" onClick={() => lockKeyShare(fundId)}>{translate("Заблокировать")}</button>
       )}
       {status === 'none' && (
-        <label className="btn btn-bo !min-h-[38px] cursor-pointer !px-[14px] !text-[14px]">
-          Импортировать бэкап
-          <input
+        <label className="btn btn-bo !min-h-[38px] cursor-pointer !px-[14px] !text-[14px]">{translate("Импортировать бэкап")}<input
             type="file"
             accept="application/json,.json"
             className="sr-only"

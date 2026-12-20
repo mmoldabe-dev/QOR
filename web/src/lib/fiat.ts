@@ -1,6 +1,8 @@
+import { language } from '../i18n/translate'
 import { formatZatAmount, ZAT_PER_ZEC } from './money'
 
 const MINOR_PER_KZT = 100n
+const decimalSeparator = language === 'en' ? '.' : ','
 const MAX_ZAT = 9_223_372_036_854_775_807n
 
 /** Курс как дробь: тенге за 1 ZEC = numerator / denominator (десятичная строка бэкенда без потерь). */
@@ -41,7 +43,7 @@ export function formatKztInput(zat: bigint, rate: KztRate): string {
   const minor = zatToKztMinor(zat, rate)
   const abs = minor < 0n ? -minor : minor
   const fraction = abs % MINOR_PER_KZT
-  return `${minor < 0n ? '-' : ''}${abs / MINOR_PER_KZT}${fraction === 0n ? '' : `,${fraction.toString().padStart(2, '0')}`}`
+  return `${minor < 0n ? '-' : ''}${abs / MINOR_PER_KZT}${fraction === 0n ? '' : `${decimalSeparator}${fraction.toString().padStart(2, '0')}`}`
 }
 
 /** Тенге с запятой или точкой и группировкой пробелами → ближайший zatoshi. */
@@ -77,9 +79,9 @@ export function formatKztPrimary(zat: bigint | string, rate: KztRate, fractional
   if (value === 0n) return '0\u00A0₸'
   if (!fractional) return formatKztApprox(value, rate)
   const exact = formatKztInput(value < 0n ? -value : value, rate)
-  if (exact === '0') return '< 0,01\u00A0₸'
-  const [whole, fraction] = exact.split(',')
-  return `≈ ${value < 0n ? '−' : ''}${group(whole!)}${fraction ? `,${fraction}` : ''}\u00A0₸`
+  if (exact === '0') return `< 0${decimalSeparator}01\u00A0₸`
+  const [whole, fraction] = exact.split(decimalSeparator)
+  return `≈ ${value < 0n ? '−' : ''}${group(whole!)}${fraction ? `${decimalSeparator}${fraction}` : ''}\u00A0₸`
 }
 
 export function formatMoneyPrimary(zat: bigint | string, rate?: KztRate, fractional = false): string {

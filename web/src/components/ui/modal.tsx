@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useDelayedUnmount } from '../../lib/motion/hooks'
@@ -46,7 +47,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
             <h2 id={titleId} className="text-xl font-extrabold">
               {title}
             </h2>
-            <button type="button" onClick={onClose} aria-label="Закрыть" className="-mr-2 -mt-1 grid size-9 place-items-center rounded-full text-[#5B6B62] transition-colors duration-150 hover:bg-[#F1F5F2]">
+            <button type="button" onClick={onClose} aria-label={translate("Закрыть")} className="-mr-2 -mt-1 grid size-9 place-items-center rounded-full text-[#5B6B62] transition-colors duration-150 hover:bg-[#F1F5F2]">
               <X className="size-5" strokeWidth={1.8} />
             </button>
           </div>

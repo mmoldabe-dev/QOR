@@ -1,10 +1,11 @@
+import { dateLocale, translate } from '../i18n/translate'
 import { formatZec } from './money'
 
 /** Формат даты и времени для карточек и лент: 16.12.2026, 12:00. */
 export function formatDateTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat('ru-RU', {
+  return new Intl.DateTimeFormat(dateLocale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -20,12 +21,12 @@ export function timeLeft(iso: string, now: Date = new Date()): string | null {
   const diffMs = then - now.getTime()
   if (diffMs <= 0) return null
   const minutes = Math.floor(diffMs / 60_000)
-  if (minutes < 1) return 'меньше минуты'
-  if (minutes < 60) return `${minutes} мин`
+  if (minutes < 1) return translate("меньше минуты")
+  if (minutes < 60) return translate("{0} мин", minutes)
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} ч`
+  if (hours < 24) return translate("{0} ч", hours)
   const days = Math.floor(hours / 24)
-  return `${days} дн`
+  return translate("{0} дн", days)
 }
 
 /** Короткий txid для списков: первые 8 и последние 6 символов. */
@@ -38,7 +39,7 @@ export function shortTxid(txid: string): string {
 export function formatDateShort(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(date)
+  return new Intl.DateTimeFormat(dateLocale, { day: 'numeric', month: 'short' }).format(date)
 }
 
 /** Обозреватель блоков testnet. */
@@ -55,10 +56,10 @@ export function displayZat(zat: bigint | string): string {
 export function formatDayTime(iso: string, now: Date = new Date()): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(date)
-  if (date.toDateString() === now.toDateString()) return `Сегодня, ${time}`
-  if (date.toDateString() === new Date(now.getTime() - 86_400_000).toDateString()) return `Вчера, ${time}`
-  const day = new Intl.DateTimeFormat('ru-RU', {
+  const time = new Intl.DateTimeFormat(dateLocale, { hour: '2-digit', minute: '2-digit' }).format(date)
+  if (date.toDateString() === now.toDateString()) return translate("Сегодня, {0}", time)
+  if (date.toDateString() === new Date(now.getTime() - 86_400_000).toDateString()) return translate("Вчера, {0}", time)
+  const day = new Intl.DateTimeFormat(dateLocale, {
     day: 'numeric',
     month: 'short',
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),

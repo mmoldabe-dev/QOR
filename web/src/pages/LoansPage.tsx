@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { ChevronRight, HandCoins, Plus } from 'lucide-react'
@@ -19,8 +20,8 @@ import { useFundContext } from '../lib/use-fund-context'
 import { cn } from '../lib/utils'
 
 const FILTERS = [
-  { key: 'active', label: 'Действующие' },
-  { key: 'all', label: 'Все' },
+  { key: 'active', label: translate("Действующие") },
+  { key: 'all', label: translate("Все") },
 ] as const
 
 /** Займы фонда: прогресс возврата и срок. Заём появляется, когда заявка на заём подтверждена сетью. */
@@ -37,23 +38,20 @@ export function LoansPage() {
   return (
     <div className="stagger">
       <PageHeader
-        title="Займы"
-        subtitle="Деньги фонда, выданные участникам, и их возврат"
+        title={translate("Займы")}
+        subtitle={translate("Деньги фонда, выданные участникам, и их возврат")}
         actions={
           canTransact && (
             <Link to="/funds/$fundId/proposals/new" params={{ fundId }} search={{ kind: 'loan' }} className="btn btn-bg">
-              <Plus className="size-5" strokeWidth={2.2} />
-              Предложить заём
-            </Link>
+              <Plus className="size-5" strokeWidth={2.2} />{translate("Предложить заём")}</Link>
           )
         }
       />
       {all.length > 0 && (
-        <p className="mut mb-4 text-sm">
-          Невозвращено по действующим займам: <Amount fiat="inline" zat={outstanding} className="font-extrabold text-[#14231C]" />
+        <p className="mut mb-4 text-sm">{translate("Невозвращено по действующим займам: ")}<Amount fiat="inline" zat={outstanding} className="font-extrabold text-[#14231C]" />
         </p>
       )}
-      <div role="group" aria-label="Фильтр займов" className="mb-4 flex gap-2">
+      <div role="group" aria-label={translate("Фильтр займов")} className="mb-4 flex gap-2">
         {FILTERS.map((f) => (
           <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} className={cn('chip', filter === f.key && 'chip-on')}>
             {f.label}
@@ -68,8 +66,8 @@ export function LoansPage() {
           {query.isSuccess && loans.length === 0 && (
             <EmptyState
               icon={<HandCoins className="size-6" strokeWidth={1.8} />}
-              title={filter === 'active' && all.length > 0 ? 'Действующих займов нет' : 'Займов пока нет'}
-              text="Заём выдаётся по заявке: участники голосуют, подписывают перевод, и после подтверждения сетью заём появляется здесь."
+              title={filter === 'active' && all.length > 0 ? translate("Действующих займов нет") : translate("Займов пока нет")}
+              text={translate("Заём выдаётся по заявке: участники голосуют, подписывают перевод, и после подтверждения сетью заём появляется здесь.")}
             />
           )}
           <div className="stagger grid gap-4 md:grid-cols-2">
@@ -82,8 +80,8 @@ export function LoansPage() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-base font-extrabold">{nameOf(loan.borrower_member_id)}</div>
                       <div className="mut text-[13px]">
-                        {loan.due_at ? `вернуть до ${formatDateShort(loan.due_at)}` : 'срок не задан'}
-                        {overdue && <span className="ml-1.5 font-bold text-[#A5200F]">· просрочен</span>}
+                        {loan.due_at ? translate("вернуть до {0}", formatDateShort(loan.due_at)) : translate("срок не задан")}
+                        {overdue && <span className="ml-1.5 font-bold text-[#A5200F]">{translate("· просрочен")}</span>}
                       </div>
                     </div>
                     <LoanStatusBadge status={loan.status} />
@@ -91,12 +89,11 @@ export function LoansPage() {
                   </div>
                   <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
                     <Amount zat={loan.outstanding_zat} animate className="text-[22px] font-extrabold" />
-                    <span className="mut text-[13px]">
-                      из <Amount fiat="inline" zat={loan.principal_zat} size="sm" />
+                    <span className="mut text-[13px]">{translate("из ")}<Amount fiat="inline" zat={loan.principal_zat} size="sm" />
                     </span>
                   </div>
-                  <ProgressBar className="mt-2" part={loan.repaid_zat} total={loan.principal_zat} label={`Возвращено ${formatBps(shareBps(loan.repaid_zat, loan.principal_zat))}`} tone={overdue ? 'amber' : 'green'} />
-                  <p className="mut mt-2 text-[13px]">Возвращено {formatBps(shareBps(loan.repaid_zat, loan.principal_zat))}</p>
+                  <ProgressBar className="mt-2" part={loan.repaid_zat} total={loan.principal_zat} label={translate("Возвращено {0}", formatBps(shareBps(loan.repaid_zat, loan.principal_zat)))} tone={overdue ? 'amber' : 'green'} />
+                  <p className="mut mt-2 text-[13px]">{translate("Возвращено ")}{formatBps(shareBps(loan.repaid_zat, loan.principal_zat))}</p>
                 </Link>
               )
             })}
@@ -104,9 +101,7 @@ export function LoansPage() {
           {query.hasNextPage && (
             <div className="mt-4 text-center">
               <button type="button" className="btn btn-bo" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-                {query.isFetchingNextPage && <Spinner />}
-                Показать ещё
-              </button>
+                {query.isFetchingNextPage && <Spinner />}{translate("Показать ещё")}</button>
             </div>
           )}
           </>

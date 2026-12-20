@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { z } from 'zod'
 import type { LoanProposalInput, LoanWriteoffProposalInput, PotTransferProposalInput, ReimbursementProposalInput, SpendProposalInput } from '../api/mutations'
 import type { PotDirection } from './statuses'
@@ -9,38 +10,38 @@ import { parseZecToZat } from './money'
  * в API они превращаются в zatoshi только здесь, через bigint.
  */
 
-const hoursField = z.string().regex(/^\d+$/, 'Выберите срок голосования')
-const purposeField = (hint: string) => z.string().trim().min(1, hint).max(500, 'Не больше 500 символов')
+const hoursField = z.string().regex(/^\d+$/, translate("Выберите срок голосования"))
+const purposeField = (hint: string) => z.string().trim().min(1, hint).max(500, translate("Не больше 500 символов"))
 
 export const spendFormSchema = z.object({
   recipient: addressField,
   amount: positiveZecField,
   maxFee: zecFeeField,
   sourcePotId: z.string(),
-  purpose: purposeField('Укажите цель расхода'),
+  purpose: purposeField(translate("Укажите цель расхода")),
   hours: hoursField,
 })
 export type SpendFormValues = z.infer<typeof spendFormSchema>
 
 export const potTransferFormSchema = z.object({
-  potId: z.string().min(1, 'Выберите копилку'),
+  potId: z.string().min(1, translate("Выберите копилку")),
   direction: z.enum(['to_pot', 'from_pot']),
   amount: positiveZecField,
-  purpose: purposeField('Коротко опишите, зачем перенос'),
+  purpose: purposeField(translate("Коротко опишите, зачем перенос")),
   hours: hoursField,
 })
 export type PotTransferFormValues = z.infer<typeof potTransferFormSchema>
 
 /** Срок займа: дата в будущем или пусто. */
-const dueDateField = z.string().refine((v) => v === '' || dueDateToIso(v) !== undefined, 'Срок возврата должен быть в будущем')
+const dueDateField = z.string().refine((v) => v === '' || dueDateToIso(v) !== undefined, translate("Срок возврата должен быть в будущем"))
 
 export const loanFormSchema = z.object({
-  borrowerMemberId: z.string().min(1, 'Выберите заёмщика'),
+  borrowerMemberId: z.string().min(1, translate("Выберите заёмщика")),
   recipient: addressField,
   amount: positiveZecField,
   maxFee: zecFeeField,
   dueDate: dueDateField,
-  purpose: purposeField('Укажите цель займа'),
+  purpose: purposeField(translate("Укажите цель займа")),
   hours: hoursField,
 })
 export type LoanFormValues = z.infer<typeof loanFormSchema>
@@ -49,14 +50,14 @@ export const reimbursementFormSchema = z.object({
   recipient: addressField,
   amount: positiveZecField,
   maxFee: zecFeeField,
-  purpose: purposeField('Укажите, что вы оплатили'),
+  purpose: purposeField(translate("Укажите, что вы оплатили")),
   hours: hoursField,
 })
 export type ReimbursementFormValues = z.infer<typeof reimbursementFormSchema>
 
 export const writeoffFormSchema = z.object({
-  loanId: z.string().min(1, 'Выберите заём'),
-  purpose: purposeField('Укажите причину списания'),
+  loanId: z.string().min(1, translate("Выберите заём")),
+  purpose: purposeField(translate("Укажите причину списания")),
   hours: hoursField,
 })
 export type WriteoffFormValues = z.infer<typeof writeoffFormSchema>
@@ -71,7 +72,7 @@ export function dueDateToIso(value: string, now: number = Date.now()): string | 
 
 function zat(value: string): string {
   const parsed = parseZecToZat(value)
-  if (parsed === null) throw new Error(`Некорректная сумма: ${value}`)
+  if (parsed === null) throw new Error(translate("Некорректная сумма: {0}", value))
   return parsed.toString()
 }
 
@@ -134,11 +135,11 @@ export const NEW_PROPOSAL_KINDS = ['spend', 'pot_transfer', 'loan', 'reimburseme
 export type NewProposalKind = (typeof NEW_PROPOSAL_KINDS)[number]
 
 export const NEW_PROPOSAL_KIND_LABEL: Record<NewProposalKind, string> = {
-  spend: 'Расход',
-  pot_transfer: 'Копилка',
-  loan: 'Заём',
-  reimbursement: 'Возмещение',
-  loan_writeoff: 'Списание долга',
+  spend: translate("Расход"),
+  pot_transfer: translate("Копилка"),
+  loan: translate("Заём"),
+  reimbursement: translate("Возмещение"),
+  loan_writeoff: translate("Списание долга"),
 }
 
 export function isNewProposalKind(value: unknown): value is NewProposalKind {

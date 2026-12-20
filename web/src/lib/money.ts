@@ -1,7 +1,8 @@
+import { language, translate } from '../i18n/translate'
 /**
  * Деньги в zatoshi: только целые числа и строки. Ни одного float.
  * 1 ZEC = 100_000_000 zatoshi (8 знаков после запятой).
- * Формат отображения — русский: «1 245,90 ZEC» (запятая, тонкий пробел в группах).
+ * Группы разделяет неразрывный пробел, десятичный знак зависит от языка интерфейса.
  */
 
 export const ZAT_PER_ZEC = 100_000_000n
@@ -37,7 +38,7 @@ export function parseZecToZat(input: string): bigint | null {
 /** Разбор строки zatoshi из контракта: ^(0|[1-9][0-9]{0,18})$. */
 export function parseZatString(zat: string): bigint {
   if (!/^(0|[1-9][0-9]{0,18})$/.test(zat)) {
-    throw new Error(`Некорректная сумма zatoshi: ${JSON.stringify(zat)}`)
+    throw new Error(translate("Некорректная сумма zatoshi: {0}", JSON.stringify(zat)))
   }
   return BigInt(zat)
 }
@@ -56,7 +57,7 @@ export function formatZec(zat: bigint | string, options: FormatZecOptions = {}):
   const frac = (abs % ZAT_PER_ZEC).toString().padStart(ZEC_DECIMALS, '0')
   const fracTrimmed = options.trimTrailingZeros ? frac.replace(/0+$/, '').padEnd(2, '0') : frac
   const sign = negative ? '\u2212' : ''
-  const dot = fracTrimmed ? ',' : ''
+  const dot = fracTrimmed ? (language === 'en' ? '.' : ',') : ''
   return `${sign}${groupDigits(whole)}${dot}${fracTrimmed}`
 }
 
@@ -72,5 +73,5 @@ export function sumZat(values: Array<bigint | string>): bigint {
 
 /** Человекочитаемый порог подписи: threshold=2 при 3 подписантах → «2 из 3». */
 export function formatThreshold(threshold: number, signers: number): string {
-  return `${threshold} из ${signers}`
+  return translate("{0} из {1}", threshold, signers)
 }

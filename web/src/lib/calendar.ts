@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import type { CalendarEntry } from '../api/queries'
 
 export const MAX_RANGE_DAYS = 366
@@ -6,10 +7,10 @@ const DAY_MS = 86_400_000
 export type CalendarSource = CalendarEntry['source']
 
 export const SOURCE_META: Record<CalendarSource, { label: string; chip: string; dot: string }> = {
-  custom: { label: 'Событие', chip: 'bg-[#E4EAF8] text-[#2F56A5]', dot: 'bg-[#4A78C2]' },
-  proposal: { label: 'Голосование', chip: 'bg-[#DDF3E4] text-[#13683A]', dot: 'bg-[#13804A]' },
-  loan: { label: 'Заём', chip: 'bg-[#FDE6D2] text-[#B54708]', dot: 'bg-[#D9822B]' },
-  fund: { label: 'Фонд', chip: 'bg-[#EADFF7] text-[#6B3FA0]', dot: 'bg-[#7A6BC4]' },
+  custom: { label: translate("Событие"), chip: 'bg-[#E4EAF8] text-[#2F56A5]', dot: 'bg-[#4A78C2]' },
+  proposal: { label: translate("Голосование"), chip: 'bg-[#DDF3E4] text-[#13683A]', dot: 'bg-[#13804A]' },
+  loan: { label: translate("Заём"), chip: 'bg-[#FDE6D2] text-[#B54708]', dot: 'bg-[#D9822B]' },
+  fund: { label: translate("Фонд"), chip: 'bg-[#EADFF7] text-[#6B3FA0]', dot: 'bg-[#7A6BC4]' },
 }
 
 export function startOfDay(date: Date): Date {
@@ -63,11 +64,11 @@ export function gridRange(weeks: GridDay[][]): { from: Date; to: Date } {
 export function periodRange(fromKey: string, toKey: string): { range: { from: Date; to: Date } | null; error: string | null } {
   const from = parseDayKey(fromKey)
   const to = parseDayKey(toKey)
-  if (!from || !to) return { range: null, error: 'Укажите обе даты' }
-  if (to < from) return { range: null, error: 'Конец периода раньше начала' }
+  if (!from || !to) return { range: null, error: translate("Укажите обе даты") }
+  if (to < from) return { range: null, error: translate("Конец периода раньше начала") }
   const end = addDays(to, 1)
   // Сравниваем в миллисекундах, как бэкенд: переход на летнее время не должен пробить лимит
-  if (end.getTime() - from.getTime() > MAX_RANGE_DAYS * DAY_MS) return { range: null, error: `Период не больше ${MAX_RANGE_DAYS} дней` }
+  if (end.getTime() - from.getTime() > MAX_RANGE_DAYS * DAY_MS) return { range: null, error: translate("Период не больше {0} дней", MAX_RANGE_DAYS) }
   return { range: { from, to: end }, error: null }
 }
 
@@ -114,7 +115,7 @@ export function toLocalInput(date: Date): string {
   return `${dayKey(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
-const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь']
+const MONTHS = [translate("январь"), translate("февраль"), translate("март"), translate("апрель"), translate("май"), translate("июнь"), translate("июль"), translate("август"), translate("сентябрь"), translate("октябрь"), translate("ноябрь"), translate("декабрь")]
 
 export function monthTitle(year: number, month: number): string {
   const name = MONTHS[month] ?? ''

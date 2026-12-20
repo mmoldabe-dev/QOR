@@ -1,11 +1,12 @@
+import { translate } from '../i18n/translate'
 import { z } from 'zod'
 import { formatZec, parseZecToZat } from './money'
 
 /** Сроки открытого голосования в формах заявок. */
 export const VOTING_DURATIONS = [
-  { label: '24 часа', hours: 24 },
-  { label: '3 дня', hours: 72 },
-  { label: '7 дней', hours: 168 },
+  { label: translate("24 часа"), hours: 24 },
+  { label: translate("3 дня"), hours: 72 },
+  { label: translate("7 дней"), hours: 168 },
 ] as const
 
 export const DEFAULT_VOTING_HOURS = 24
@@ -21,23 +22,23 @@ export function votingDeadline(hours: number, now: number = Date.now()): string 
 /** Положительная сумма в ZEC из поля ввода. */
 export const positiveZecField = z
   .string()
-  .refine((v) => parseZecToZat(v) !== null, 'Введите корректную сумму')
-  .refine((v) => (parseZecToZat(v) ?? 0n) > 0n, 'Сумма должна быть больше нуля')
+  .refine((v) => parseZecToZat(v) !== null, translate("Введите корректную сумму"))
+  .refine((v) => (parseZecToZat(v) ?? 0n) > 0n, translate("Сумма должна быть больше нуля"))
 
 /** Сумма в ZEC, ноль допустим (комиссия). */
-export const zecFeeField = z.string().refine((v) => parseZecToZat(v) !== null, 'Введите корректный лимит комиссии')
+export const zecFeeField = z.string().refine((v) => parseZecToZat(v) !== null, translate("Введите корректный лимит комиссии"))
 
 /** Необязательная положительная сумма: пустая строка означает «не задана». */
 export const optionalPositiveZecField = z
   .string()
-  .refine((v) => v.trim() === '' || parseZecToZat(v) !== null, 'Введите корректную сумму')
-  .refine((v) => v.trim() === '' || (parseZecToZat(v) ?? 0n) > 0n, 'Сумма должна быть больше нуля')
+  .refine((v) => v.trim() === '' || parseZecToZat(v) !== null, translate("Введите корректную сумму"))
+  .refine((v) => v.trim() === '' || (parseZecToZat(v) ?? 0n) > 0n, translate("Сумма должна быть больше нуля"))
 
-export const addressField = z.string().trim().min(8, 'Адрес Zcash testnet').max(512, 'Слишком длинный адрес')
+export const addressField = z.string().trim().min(8, translate("Адрес Zcash testnet")).max(512, translate("Слишком длинный адрес"))
 
 /** zatoshi → строка для поля ввода: без группировки, без хвостовых нулей. */
 export function zatToZecInput(zat: bigint | string): string {
-  return formatZec(zat).replaceAll('\u00A0', '').replace('\u2212', '-').replace(/(,\d*?)0+$/, '$1').replace(/,$/, '')
+  return formatZec(zat).replaceAll('\u00A0', '').replace('\u2212', '-').replace(/([,.]\d*?)0+$/, '$1').replace(/[,.]$/, '')
 }
 
 /** Доля part от total в сотых процента (0…10000), целочисленно и без float. */

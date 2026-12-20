@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { formatMoneyPrimary, type KztRate } from '../fiat'
 import { parseZatString } from '../money'
 
@@ -68,9 +69,9 @@ function zatText(data: Record<string, unknown>, key: string, rate?: KztRate): st
 }
 
 const TX_FAILED_REASONS: Record<string, string> = {
-  rejected_by_network: 'сеть отклонила транзакцию',
-  expired: 'истёк срок подписи',
-  signing_failed: 'не удалось собрать подпись',
+  rejected_by_network: translate("сеть отклонила транзакцию"),
+  expired: translate("истёк срок подписи"),
+  signing_failed: translate("не удалось собрать подпись"),
 }
 
 /** Короткий человекочитаемый текст для ленты фонда. */
@@ -79,80 +80,80 @@ export function describeEvent(event: FundEvent, rate?: KztRate): string {
   const zat = zatText(data, 'amount_zat', rate)
   switch (event.type) {
     case 'member.joined':
-      return typeof data['name'] === 'string' ? `${data['name']} присоединился к фонду` : 'Новый участник'
+      return typeof data['name'] === 'string' ? translate("{0} присоединился к фонду", data['name']) : translate("Новый участник")
     case 'member.left':
-      return 'Участник покинул фонд'
+      return translate("Участник покинул фонд")
     case 'keygen.round_ready': {
       const round = typeof data['round'] === 'number' ? data['round'] : ''
-      return round === '' ? 'Раунд создания ключа готов' : `Раунд ${round} создания ключа готов`
+      return round === '' ? translate("Раунд создания ключа готов") : translate("Раунд {0} создания ключа готов", round)
     }
     case 'keygen.completed':
-      return 'Ключ фонда создан'
+      return translate("Ключ фонда создан")
     case 'deposit.detected':
-      return zat ? `Пополнение ${zat} увидено в сети` : 'Пополнение увидено в сети'
+      return zat ? translate("Пополнение {0} увидено в сети", zat) : translate("Пополнение увидено в сети")
     case 'deposit.confirmed':
-      return zat ? `Пополнение ${zat} зачислено` : 'Пополнение зачислено'
+      return zat ? translate("Пополнение {0} зачислено", zat) : translate("Пополнение зачислено")
     case 'proposal.created': {
       const purpose = typeof data['purpose'] === 'string' ? `«${data['purpose']}» ` : ''
-      return zat ? `Новая заявка: ${purpose}${zat}` : 'Новая заявка'
+      return zat ? translate("Новая заявка: {0}{1}", purpose, zat) : translate("Новая заявка")
     }
     case 'proposal.updated':
-      return 'Заявка изменена, голоса сброшены'
+      return translate("Заявка изменена, голоса сброшены")
     case 'vote.cast':
-      return data['decision'] === 'reject' ? 'Голос «против» отдан' : 'Голос «за» отдан'
+      return data['decision'] === 'reject' ? translate("Голос «против» отдан") : translate("Голос «за» отдан")
     case 'proposal.approved':
-      return 'Заявка одобрена'
+      return translate("Заявка одобрена")
     case 'proposal.rejected':
-      return 'Заявка отклонена'
+      return translate("Заявка отклонена")
     case 'proposal.expired':
-      return 'Голосование истекло'
+      return translate("Голосование истекло")
     case 'proposal.cancelled':
-      return 'Заявка отменена автором'
+      return translate("Заявка отменена автором")
     case 'signing.package_ready':
-      return 'Пакет подписи готов, ждём частичные подписи'
+      return translate("Пакет подписи готов, ждём частичные подписи")
     case 'tx.broadcast':
-      return zat ? `Транзакция на ${zat} отправлена в сеть` : 'Транзакция отправлена в сеть'
+      return zat ? translate("Транзакция на {0} отправлена в сеть", zat) : translate("Транзакция отправлена в сеть")
     case 'tx.confirmed':
-      return 'Транзакция подтверждена сетью'
+      return translate("Транзакция подтверждена сетью")
     case 'tx.failed': {
       const reason = typeof data['reason'] === 'string' ? (TX_FAILED_REASONS[data['reason']] ?? data['reason']) : null
-      return reason ? `Транзакция не удалась: ${reason}` : 'Транзакция не удалась'
+      return reason ? translate("Транзакция не удалась: {0}", reason) : translate("Транзакция не удалась")
     }
     case 'pot.created':
-      return typeof data['name'] === 'string' ? `Создана копилка «${data['name']}»` : 'Создана копилка'
+      return typeof data['name'] === 'string' ? translate("Создана копилка «{0}»", data['name']) : translate("Создана копилка")
     case 'pot.updated':
-      return data['status'] === 'closed' ? 'Копилка закрыта' : 'Копилка изменена'
+      return data['status'] === 'closed' ? translate("Копилка закрыта") : translate("Копилка изменена")
     case 'loan.created': {
       const principal = zatText(data, 'principal_zat', rate)
-      return principal ? `Выдан заём на ${principal}` : 'Выдан заём'
+      return principal ? translate("Выдан заём на {0}", principal) : translate("Выдан заём")
     }
     case 'loan.repayment_recorded':
       return data['status'] === 'repaid'
-        ? 'Заём полностью возвращён'
+        ? translate("Заём полностью возвращён")
         : zat
-          ? `Возврат по займу ${zat} засчитан`
-          : 'Возврат по займу засчитан'
+          ? translate("Возврат по займу {0} засчитан", zat)
+          : translate("Возврат по займу засчитан")
     case 'loan.written_off': {
       const written = zatText(data, 'written_off_zat', rate)
-      return written ? `Долг по займу списан: ${written}` : 'Долг по займу списан'
+      return written ? translate("Долг по займу списан: {0}", written) : translate("Долг по займу списан")
     }
     case 'guarantee.created':
-      return zat ? `Участник поручился по займу на ${zat}` : 'Участник поручился по займу'
+      return zat ? translate("Участник поручился по займу на {0}", zat) : translate("Участник поручился по займу")
     case 'split.created': {
       const title = typeof data['title'] === 'string' ? `«${data['title']}» ` : ''
       const total = zatText(data, 'total_zat', rate)
-      return `Расход разделён: ${title}${total}`.trimEnd()
+      return translate("Расход разделён: {0}{1}", title, total).trimEnd()
     }
     case 'debt.settled':
-      return zat ? `Долг между участниками погашен: ${zat}` : 'Долг между участниками погашен'
+      return zat ? translate("Долг между участниками погашен: {0}", zat) : translate("Долг между участниками погашен")
     case 'fund.closing':
-      return data['initiated_by'] === 'schedule' ? 'Срок фонда истёк: фонд закрывается' : 'Владелец запустил закрытие фонда'
+      return data['initiated_by'] === 'schedule' ? translate("Срок фонда истёк: фонд закрывается") : translate("Владелец запустил закрытие фонда")
     case 'fund.closed':
-      return 'Фонд закрыт, деньги выплачены участникам'
+      return translate("Фонд закрыт, деньги выплачены участникам")
     case 'chat.message':
-      return typeof data['body'] === 'string' ? `Сообщение в чате: ${data['body']}` : 'Новое сообщение в чате'
+      return typeof data['body'] === 'string' ? translate("Сообщение в чате: {0}", data['body']) : translate("Новое сообщение в чате")
     case 'reminder.due':
-      return typeof data['title'] === 'string' ? `Напоминание: ${data['title']}` : 'Напоминание из календаря'
+      return typeof data['title'] === 'string' ? translate("Напоминание: {0}", data['title']) : translate("Напоминание из календаря")
   }
 }
 

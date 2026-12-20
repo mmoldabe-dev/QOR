@@ -1,3 +1,4 @@
+import { dateLocale, translate } from '../i18n/translate'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { BellRing, CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
@@ -33,8 +34,8 @@ import { formatDateTime } from '../lib/dates'
 import { useFundMembers } from '../lib/members'
 import { cn } from '../lib/utils'
 
-const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' })
+const WEEKDAYS = [translate("Пн"), translate("Вт"), translate("Ср"), translate("Чт"), translate("Пт"), translate("Сб"), translate("Вс")]
+const timeFormat = new Intl.DateTimeFormat(dateLocale, { hour: '2-digit', minute: '2-digit' })
 
 type View = 'month' | 'period'
 
@@ -96,16 +97,15 @@ function AgendaRow({
         {target ? <EntryLink target={target}>{title}</EntryLink> : title}
         {entry.remind_at && (
           <span className="mut mt-0.5 flex items-center gap-1 text-[12px]">
-            <BellRing className="size-3.5" strokeWidth={1.8} />
-            Напомнит {formatDateTime(entry.remind_at)}
+            <BellRing className="size-3.5" strokeWidth={1.8} />{translate("Напомнит ")}{formatDateTime(entry.remind_at)}
           </span>
         )}
       </div>
       <span className={cn('pill !h-6 !text-[12px]', entry.visibility === 'personal' ? '!bg-[#EEF2EF] !text-[#3A4A41]' : '')}>
-        {entry.visibility === 'personal' ? 'Личное' : 'Для фонда'}
+        {entry.visibility === 'personal' ? translate("Личное") : translate("Для фонда")}
       </span>
       {canDelete && (
-        <button type="button" aria-label={`Удалить событие «${entry.title}»`} onClick={() => onDelete(entry)} className="grid size-10 flex-none place-items-center rounded-full text-[#5B6B62] transition-colors duration-150 hover:bg-[#FFE1DC] hover:text-[#A5200F]">
+        <button type="button" aria-label={translate("Удалить событие «{0}»", entry.title)} onClick={() => onDelete(entry)} className="grid size-10 flex-none place-items-center rounded-full text-[#5B6B62] transition-colors duration-150 hover:bg-[#FFE1DC] hover:text-[#A5200F]">
           <Trash2 className="size-[18px]" strokeWidth={1.8} />
         </button>
       )}
@@ -178,20 +178,18 @@ export function CalendarPage() {
   return (
     <div className="stagger">
       <PageHeader
-        title="Календарь"
-        subtitle="Сроки голосований и займов, окончание фонда, ваши события и напоминания"
+        title={translate("Календарь")}
+        subtitle={translate("Сроки голосований и займов, окончание фонда, ваши события и напоминания")}
         actions={
           <button type="button" onClick={() => setCreating(true)} className="btn btn-bg !min-h-[48px]" disabled={directory.me === undefined}>
-            <Plus className="size-5" strokeWidth={2} />
-            Добавить событие
-          </button>
+            <Plus className="size-5" strokeWidth={2} />{translate("Добавить событие")}</button>
         }
       />
 
       <div className="card relative !p-[20px_24px]">
         <FetchBar active={query.isFetching && !query.isPending} />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="radiogroup" aria-label="Режим просмотра" className="inline-flex gap-1 rounded-[14px] bg-[#F1F5F2] p-1">
+          <div role="radiogroup" aria-label={translate("Режим просмотра")} className="inline-flex gap-1 rounded-[14px] bg-[#F1F5F2] p-1">
             {(['month', 'period'] as const).map((v) => (
               <button
                 key={v}
@@ -204,19 +202,19 @@ export function CalendarPage() {
                 }}
                 className={cn('min-h-10 rounded-[10px] px-4 text-[13px] font-bold transition-[background-color,color,box-shadow] duration-200 md:min-h-[36px]', view === v ? 'bg-white text-[#13683A] shadow-sm' : 'text-[#3A4A41]')}
               >
-                {v === 'month' ? 'Месяц' : 'Период'}
+                {v === 'month' ? translate("Месяц") : translate("Период")}
               </button>
             ))}
           </div>
           {view === 'month' ? (
             <div className="flex w-full items-center gap-2 sm:w-auto">
-              <button type="button" aria-label="Предыдущий месяц" onClick={() => shiftMonth(-1)} className="btn btn-bo !min-h-[40px] !px-3">
+              <button type="button" aria-label={translate("Предыдущий месяц")} onClick={() => shiftMonth(-1)} className="btn btn-bo !min-h-[40px] !px-3">
                 <ChevronLeft className="size-5" strokeWidth={1.8} />
               </button>
               <span className="min-w-0 flex-1 text-center text-[17px] font-extrabold sm:min-w-[150px] sm:flex-none" aria-live="polite">
                 {monthTitle(cursor.year, cursor.month)}
               </span>
-              <button type="button" aria-label="Следующий месяц" onClick={() => shiftMonth(1)} className="btn btn-bo !min-h-[40px] !px-3">
+              <button type="button" aria-label={translate("Следующий месяц")} onClick={() => shiftMonth(1)} className="btn btn-bo !min-h-[40px] !px-3">
                 <ChevronRight className="size-5" strokeWidth={1.8} />
               </button>
               <button
@@ -226,22 +224,16 @@ export function CalendarPage() {
                   setPickedDay(null)
                   setCursor({ year: today.getFullYear(), month: today.getMonth() })
                 }}
-              >
-                Сегодня
-              </button>
+              >{translate("Сегодня")}</button>
             </div>
           ) : (
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label className="l" htmlFor="cal-from">
-                  С
-                </label>
+                <label className="l" htmlFor="cal-from">{translate("С")}</label>
                 <input id="cal-from" type="date" className="f !h-10 !w-[160px]" value={fromKey} onChange={(e) => setFromKey(e.target.value)} />
               </div>
               <div>
-                <label className="l" htmlFor="cal-to">
-                  По
-                </label>
+                <label className="l" htmlFor="cal-to">{translate("По")}</label>
                 <input id="cal-to" type="date" className="f !h-10 !w-[160px]" value={toKey} onChange={(e) => setToKey(e.target.value)} />
               </div>
             </div>
@@ -249,7 +241,7 @@ export function CalendarPage() {
         </div>
         {view === 'period' && period.error && <p className="shake mt-2 text-[13px] font-bold text-destructive">{period.error}</p>}
 
-        <ul className="mut mt-4 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[12px]" aria-label="Обозначения">
+        <ul className="mut mt-4 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[12px]" aria-label={translate("Обозначения")}>
           {(Object.keys(SOURCE_META) as CalendarSource[]).map((s) => (
             <li key={s} className="flex items-center gap-1.5">
               <span className={cn('size-2.5 rounded-full', SOURCE_META[s].dot)} aria-hidden />
@@ -278,7 +270,7 @@ export function CalendarPage() {
                       key={day.key}
                       type="button"
                       role="gridcell"
-                      aria-label={`${day.date.getDate()} ${monthTitle(day.date.getFullYear(), day.date.getMonth()).split(' ')[0]!.toLowerCase()}, записей: ${list.length}`}
+                      aria-label={translate("{0} {1}, записей: {2}", day.date.getDate(), monthTitle(day.date.getFullYear(), day.date.getMonth()).split(' ')[0]!.toLowerCase(), list.length)}
                       aria-pressed={picked}
                       onClick={() => setPickedDay(picked ? null : day.key)}
                       data-testid={`day-${day.key}`}
@@ -297,7 +289,7 @@ export function CalendarPage() {
                             {entry.title}
                           </span>
                         ))}
-                        {list.length > 2 && <span className="mut px-1 text-[11px] font-bold">ещё {list.length - 2}</span>}
+                        {list.length > 2 && <span className="mut px-1 text-[11px] font-bold">{translate("ещё ")}{list.length - 2}</span>}
                       </span>
                       <span className="flex flex-wrap gap-0.5 md:hidden" aria-hidden>
                         {list.slice(0, 4).map((entry) => (
@@ -316,12 +308,10 @@ export function CalendarPage() {
       <section className="card mt-5 !p-[22px_24px_12px]" aria-labelledby="agenda-title">
         <div className="row flex-wrap justify-between gap-2">
           <h2 id="agenda-title" className="text-xl font-extrabold">
-            {pickedDay ? dayLabel(parseDayKey(pickedDay) ?? today) : view === 'month' ? `Записи: ${monthTitle(cursor.year, cursor.month)}` : 'Записи периода'}
+            {pickedDay ? dayLabel(parseDayKey(pickedDay) ?? today) : view === 'month' ? translate("Записи: {0}", monthTitle(cursor.year, cursor.month)) : translate("Записи периода")}
           </h2>
           {pickedDay && (
-            <button type="button" className="lnk" onClick={() => setPickedDay(null)}>
-              Показать всё
-            </button>
+            <button type="button" className="lnk" onClick={() => setPickedDay(null)}>{translate("Показать всё")}</button>
           )}
         </div>
         {query.isPending && range !== null && (
@@ -333,9 +323,7 @@ export function CalendarPage() {
         {query.isError && (
           <Alert variant="destructive" className="mt-3">
             {errorText(query.error)}{' '}
-            <button type="button" className="lnk" onClick={() => void query.refetch()}>
-              Повторить
-            </button>
+            <button type="button" className="lnk" onClick={() => void query.refetch()}>{translate("Повторить")}</button>
           </Alert>
         )}
         {removal.isError && (
@@ -348,8 +336,8 @@ export function CalendarPage() {
             <span className="ic bg-[#EEF2EF] text-[#5B6B62]">
               <CalendarDays className="size-6" strokeWidth={1.8} />
             </span>
-            <p className="text-[15px] font-bold">В этом периоде записей нет</p>
-            <p className="mut max-w-[340px] text-[14px]">Добавьте событие или напоминание. Сроки голосований и займов появятся здесь сами.</p>
+            <p className="text-[15px] font-bold">{translate("В этом периоде записей нет")}</p>
+            <p className="mut max-w-[340px] text-[14px]">{translate("Добавьте событие или напоминание. Сроки голосований и займов появятся здесь сами.")}</p>
           </div>
         )}
         {visibleDays.map(([key, list]) => (
@@ -363,12 +351,12 @@ export function CalendarPage() {
           </div>
         ))}
         {query.isSuccess && !canManageFund && role !== undefined && (
-          <p className="mut sep mt-2 py-3 text-[12px]">События фонда удаляет их автор, владелец или администратор.</p>
+          <p className="mut sep mt-2 py-3 text-[12px]">{translate("События фонда удаляет их автор, владелец или администратор.")}</p>
         )}
       </section>
 
-      <Modal open={creating} onClose={() => setCreating(false)} title="Новое событие">
-        <p className="mut -mt-1 mb-4 text-[14px] leading-[1.5]">Напоминание придёт уведомлением в приложении в назначенное время.</p>
+      <Modal open={creating} onClose={() => setCreating(false)} title={translate("Новое событие")}>
+        <p className="mut -mt-1 mb-4 text-[14px] leading-[1.5]">{translate("Напоминание придёт уведомлением в приложении в назначенное время.")}</p>
         <EventForm
           fundId={fundId}
           initialStart={defaultStart(pickedDay ? parseDayKey(pickedDay) : null)}
@@ -377,16 +365,12 @@ export function CalendarPage() {
         />
       </Modal>
 
-      <Modal open={deleting !== null} onClose={() => setDeleting(null)} title="Удалить событие?">
-        {deleting && <p className="mut -mt-1 mb-4 text-[14px] leading-[1.5]">«{deleting.title}» исчезнет из календаря.</p>}
+      <Modal open={deleting !== null} onClose={() => setDeleting(null)} title={translate("Удалить событие?")}>
+        {deleting && <p className="mut -mt-1 mb-4 text-[14px] leading-[1.5]">«{deleting.title}{translate("» исчезнет из календаря.")}</p>}
         <div className="flex flex-wrap justify-end gap-3">
-          <button type="button" onClick={() => setDeleting(null)} className="btn btn-bo">
-            Отмена
-          </button>
+          <button type="button" onClick={() => setDeleting(null)} className="btn btn-bo">{translate("Отмена")}</button>
           <button type="button" disabled={removal.isPending} onClick={() => deleting && removal.mutate(deleting)} className="btn btn-danger">
-            {removal.isPending && <Spinner className="text-white" />}
-            Удалить
-          </button>
+            {removal.isPending && <Spinner className="text-white" />}{translate("Удалить")}</button>
         </div>
       </Modal>
     </div>

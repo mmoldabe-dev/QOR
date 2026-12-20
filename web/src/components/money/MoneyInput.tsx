@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { useId, useState, type ComponentProps } from 'react'
 import { useController, type Control, type FieldPathByValue, type FieldValues } from 'react-hook-form'
 import { formatKztInput, parseKztToZat, type KztRate } from '../../lib/fiat'
@@ -33,7 +34,7 @@ export function MoneyInput({ id, value, onChange, showConversion = true, classNa
     ? draft.text
     : value === INVALID_AMOUNT ? '' : formatted
   const hasConversion = Boolean(rate) && showConversion && zat !== null
-  const unitDescription = isPending ? 'Курс тенге загружается.' : rate ? 'Сумма в тенге.' : 'Сумма в ZEC. Курс тенге пока недоступен.'
+  const unitDescription = isPending ? translate("Курс тенге загружается.") : rate ? translate("Сумма в тенге.") : translate("Сумма в ZEC. Курс тенге пока недоступен.")
 
   return (
     <>

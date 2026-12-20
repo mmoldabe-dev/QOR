@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { Link } from '@tanstack/react-router'
 import { Maximize2, MessageCircle, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -27,11 +28,11 @@ export function ChatDrawer({ fundId, fundName }: { fundId: string; fundName: str
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        aria-label={unread > 0 ? `Чат фонда, непрочитанных: ${unread}` : 'Чат фонда'}
+        aria-label={unread > 0 ? translate("Чат фонда, непрочитанных: {0}", unread) : translate("Чат фонда")}
         className="btn btn-bg fixed bottom-24 right-4 z-20 !min-h-12 gap-2 !rounded-full !bg-[#0F6B45] !px-4 shadow-[0_8px_20px_-6px_rgba(15,100,60,0.6)] md:bottom-6 md:right-6"
       >
         <MessageCircle className="size-5" strokeWidth={1.8} aria-hidden />
-        <span className="max-md:sr-only">Чат</span>
+        <span className="max-md:sr-only">{translate("Чат")}</span>
         {unread > 0 && (
           <Pulse value={unread} className="rounded-full bg-white px-[7px] py-[2px] text-[11px] font-bold leading-none text-[#0F6B45]">
             {unread > 99 ? '99+' : unread}
@@ -59,8 +60,8 @@ export function ChatDrawer({ fundId, fundName }: { fundId: string; fundName: str
               <Link
                 to="/chat"
                 search={{ fund: fundId }}
-                aria-label="На весь экран"
-                title="На весь экран"
+                aria-label={translate("На весь экран")}
+                title={translate("На весь экран")}
                 className="btn btn-bo !size-11 shrink-0 !p-0 text-[#24513A]"
                 onClick={() => setOpen(false)}
               >
@@ -69,7 +70,7 @@ export function ChatDrawer({ fundId, fundName }: { fundId: string; fundName: str
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Закрыть чат"
+                aria-label={translate("Закрыть чат")}
                 className="grid size-11 shrink-0 place-items-center rounded-[14px] text-[#52655A] hover:bg-[#EDF4EE]"
               >
                 <X className="size-5" strokeWidth={1.8} aria-hidden />

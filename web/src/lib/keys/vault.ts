@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translate'
 import { openDB, type IDBPDatabase } from 'idb'
 import { useSyncExternalStore } from 'react'
 
@@ -97,7 +98,7 @@ export function keyShareStatus(fundId: string): KeyShareStatus {
 
 function subtle(): SubtleCrypto {
   const c = globalThis.crypto?.subtle
-  if (!c) throw new VaultError('WebCrypto недоступен: нужен защищённый контекст (https или localhost)')
+  if (!c) throw new VaultError(translate("WebCrypto недоступен: нужен защищённый контекст (https или localhost)"))
   return c
 }
 
@@ -164,7 +165,7 @@ async function encryptToEnvelope(fundId: string, password: string, plain: Uint8A
 export async function decryptEnvelope(fundId: string, password: string, envelopeJson: string): Promise<Uint8Array> {
   const envelope = JSON.parse(envelopeJson) as Envelope
   if (envelope.v !== 1 || envelope.fundId !== fundId) {
-    throw new VaultError('Конверт ключа не совпадает с фондом')
+    throw new VaultError(translate("Конверт ключа не совпадает с фондом"))
   }
   const key = await derivePasswordKey(password, fromBase64(envelope.salt))
   try {
@@ -175,7 +176,7 @@ export async function decryptEnvelope(fundId: string, password: string, envelope
     )
     return new Uint8Array(plain)
   } catch {
-    throw new VaultError('Не удалось расшифровать долю ключа: неверный пароль')
+    throw new VaultError(translate("Не удалось расшифровать долю ключа: неверный пароль"))
   }
 }
 
@@ -198,7 +199,7 @@ async function db(): Promise<IDBPDatabase> {
 
 /** Сохранить долю зашифрованной паролем. Разблокированную копию в памяти не трогает. */
 export async function saveKeyShare(fundId: string, share: Uint8Array, password: string): Promise<void> {
-  if (share.length === 0) throw new VaultError('Пустая доля ключа')
+  if (share.length === 0) throw new VaultError(translate("Пустая доля ключа"))
   const envelope = await encryptToEnvelope(fundId, password, share)
   const database = await db()
   const record: ShareRecord = { fundId, envelope, createdAt: new Date().toISOString() }
@@ -210,7 +211,7 @@ export async function saveKeyShare(fundId: string, share: Uint8Array, password: 
 export async function unlockKeyShare(fundId: string, password: string): Promise<void> {
   const database = await db()
   const record = (await database.get(SHARES, fundId)) as ShareRecord | undefined
-  if (!record) throw new VaultError('Доля ключа ещё не сохранена в этом браузере')
+  if (!record) throw new VaultError(translate("Доля ключа ещё не сохранена в этом браузере"))
   const share = await decryptEnvelope(fundId, password, record.envelope)
   unlocked.get(fundId)?.fill(0)
   unlocked.set(fundId, share)
@@ -239,10 +240,10 @@ export async function getKeyShareOrDemo(fundId: string, allowDemo: boolean): Pro
   if (share) return share
   const stored = (await (await db()).get(SHARES, fundId)) as ShareRecord | undefined
   if (stored) {
-    throw new VaultError('Доля ключа сохранена, но заблокирована. Разблокируйте её на экране фонда.')
+    throw new VaultError(translate("Доля ключа сохранена, но заблокирована. Разблокируйте её на экране фонда."))
   }
   if (!allowDemo) {
-    throw new VaultError('На этом устройстве нет доли ключа. Импортируйте резервную копию в профиле.')
+    throw new VaultError(translate("На этом устройстве нет доли ключа. Импортируйте резервную копию в профиле."))
   }
   const demo = new Uint8Array(32)
   crypto.getRandomValues(demo)
@@ -261,7 +262,7 @@ export async function refreshKeyShareStatus(fundId: string): Promise<KeyShareSta
 export async function exportBackup(fundId: string, fundName?: string): Promise<string> {
   const database = await db()
   const record = (await database.get(SHARES, fundId)) as ShareRecord | undefined
-  if (!record) throw new VaultError('Доля ключа ещё не сохранена')
+  if (!record) throw new VaultError(translate("Доля ключа ещё не сохранена"))
   const backup: KeyShareBackup = {
     kind: 'qor-key-share-backup',
     v: 1,
@@ -296,7 +297,7 @@ export const MAX_RECOVERY_BYTES = 64 * 1024
 /** Создаёт отдельную копию для офлайн-кода. Пароль основной копии не нужен. */
 export async function createRecoveryBackup(fundId: string, userId: string): Promise<{ code: string; json: string }> {
   const share = getUnlockedShare(fundId)?.slice()
-  if (!share) throw new VaultError('Сначала разблокируйте долю ключа')
+  if (!share) throw new VaultError(translate("Сначала разблокируйте долю ключа"))
   try {
     const code = toBase64(crypto.getRandomValues(new Uint8Array(24))).replaceAll('+', '-').replaceAll('/', '_')
     const envelope = await encryptToEnvelope(recoveryScope(fundId, userId), code, share)
@@ -314,24 +315,24 @@ export async function downloadRecoveryBackup(fundId: string, userId: string): Pr
 
 /** Сначала проверяет комплект, затем заменяет локальную копию и закрывает старую сессию. */
 export async function restoreRecoveryBackup(fundId: string, userId: string, json: string, code: string, password: string): Promise<void> {
-  if (json.length > MAX_RECOVERY_BYTES) throw new VaultError('Файл восстановления слишком большой')
+  if (json.length > MAX_RECOVERY_BYTES) throw new VaultError(translate("Файл восстановления слишком большой"))
   let backup: { kind?: unknown; fundId?: unknown; userId?: unknown; envelope?: unknown } | null
   try {
     backup = JSON.parse(json) as typeof backup
   } catch {
-    throw new VaultError('Файл восстановления не читается')
+    throw new VaultError(translate("Файл восстановления не читается"))
   }
   if (!backup || backup.kind !== RECOVERY_KIND || typeof backup.envelope !== 'string') {
-    throw new VaultError('Это не файл восстановления QOR')
+    throw new VaultError(translate("Это не файл восстановления QOR"))
   }
   if (backup.fundId !== fundId || backup.userId !== userId) {
-    throw new VaultError('Комплект создан для другого фонда или аккаунта')
+    throw new VaultError(translate("Комплект создан для другого фонда или аккаунта"))
   }
   let share: Uint8Array
   try {
     share = await decryptEnvelope(recoveryScope(fundId, userId), code, backup.envelope)
   } catch {
-    throw new VaultError('Проверьте код и файл восстановления')
+    throw new VaultError(translate("Проверьте код и файл восстановления"))
   }
   try {
     await saveKeyShare(fundId, share, password)
@@ -347,17 +348,17 @@ export async function importBackup(fundId: string, backupJson: string): Promise<
   try {
     backup = JSON.parse(backupJson) as KeyShareBackup
   } catch {
-    throw new VaultError('Файл бэкапа не читается')
+    throw new VaultError(translate("Файл бэкапа не читается"))
   }
   if (backup.kind !== 'qor-key-share-backup' || backup.v !== 1) {
-    throw new VaultError('Это не бэкап доли ключа QOR')
+    throw new VaultError(translate("Это не бэкап доли ключа QOR"))
   }
   if (backup.fundId !== fundId) {
-    throw new VaultError('Бэкап принадлежит другому фонду')
+    throw new VaultError(translate("Бэкап принадлежит другому фонду"))
   }
   const envelope = JSON.parse(backup.envelope) as Envelope
   if (envelope.fundId !== fundId) {
-    throw new VaultError('Конверт внутри бэкапа не совпадает с фондом')
+    throw new VaultError(translate("Конверт внутри бэкапа не совпадает с фондом"))
   }
   const database = await db()
   await database.put(SHARES, { fundId, envelope: backup.envelope, createdAt: backup.createdAt } satisfies ShareRecord)
@@ -440,7 +441,7 @@ export async function takeNonces(fundId: string, proposalId: string, version: nu
     )
     return new Uint8Array(plain)
   } catch {
-    throw new VaultError('Nonces не расшифровываются: доля ключа менялась — сессия подписи потеряна')  }
+    throw new VaultError(translate("Nonces не расшифровываются: доля ключа менялась — сессия подписи потеряна"))  }
 }
 
 /** Очистка хранилища и сессии (используется в тестах). */

@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
@@ -15,9 +16,9 @@ import { cn } from '../lib/utils'
 type FundType = components['schemas']['FundType']
 
 const FUND_TYPES: { value: FundType; title: string; hint: string }[] = [
-  { value: 'permanent', title: 'Постоянный', hint: 'Без даты окончания' },
-  { value: 'temporary', title: 'Временный', hint: 'Закрывается в указанный день' },
-  { value: 'family', title: 'Семейный', hint: 'Для родных и близких' },
+  { value: 'permanent', title: translate("Постоянный"), hint: translate("Без даты окончания") },
+  { value: 'temporary', title: translate("Временный"), hint: translate("Закрывается в указанный день") },
+  { value: 'family', title: translate("Семейный"), hint: translate("Для родных и близких") },
 ]
 
 /** Экран «Новый фонд» — разметка по макету: тип-карточки, степпер порога, aside «Что будет дальше». */
@@ -57,11 +58,9 @@ export function NewFundPage() {
         <Link to="/funds" className="lnk mb-[14px]">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m15 6-6 6 6 6" />
-          </svg>
-          Фонды
-        </Link>
-        <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">Новый фонд</h1>
-        <p className="mut mt-1.5 text-[15px]">Название, тип и порог подписей</p>
+          </svg>{translate("Фонды")}</Link>
+        <h1 className="text-[30px] font-extrabold tracking-[-0.02em]">{translate("Новый фонд")}</h1>
+        <p className="mut mt-1.5 text-[15px]">{translate("Название, тип и порог подписей")}</p>
       </div>
 
       <div className="stagger no-enter flex flex-wrap items-start gap-6">
@@ -69,18 +68,16 @@ export function NewFundPage() {
           onSubmit={form.handleSubmit((values) => mutation.mutate(values as { name: string; type: FundType; threshold: number; endsAt: string }))}
           className="card min-w-0 flex-[1_1_440px] !p-[30px]"
         >
-          <h2 className="text-xl font-extrabold">Параметры</h2>
+          <h2 className="text-xl font-extrabold">{translate("Параметры")}</h2>
 
           <div className="mt-5">
-            <label className="l" htmlFor="name">
-              Название
-            </label>
-            <input id="name" className="f" placeholder="Бурабай" {...form.register('name')} />
+            <label className="l" htmlFor="name">{translate("Название")}</label>
+            <input id="name" className="f" placeholder={translate("Бурабай")} {...form.register('name')} />
             {form.formState.errors.name && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.name.message}</p>}
           </div>
 
           <div className="mt-5">
-            <span className="l">Тип фонда</span>
+            <span className="l">{translate("Тип фонда")}</span>
             <div className="flex flex-wrap gap-2.5">
               {FUND_TYPES.map((option) => {
                 const selected = type === option.value
@@ -113,11 +110,11 @@ export function NewFundPage() {
           </div>
 
           <div className="mt-5">
-            <span className="l">Порог подписей</span>
+            <span className="l">{translate("Порог подписей")}</span>
             <div className="row gap-3">
               <button
                 type="button"
-                aria-label="Меньше"
+                aria-label={translate("Меньше")}
                 onClick={() => setThreshold(-1)}
                 className="grid size-[50px] place-items-center rounded-[14px] border border-[#CFD9D2] bg-white transition-transform duration-150 active:scale-95"
               >
@@ -128,7 +125,7 @@ export function NewFundPage() {
               </span>
               <button
                 type="button"
-                aria-label="Больше"
+                aria-label={translate("Больше")}
                 onClick={() => setThreshold(1)}
                 className="grid size-[50px] place-items-center rounded-[14px] border border-[#CFD9D2] bg-white transition-transform duration-150 active:scale-95"
               >
@@ -137,20 +134,18 @@ export function NewFundPage() {
                 </svg>
               </button>
             </div>
-            <p className="mut mt-2 text-[13px]">Минимум 2. Столько подписей нужно для каждого платежа.</p>
+            <p className="mut mt-2 text-[13px]">{translate("Минимум 2. Столько подписей нужно для каждого платежа.")}</p>
             {form.formState.errors.threshold && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.threshold.message}</p>}
           </div>
 
           <div className={cn('mt-5 transition-opacity duration-200', type !== 'temporary' && 'opacity-60')}>
-            <label className="l" htmlFor="endsAt">
-              Дата окончания
-            </label>
+            <label className="l" htmlFor="endsAt">{translate("Дата окончания")}</label>
             <input
               id="endsAt"
               type={type === 'temporary' ? 'datetime-local' : 'text'}
               className="f"
               disabled={type !== 'temporary'}
-              placeholder="Только для временного фонда"
+              placeholder={translate("Только для временного фонда")}
               {...form.register('endsAt')}
             />
             {form.formState.errors.endsAt && <p className="shake mt-1 text-xs text-destructive">{form.formState.errors.endsAt.message}</p>}
@@ -163,12 +158,8 @@ export function NewFundPage() {
           )}
           <div className="mt-7 flex flex-wrap gap-3">
             <button type="submit" className="btn btn-bg min-h-[50px] min-w-[200px]" disabled={mutation.isPending}>
-              {mutation.isPending && <Spinner />}
-              Создать фонд
-            </button>
-            <Link to="/funds" className="btn btn-bo min-h-[50px]">
-              Отмена
-            </Link>
+              {mutation.isPending && <Spinner />}{translate("Создать фонд")}</button>
+            <Link to="/funds" className="btn btn-bo min-h-[50px]">{translate("Отмена")}</Link>
           </div>
         </form>
 
@@ -178,14 +169,12 @@ export function NewFundPage() {
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z" />
                 <path d="m9 12 2 2 4-4" />
-              </svg>
-              Что будет дальше
-            </div>
+              </svg>{translate("Что будет дальше")}</div>
             <ol className="mt-[14px] list-decimal pl-5 text-[14px] leading-[1.7] text-[#35463C]">
-              <li>Фонд создан, вы владелец</li>
-              <li>Приглашаете участников по ссылке</li>
-              <li>Вместе проходите создание ключа</li>
-              <li>Фонд становится активным</li>
+              <li>{translate("Фонд создан, вы владелец")}</li>
+              <li>{translate("Приглашаете участников по ссылке")}</li>
+              <li>{translate("Вместе проходите создание ключа")}</li>
+              <li>{translate("Фонд становится активным")}</li>
             </ol>
           </div>
           <div className="card">
@@ -193,12 +182,8 @@ export function NewFundPage() {
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <circle cx="12" cy="12" r="9" />
                 <path d="M12 11v5M12 8v.01" />
-              </svg>
-              Пример
-            </div>
-            <p className="mut mt-2.5 text-[14px] leading-[1.55]">
-              Порог 3 при пяти участниках: любой платёж требует трёх подписей, и двое не смогут потратить деньги без ведома остальных.
-            </p>
+              </svg>{translate("Пример")}</div>
+            <p className="mut mt-2.5 text-[14px] leading-[1.55]">{translate("Порог 3 при пяти участниках: любой платёж требует трёх подписей, и двое не смогут потратить деньги без ведома остальных.")}</p>
           </div>
         </aside>
       </div>

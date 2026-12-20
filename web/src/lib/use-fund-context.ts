@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { fundOptions, meOptions, membersOptions } from '../api/queries'
 import type { components } from '../api/types.gen'
@@ -19,6 +20,6 @@ export function useFundContext(fundId: string) {
   const isManager = role === 'owner' || role === 'admin'
   const fundActive = fund?.status === 'active'
   const canTransact = fundActive && role !== undefined && role !== 'restricted'
-  const nameOf = (memberId: string): string => members.find((m) => m.id === memberId)?.name ?? 'Участник'
+  const nameOf = (memberId: string): string => members.find((m) => m.id === memberId)?.name ?? translate("Участник")
   return { fund, fundQuery, members, myMember, role, isManager, fundActive, canTransact, nameOf }
 }

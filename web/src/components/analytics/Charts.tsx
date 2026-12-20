@@ -1,3 +1,4 @@
+import { dateLocale, translate } from '../../i18n/translate'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { usePrefersReducedMotion } from '../../lib/motion/hooks'
 import { zatToKzt } from '../../lib/fiat'
@@ -12,7 +13,7 @@ const GREEN = '#13804A'
 const ORANGE = '#C26A3D'
 const PURPLE = '#7A6BC4'
 
-const compactKzt = new Intl.NumberFormat('ru-KZ', { notation: 'compact', maximumFractionDigits: 1 })
+const compactKzt = new Intl.NumberFormat(dateLocale, { notation: 'compact', maximumFractionDigits: 1 })
 
 function useMoneyTick(): (value: number) => string {
   const rate = useKztRate()
@@ -66,7 +67,7 @@ export function BalanceChart({ rows }: { rows: ChartRow[] }) {
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" {...axisProps} minTickGap={24} />
         <YAxis {...axisProps} width={76} tickFormatter={tick} />
-        <Tooltip content={<ChartTooltip keys={[{ field: 'balanceZat', label: 'Остаток', color: GREEN }]} />} />
+        <Tooltip content={<ChartTooltip keys={[{ field: 'balanceZat', label: translate("Остаток"), color: GREEN }]} />} />
         <Area type="monotone" dataKey="balance" stroke={GREEN} strokeWidth={2.5} fill="url(#balance-fill)" {...draw} />
       </AreaChart>
     </ResponsiveContainer>
@@ -87,15 +88,15 @@ export function FlowChart({ rows }: { rows: ChartRow[] }) {
           content={
             <ChartTooltip
               keys={[
-                { field: 'inflowZat', label: 'Поступления', color: GREEN },
-                { field: 'outflowZat', label: 'Расходы', color: ORANGE },
+                { field: 'inflowZat', label: translate("Поступления"), color: GREEN },
+                { field: 'outflowZat', label: translate("Расходы"), color: ORANGE },
               ]}
             />
           }
         />
         <Legend iconType="circle" wrapperStyle={{ fontSize: 13 }} />
-        <Bar dataKey="inflow" name="Поступления" fill={GREEN} radius={[3, 3, 0, 0]} {...draw} />
-        <Bar dataKey="outflow" name="Расходы" fill={ORANGE} radius={[3, 3, 0, 0]} {...draw} />
+        <Bar dataKey="inflow" name={translate("Поступления")} fill={GREEN} radius={[3, 3, 0, 0]} {...draw} />
+        <Bar dataKey="outflow" name={translate("Расходы")} fill={ORANGE} radius={[3, 3, 0, 0]} {...draw} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -110,8 +111,8 @@ export function FeesChart({ rows }: { rows: ChartRow[] }) {
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" {...axisProps} minTickGap={24} />
         <YAxis {...axisProps} width={76} tickFormatter={tick} />
-        <Tooltip cursor={{ fill: '#F1F5F2' }} content={<ChartTooltip keys={[{ field: 'feesZat', label: 'Комиссии', color: PURPLE }]} />} />
-        <Bar dataKey="fees" name="Комиссии" fill={PURPLE} radius={[3, 3, 0, 0]} {...draw} />
+        <Tooltip cursor={{ fill: '#F1F5F2' }} content={<ChartTooltip keys={[{ field: 'feesZat', label: translate("Комиссии"), color: PURPLE }]} />} />
+        <Bar dataKey="fees" name={translate("Комиссии")} fill={PURPLE} radius={[3, 3, 0, 0]} {...draw} />
       </BarChart>
     </ResponsiveContainer>
   )

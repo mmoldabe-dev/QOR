@@ -1,8 +1,9 @@
+import { translate } from '../../i18n/translate'
 import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 /** Содержимое ссылки «Назад»: оборачивается в <Link className="lnk"> на месте. */
-export function BackLabel({ children = 'Назад' }: { children?: ReactNode }) {
+export function BackLabel({ children = translate("Назад") }: { children?: ReactNode }) {
   return (
     <>
       <ChevronLeft className="size-[18px]" strokeWidth={1.8} />

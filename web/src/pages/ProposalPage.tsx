@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { BedDouble, Check, Clock3, KeyRound } from 'lucide-react'
@@ -29,9 +30,9 @@ import { cn } from '../lib/utils'
 type Proposal = components['schemas']['Proposal']
 type Member = components['schemas']['Member']
 
-const SIGNED_STAGES = ['Голосование', 'Подписание', 'Отправка', 'Подтверждено'] as const
+const SIGNED_STAGES = [translate("Голосование"), translate("Подписание"), translate("Отправка"), translate("Подтверждено")] as const
 // Переносы в копилку и списание долга подписи в сети не требуют
-const UNSIGNED_STAGES = ['Голосование', 'Выполнено'] as const
+const UNSIGNED_STAGES = [translate("Голосование"), translate("Выполнено")] as const
 
 function stageOf(status: string, signed: boolean): number {
   switch (status) {
@@ -50,23 +51,23 @@ function stageOf(status: string, signed: boolean): number {
 /** Итог для заявок, которые не дошли до сети. */
 const CLOSED_TEXT: Partial<Record<Proposal['status'], { title: string; text: string }>> = {
   insufficient_funds: {
-    title: 'Не хватает средств',
-    text: 'Голоса собраны, но свободного остатка мало. Пополните фонд: проверка повторится до конца срока голосования.',
+    title: translate("Не хватает средств"),
+    text: translate("Голоса собраны, но свободного остатка мало. Пополните фонд: проверка повторится до конца срока голосования."),
   },
-  rejected: { title: 'Заявка отклонена', text: 'Порог голосов «за» недостижим. Деньги не списаны.' },
-  cancelled: { title: 'Заявка отменена', text: 'Автор отменил заявку. Деньги не списаны.' },
-  expired: { title: 'Голосование истекло', text: 'Порог не набран за отведённое время. Деньги не списаны.' },
-  failed: { title: 'Транзакция не удалась', text: 'Сеть не приняла транзакцию или подпись не собралась. Резерв возвращён в фонд.' },
+  rejected: { title: translate("Заявка отклонена"), text: translate("Порог голосов «за» недостижим. Деньги не списаны.") },
+  cancelled: { title: translate("Заявка отменена"), text: translate("Автор отменил заявку. Деньги не списаны.") },
+  expired: { title: translate("Голосование истекло"), text: translate("Порог не набран за отведённое время. Деньги не списаны.") },
+  failed: { title: translate("Транзакция не удалась"), text: translate("Сеть не приняла транзакцию или подпись не собралась. Резерв возвращён в фонд.") },
 }
 
 /** Что сказать после подтверждения: у каждого вида заявки своё действие. */
 const CONFIRMED_TEXT: Record<Proposal['kind'], { title: string; text: string }> = {
-  spend: { title: 'Расход подтверждён', text: 'Транзакция подтверждена сетью Zcash. Резерв списан окончательно.' },
-  pot_transfer: { title: 'Перевод выполнен', text: 'Деньги перенесены внутри фонда, сетевая транзакция не нужна.' },
-  loan: { title: 'Заём выдан', text: 'Транзакция подтверждена сетью. Долг заёмщика учтён в займах фонда.' },
-  reimbursement: { title: 'Возмещение выплачено', text: 'Транзакция подтверждена сетью Zcash.' },
-  loan_writeoff: { title: 'Долг списан', text: 'Остаток долга списан, гарантии покрыли потерю в порядке выдачи.' },
-  closing: { title: 'Выплата подтверждена', text: 'Деньги выплачены участникам, фонд закрыт.' },
+  spend: { title: translate("Расход подтверждён"), text: translate("Транзакция подтверждена сетью Zcash. Резерв списан окончательно.") },
+  pot_transfer: { title: translate("Перевод выполнен"), text: translate("Деньги перенесены внутри фонда, сетевая транзакция не нужна.") },
+  loan: { title: translate("Заём выдан"), text: translate("Транзакция подтверждена сетью. Долг заёмщика учтён в займах фонда.") },
+  reimbursement: { title: translate("Возмещение выплачено"), text: translate("Транзакция подтверждена сетью Zcash.") },
+  loan_writeoff: { title: translate("Долг списан"), text: translate("Остаток долга списан, гарантии покрыли потерю в порядке выдачи.") },
+  closing: { title: translate("Выплата подтверждена"), text: translate("Деньги выплачены участникам, фонд закрыт.") },
 }
 
 /** Экран «Заявка» — разметка по макету: степпер этапов, карточка заявки, голоса по участникам, ваш голос. */
@@ -79,7 +80,7 @@ export function ProposalPage() {
         if (proposalQuery.isSuccess && proposalQuery.data.fund_id === fundId) {
           return <ProposalView fundId={fundId} proposalId={proposalId} proposal={proposalQuery.data} />
         }
-        if (proposalQuery.isSuccess || isNotFound(proposalQuery.error)) return <EntityNotFound fundId={fundId} title="Заявка не найдена" />
+        if (proposalQuery.isSuccess || isNotFound(proposalQuery.error)) return <EntityNotFound fundId={fundId} title={translate("Заявка не найдена")} />
         return <ErrorState error={proposalQuery.error} onRetry={() => void proposalQuery.refetch()} />
       }}
     </Loadable>
@@ -117,7 +118,7 @@ function ProposalView({ fundId, proposalId, proposal }: { fundId: string; propos
   return (
     <div>
       <Link to="/funds/$fundId/proposals" params={{ fundId }} className="lnk enter-fade -mt-2 mb-[18px]">
-        <BackLabel>К заявкам</BackLabel>
+        <BackLabel>{translate("К заявкам")}</BackLabel>
       </Link>
       <div className="flex flex-wrap items-start gap-6">
         <div className="stagger flex min-w-0 flex-[1_1_520px] flex-col gap-5">
@@ -151,8 +152,7 @@ function ProposalView({ fundId, proposalId, proposal }: { fundId: string; propos
                   <p className="mut mt-1 flex flex-wrap items-center gap-x-2 text-[14px]">
                     <span>{proposalKindLabel(proposal)}</span>
                     <span>·</span>
-                    <span>
-                      Создал {authorMember?.name ?? 'участник'} · {formatDayTime(proposal.created_at)}
+                    <span>{translate("Создал ")}{authorMember?.name ?? translate("участник")} · {formatDayTime(proposal.created_at)}
                     </span>
                     <ProposalStatusBadge status={proposal.status} />
                   </p>
@@ -184,12 +184,8 @@ function ProposalView({ fundId, proposalId, proposal }: { fundId: string; propos
           {signed && proposal.status === 'voting' && (
             <div className="card">
               <div className="row gap-2.5 text-base font-extrabold">
-                <KeyRound className="size-[22px] text-[#3A4A41]" strokeWidth={1.8} aria-hidden />
-                Подписание
-              </div>
-              <p className="mut mt-2 text-[14px] leading-[1.55]">
-                Начнётся после одобрения. Подписывают выбранные участники, ключи остаются в их браузерах.
-              </p>
+                <KeyRound className="size-[22px] text-[#3A4A41]" strokeWidth={1.8} aria-hidden />{translate("Подписание")}</div>
+              <p className="mut mt-2 text-[14px] leading-[1.55]">{translate("Начнётся после одобрения. Подписывают выбранные участники, ключи остаются в их браузерах.")}</p>
             </div>
           )}
           {signed && (proposal.status === 'approved' || proposal.status === 'signing') && proposal.signing_session_id && (
@@ -230,14 +226,13 @@ function VotesCard({
   return (
     <section className="card !p-[24px_28px_10px]">
       <div className="row justify-between">
-        <h2 className="text-xl font-extrabold">Голоса</h2>
+        <h2 className="text-xl font-extrabold">{translate("Голоса")}</h2>
         <b className="text-[#13683A]">
-          <Pulse value={approvedCount}>{approvedCount}</Pulse> из {votes.threshold} нужных
-        </b>
+          <Pulse value={approvedCount}>{approvedCount}</Pulse>{translate(" из ")}{votes.threshold}{translate(" нужных")}</b>
       </div>
       <div
         role="img"
-        aria-label={`Собрано ${approvedCount} голосов из ${votes.threshold}`}
+        aria-label={translate("Собрано {0} голосов из {1}", approvedCount, votes.threshold)}
         className="mt-[14px] h-2.5 overflow-hidden rounded-full bg-[#E6ECE7]"
       >
         <BarFill percent={progress} />
@@ -250,19 +245,17 @@ function VotesCard({
               <Avatar name={member.name} size="sm" className="!h-10 !w-10 !text-[13px]" />
               <div className="min-w-0 flex-[1_1_140px] text-[15px] font-bold">
                 {member.name}
-                {member.id === proposalQuery.data?.author_member_id && ' (автор)'}
+                {member.id === proposalQuery.data?.author_member_id && translate(" (автор)")}
               </div>
               {decision ? (
                 <Swap value={decision} className="pill">
                   <Check className="size-[14px]" strokeWidth={2.4} />
-                  {decision === 'approve' ? 'Одобрил' : 'Отклонил'}
+                  {decision === 'approve' ? translate("Одобрил") : translate("Отклонил")}
                 </Swap>
               ) : (
                 canShowPending && (
                   <Swap value="wait" className="pill bg-[#ECEFEC] text-[#3A4A41]">
-                    <Clock3 className="size-[14px]" strokeWidth={2.4} />
-                    Ждём голос
-                  </Swap>
+                    <Clock3 className="size-[14px]" strokeWidth={2.4} />{translate("Ждём голос")}</Swap>
                 )
               )}
             </div>
@@ -280,20 +273,20 @@ function MembersHistoryCard({ proposalId, feed }: { proposalId: string; feed: Re
     .reverse()
   const fresh = useFreshKeys(events.map((e) => e.id), 'tail')
   const labels: Record<string, string> = {
-    'proposal.created': 'Заявка создана',
-    'vote.cast': 'Голос отдан',
-    'proposal.approved': 'Заявка одобрена',
-    'proposal.rejected': 'Заявка отклонена',
-    'signing.package_ready': 'Пакет подписи готов',
-    'tx.broadcast': 'Транзакция отправлена',
-    'tx.confirmed': 'Транзакция подтверждена',
-    'tx.failed': 'Транзакция не удалась',
+    'proposal.created': translate("Заявка создана"),
+    'vote.cast': translate("Голос отдан"),
+    'proposal.approved': translate("Заявка одобрена"),
+    'proposal.rejected': translate("Заявка отклонена"),
+    'signing.package_ready': translate("Пакет подписи готов"),
+    'tx.broadcast': translate("Транзакция отправлена"),
+    'tx.confirmed': translate("Транзакция подтверждена"),
+    'tx.failed': translate("Транзакция не удалась"),
   }
   return (
     <section className="card">
-      <h2 className="text-base font-extrabold">История заявки</h2>
+      <h2 className="text-base font-extrabold">{translate("История заявки")}</h2>
       <ol className="mt-[14px] flex list-none flex-col gap-[14px] p-0 text-[14px]">
-        {events.length === 0 && <li className="mut">События появятся здесь по мере голосования.</li>}
+        {events.length === 0 && <li className="mut">{translate("События появятся здесь по мере голосования.")}</li>}
         {events.map((event) => (
           <li key={event.id} className={cn('row flex items-start gap-3', fresh.has(event.id) && 'enter')}>
             <span
@@ -374,10 +367,8 @@ function YourVoteCardBody({
     if (status === 'approved' || status === 'signing')
       return (
         <div className="card" style={{ background: '#FFF6EF', borderColor: '#F6DFCF' }}>
-          <h2 className="text-[18px] font-extrabold">Порог набран</h2>
-          <p className="mt-1.5 text-[14px] leading-[1.5] text-[#5A3A12]">
-            Голоса собраны. Идёт сбор подписей на устройствах выбранных участников.
-          </p>
+          <h2 className="text-[18px] font-extrabold">{translate("Порог набран")}</h2>
+          <p className="mt-1.5 text-[14px] leading-[1.5] text-[#5A3A12]">{translate("Голоса собраны. Идёт сбор подписей на устройствах выбранных участников.")}</p>
         </div>
       )
     if (status === 'confirmed')
@@ -399,16 +390,14 @@ function YourVoteCardBody({
 
   return (
     <div className="card" style={{ background: '#FFF6EF', borderColor: '#F6DFCF' }}>
-      <h2 className="flex items-center gap-2 text-[18px] font-extrabold">
-        Ваш голос
-        {myDecision && <SuccessCheck label="Голос принят" />}
+      <h2 className="flex items-center gap-2 text-[18px] font-extrabold">{translate("Ваш голос")}{myDecision && <SuccessCheck label={translate("Голос принят")} />}
       </h2>
       <p className="mt-1.5 text-[14px] leading-[1.5] text-[#5A3A12]">
         {myDecision
-          ? 'Вы уже голосовали. Решение нельзя изменить.'
+          ? translate("Вы уже голосовали. Решение нельзя изменить.")
           : canVote
-            ? 'Вы ещё не голосовали. Решение нельзя изменить.'
-            : 'Голосуют только подписанты фонда. Вы видите заявку без права голоса.'}
+            ? translate("Вы ещё не голосовали. Решение нельзя изменить.")
+            : translate("Голосуют только подписанты фонда. Вы видите заявку без права голоса.")}
       </p>
       {!myDecision && canVote && (
         <div className="mt-4 flex gap-2.5">
@@ -418,9 +407,7 @@ function YourVoteCardBody({
             disabled={approveMutation.isPending}
             className="btn btn-bg min-h-[50px] flex-1"
           >
-            <Check className="size-5" strokeWidth={2.4} />
-            Одобрить
-          </button>
+            <Check className="size-5" strokeWidth={2.4} />{translate("Одобрить")}</button>
           <button
             type="button"
             onClick={() => rejectMutation.mutate()}
@@ -429,9 +416,7 @@ function YourVoteCardBody({
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
               <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-            Отклонить
-          </button>
+            </svg>{translate("Отклонить")}</button>
         </div>
       )}
       {approveMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(approveMutation.error)}</p>}
@@ -442,9 +427,7 @@ function YourVoteCardBody({
           onClick={() => cancelMutation.mutate()}
           disabled={cancelMutation.isPending}
           className="lnk mt-3 !text-[13px]"
-        >
-          Отменить заявку
-        </button>
+        >{translate("Отменить заявку")}</button>
       )}
       {cancelMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(cancelMutation.error)}</p>}
     </div>
@@ -478,10 +461,10 @@ function SigningCard({ fundId, proposal, sessionId }: { fundId: string; proposal
         const outputs = proposalOutputs(proposal)
         const maxFeeZat = proposal.max_fee_zat
         if (maxFeeZat === undefined || maxFeeZat !== pkg.intent.max_fee_zat || !outputsMatch(outputs, intentOutputs(pkg.intent))) {
-          throw new Error('Пакет подписи не совпадает с заявкой: подпись отменена')
+          throw new Error(translate("Пакет подписи не совпадает с заявкой: подпись отменена"))
         }
         const nonces = await takeNonces(fundId, proposalId, session.proposal_version)
-        if (!nonces) throw new Error('Данные этой сессии подписи не найдены')
+        if (!nonces) throw new Error(translate("Данные этой сессии подписи не найдены"))
         const { signatureShare } = await signer.sign({
           keyShare, nonces, package: pkg.package, verificationPayload: pkg.verification_payload,
           approved: { network: 'testnet', outputs, maxFeeZat },
@@ -515,24 +498,22 @@ function SigningCard({ fundId, proposal, sessionId }: { fundId: string; proposal
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <circle cx="8" cy="15" r="4" />
           <path d="m11 12 9-9M16 7l3 3M14 9l2 2" />
-        </svg>
-        Подписание
-      </div>
+        </svg>{translate("Подписание")}</div>
       <p className="mut mt-2 text-[14px] leading-[1.55]">
-        {session.status === 'collecting_commitments' && 'Подтвердите участие: пакет собирается из commitments выбранных подписантов.'}
-        {session.status === 'collecting_shares' && 'Пакет готов. Подпишите на устройстве — ключ не покидает браузер.'}
-        {session.status === 'broadcast' && 'Подписи собраны, транзакция в сети.'}
-        {session.status === 'failed' && 'Сессия не удалась.'}
-        {!['collecting_commitments', 'collecting_shares', 'broadcast', 'failed'].includes(session.status) && 'Ожидание…'}
+        {session.status === 'collecting_commitments' && translate("Подтвердите участие: пакет собирается из commitments выбранных подписантов.")}
+        {session.status === 'collecting_shares' && translate("Пакет готов. Подпишите на устройстве — ключ не покидает браузер.")}
+        {session.status === 'broadcast' && translate("Подписи собраны, транзакция в сети.")}
+        {session.status === 'failed' && translate("Сессия не удалась.")}
+        {!['collecting_commitments', 'collecting_shares', 'broadcast', 'failed'].includes(session.status) && translate("Ожидание…")}
       </p>
       {session.status === 'collecting_commitments' && (
         <button type="button" onClick={() => commitmentMutation.mutate()} disabled={commitmentMutation.isPending || session.my_commitment_submitted} className="btn btn-bg mt-3 w-full">
-          {session.my_commitment_submitted ? 'Commitment отправлен' : 'Отправить commitment'}
+          {session.my_commitment_submitted ? translate("Commitment отправлен") : translate("Отправить commitment")}
         </button>
       )}
       {session.status === 'collecting_shares' && (
         <button type="button" onClick={() => shareMutation.mutate()} disabled={shareMutation.isPending || session.my_share_submitted} className="btn btn-bg mt-3 w-full">
-          {session.my_share_submitted ? 'Подпись отправлена' : 'Подписать на устройстве'}
+          {session.my_share_submitted ? translate("Подпись отправлена") : translate("Подписать на устройстве")}
         </button>
       )}
       {commitmentMutation.isError && <p className="shake mt-2 text-sm text-destructive">{errorText(commitmentMutation.error)}</p>}
@@ -555,13 +536,13 @@ function ProposalDetails({ proposal, members }: { proposal: Proposal; members: M
   const potId = proposal.pot_id ?? proposal.source_pot_id
   const potQuery = useQuery({ ...potOptions(potId ?? ''), enabled: potId !== undefined })
   const loanQuery = useQuery({ ...loanOptions(proposal.loan_id ?? ''), enabled: proposal.loan_id !== undefined })
-  const nameOf = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? 'Участник'
+  const nameOf = (memberId: string) => members.find((m) => m.id === memberId)?.name ?? translate("Участник")
   const outputs = proposalOutputs(proposal)
 
   return (
     <div className="mt-3">
       {outputs.length === 1 && outputs[0] && (
-        <DetailRow label="Получатель">
+        <DetailRow label={translate("Получатель")}>
           <b className="mono break-all text-[13px]">{outputs[0].address}</b>
         </DetailRow>
       )}
@@ -573,7 +554,7 @@ function ProposalDetails({ proposal, members }: { proposal: Proposal; members: M
           </DetailRow>
         ))}
       {proposal.kind === 'pot_transfer' && (
-        <DetailRow label="Копилка">
+        <DetailRow label={translate("Копилка")}>
           <b>
             {proposalKindLabel(proposal)}
             {potQuery.data && ` «${potQuery.data.name}»`}
@@ -581,51 +562,51 @@ function ProposalDetails({ proposal, members }: { proposal: Proposal; members: M
         </DetailRow>
       )}
       {proposal.kind === 'spend' && potId && (
-        <DetailRow label="Источник">
-          <b>{potQuery.data ? `Копилка «${potQuery.data.name}»` : 'Копилка'}</b>
+        <DetailRow label={translate("Источник")}>
+          <b>{potQuery.data ? translate("Копилка «{0}»", potQuery.data.name) : translate("Копилка")}</b>
         </DetailRow>
       )}
       {proposal.kind === 'loan' && proposal.borrower_member_id && (
-        <DetailRow label="Заёмщик">
+        <DetailRow label={translate("Заёмщик")}>
           <b>{nameOf(proposal.borrower_member_id)}</b>
         </DetailRow>
       )}
       {proposal.kind === 'loan' && proposal.due_at && (
-        <DetailRow label="Вернуть до">
+        <DetailRow label={translate("Вернуть до")}>
           <b>{formatDateTime(proposal.due_at)}</b>
         </DetailRow>
       )}
       {proposal.kind === 'reimbursement' && (
-        <DetailRow label="Получатель возмещения">
+        <DetailRow label={translate("Получатель возмещения")}>
           <b>{nameOf(proposal.payee_member_id ?? proposal.author_member_id)}</b>
         </DetailRow>
       )}
       {proposal.kind === 'loan_writeoff' && (
-        <DetailRow label="Заём">
+        <DetailRow label={translate("Заём")}>
           <b>
             {loanQuery.data ? (
               <>
-                {nameOf(loanQuery.data.borrower_member_id)}, остаток <Amount zat={loanQuery.data.outstanding_zat} fiat="inline" className="text-base font-bold" />
+                {nameOf(loanQuery.data.borrower_member_id)}{translate(", остаток ")}<Amount zat={loanQuery.data.outstanding_zat} fiat="inline" className="text-base font-bold" />
               </>
             ) : (
-              'Заём фонда'
+              translate("Заём фонда")
             )}
           </b>
         </DetailRow>
       )}
       {proposal.max_fee_zat !== undefined && (
-        <DetailRow label="Комиссия (максимум)">
+        <DetailRow label={translate("Комиссия (максимум)")}>
           <Amount zat={proposal.max_fee_zat} fiat="inline" className="text-base font-bold" />
         </DetailRow>
       )}
-      <DetailRow label="Голосование до">
+      <DetailRow label={translate("Голосование до")}>
         <b>
           {formatDayTime(proposal.expires_at)}
-          {timeLeft(proposal.expires_at) && <span className="mut ml-2 font-normal">(осталось {timeLeft(proposal.expires_at)})</span>}
+          {timeLeft(proposal.expires_at) && <span className="mut ml-2 font-normal">{translate("(осталось ")}{timeLeft(proposal.expires_at)})</span>}
         </b>
       </DetailRow>
       {proposal.txid && (
-        <DetailRow label="Транзакция">
+        <DetailRow label={translate("Транзакция")}>
           <a
             href={explorerTxUrl(proposal.txid)}
             target="_blank"

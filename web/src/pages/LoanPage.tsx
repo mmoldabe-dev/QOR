@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { Eraser } from 'lucide-react'
@@ -33,14 +34,14 @@ export function LoanPage() {
 
   const back = (
     <Link to="/funds/$fundId/loans" params={{ fundId }} className="lnk">
-      <BackLabel>Займы</BackLabel>
+      <BackLabel>{translate("Займы")}</BackLabel>
     </Link>
   )
   return (
     <Loadable pending={loanQuery.isPending} skeleton={<DetailSkeleton blocks={[208, 160, 112]} />}>
       {() => {
-        if (loanQuery.isSuccess && loanQuery.data.fund_id !== fundId) return <EntityNotFound fundId={fundId} title="Заём не найден" />
-        if (isNotFound(loanQuery.error)) return <EntityNotFound fundId={fundId} title="Заём не найден" />
+        if (loanQuery.isSuccess && loanQuery.data.fund_id !== fundId) return <EntityNotFound fundId={fundId} title={translate("Заём не найден")} />
+        if (isNotFound(loanQuery.error)) return <EntityNotFound fundId={fundId} title={translate("Заём не найден")} />
         if (!loanQuery.isSuccess) return <ErrorState error={loanQuery.error} onRetry={() => void loanQuery.refetch()} />
         const loan = loanQuery.data
         const isBorrower = myMember?.id === loan.borrower_member_id
@@ -52,47 +53,43 @@ export function LoanPage() {
           <div className="stagger space-y-6">
             <PageHeader
               back={back}
-              title={`Заём: ${nameOf(loan.borrower_member_id)}`}
+              title={translate("Заём: {0}", nameOf(loan.borrower_member_id))}
               badges={<LoanStatusBadge status={loan.status} />}
-              subtitle={`Выдан ${formatDateTime(loan.created_at)}`}
+              subtitle={translate("Выдан {0}", formatDateTime(loan.created_at))}
               actions={
                 active && canTransact && (
                   <Link to="/funds/$fundId/proposals/new" params={{ fundId }} search={{ kind: 'loan_writeoff', loanId }} className="btn btn-bo">
-                    <Eraser className="size-[18px]" strokeWidth={1.8} />
-                    Предложить списание долга
-                  </Link>
+                    <Eraser className="size-[18px]" strokeWidth={1.8} />{translate("Предложить списание долга")}</Link>
                 )
               }
             />
 
             <section className="card !p-[26px_28px]">
               <div className="flex flex-wrap gap-3">
-                <Stat label="Выдано">
+                <Stat label={translate("Выдано")}>
                   <Amount zat={loan.principal_zat} className="text-[20px] font-extrabold" />
                 </Stat>
-                <Stat label="Возвращено">
+                <Stat label={translate("Возвращено")}>
                   <Amount zat={loan.repaid_zat} animate className="text-[20px] font-extrabold text-[#13804A]" />
                 </Stat>
-                <Stat label="Остаток долга">
+                <Stat label={translate("Остаток долга")}>
                   <Amount zat={loan.outstanding_zat} animate className="text-[20px] font-extrabold" />
                 </Stat>
               </div>
-              <ProgressBar className="mt-5" part={loan.repaid_zat} total={loan.principal_zat} label={`Возвращено ${progress}`} tone={overdue ? 'amber' : 'green'} />
+              <ProgressBar className="mt-5" part={loan.repaid_zat} total={loan.principal_zat} label={translate("Возвращено {0}", progress)} tone={overdue ? 'amber' : 'green'} />
               <div className="mut mt-2 flex flex-wrap justify-between gap-2 text-[13px]">
-                <span>Возвращено {progress}</span>
+                <span>{translate("Возвращено ")}{progress}</span>
                 <span className={overdue ? 'font-bold text-[#A5200F]' : undefined}>
-                  {loan.due_at ? `Вернуть до ${formatDateTime(loan.due_at)}${overdue ? ' · просрочен' : ''}` : 'Срок возврата не задан'}
+                  {loan.due_at ? translate("Вернуть до {0}{1}", formatDateTime(loan.due_at), overdue ? translate(" · просрочен") : '') : translate("Срок возврата не задан")}
                 </span>
               </div>
               <p className="mt-4 text-[14px]">
-                <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: loan.proposal_id }} className="lnk">
-                  Заявка на этот заём
-                </Link>
+                <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: loan.proposal_id }} className="lnk">{translate("Заявка на этот заём")}</Link>
               </p>
             </section>
 
-            {loan.status === 'written_off' && <Note>Долг списан по решению участников; потерю покрыли гарантии в порядке выдачи.</Note>}
-            {loan.status === 'repaid' && <Note>Заём полностью возвращён, гарантии сняты.</Note>}
+            {loan.status === 'written_off' && <Note>{translate("Долг списан по решению участников; потерю покрыли гарантии в порядке выдачи.")}</Note>}
+            {loan.status === 'repaid' && <Note>{translate("Заём полностью возвращён, гарантии сняты.")}</Note>}
 
             <RepaymentCard loan={loan} fundId={fundId} canRecord={(isManager || isBorrower) && canTransact} isBorrower={isBorrower} />
             <GuaranteeCard loan={loan} fundId={fundId} myMemberId={myMember?.id} canGuarantee={canTransact} nameOf={nameOf} />

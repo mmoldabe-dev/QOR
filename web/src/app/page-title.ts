@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useQuery } from '@tanstack/react-query'
 import { useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -7,40 +8,40 @@ const BRAND = 'QOR'
 
 /** Название экрана по пути; порядок важен: более конкретные пути выше. */
 const PAGE_TITLES: [RegExp, string][] = [
-  [/^\/demo\/?$/, 'Демо-фонд'],
-  [/^\/login\/?$/, 'Вход'],
-  [/^\/register\/?$/, 'Регистрация'],
-  [/^\/invites\/accept\/?$/, 'Приглашение в фонд'],
-  [/^\/notifications\/?$/, 'Уведомления'],
-  [/^\/profile\/?$/, 'Профиль'],
-  [/^\/history\/?$/, 'История'],
-  [/^\/funds\/?$/, 'Фонды'],
-  [/^\/funds\/new\/?$/, 'Новый фонд'],
-  [/^\/funds\/[^/]+\/?$/, 'Обзор'],
-  [/^\/funds\/[^/]+\/members\/?$/, 'Участники'],
-  [/^\/funds\/[^/]+\/deposit\/?$/, 'Пополнить фонд'],
-  [/^\/funds\/[^/]+\/keygen\/?$/, 'Создание ключа'],
-  [/^\/funds\/[^/]+\/history\/?$/, 'История'],
-  [/^\/funds\/[^/]+\/proposals\/?$/, 'Заявки'],
-  [/^\/funds\/[^/]+\/proposals\/new\/?$/, 'Новая заявка'],
-  [/^\/funds\/[^/]+\/proposals\/[^/]+\/?$/, 'Заявка'],
-  [/^\/funds\/[^/]+\/pots\/?$/, 'Копилки'],
-  [/^\/funds\/[^/]+\/pots\/[^/]+\/?$/, 'Копилка'],
-  [/^\/funds\/[^/]+\/loans\/?$/, 'Займы'],
-  [/^\/funds\/[^/]+\/loans\/[^/]+\/?$/, 'Заём'],
-  [/^\/funds\/[^/]+\/contributions\/?$/, 'Вклады'],
-  [/^\/funds\/[^/]+\/closing\/?$/, 'Закрытие фонда'],
-  [/^\/funds\/[^/]+\/splits\/?$/, 'Расходы и долги'],
-  [/^\/funds\/[^/]+\/calendar\/?$/, 'Календарь'],
-  [/^\/chat\/?$/, 'Чат'],
-  [/^\/funds\/[^/]+\/analytics\/?$/, 'Аналитика'],
+  [/^\/demo\/?$/, translate("Демо-фонд")],
+  [/^\/login\/?$/, translate("Вход")],
+  [/^\/register\/?$/, translate("Регистрация")],
+  [/^\/invites\/accept\/?$/, translate("Приглашение в фонд")],
+  [/^\/notifications\/?$/, translate("Уведомления")],
+  [/^\/profile\/?$/, translate("Профиль")],
+  [/^\/history\/?$/, translate("История")],
+  [/^\/funds\/?$/, translate("Фонды")],
+  [/^\/funds\/new\/?$/, translate("Новый фонд")],
+  [/^\/funds\/[^/]+\/?$/, translate("Обзор")],
+  [/^\/funds\/[^/]+\/members\/?$/, translate("Участники")],
+  [/^\/funds\/[^/]+\/deposit\/?$/, translate("Пополнить фонд")],
+  [/^\/funds\/[^/]+\/keygen\/?$/, translate("Создание ключа")],
+  [/^\/funds\/[^/]+\/history\/?$/, translate("История")],
+  [/^\/funds\/[^/]+\/proposals\/?$/, translate("Заявки")],
+  [/^\/funds\/[^/]+\/proposals\/new\/?$/, translate("Новая заявка")],
+  [/^\/funds\/[^/]+\/proposals\/[^/]+\/?$/, translate("Заявка")],
+  [/^\/funds\/[^/]+\/pots\/?$/, translate("Копилки")],
+  [/^\/funds\/[^/]+\/pots\/[^/]+\/?$/, translate("Копилка")],
+  [/^\/funds\/[^/]+\/loans\/?$/, translate("Займы")],
+  [/^\/funds\/[^/]+\/loans\/[^/]+\/?$/, translate("Заём")],
+  [/^\/funds\/[^/]+\/contributions\/?$/, translate("Вклады")],
+  [/^\/funds\/[^/]+\/closing\/?$/, translate("Закрытие фонда")],
+  [/^\/funds\/[^/]+\/splits\/?$/, translate("Расходы и долги")],
+  [/^\/funds\/[^/]+\/calendar\/?$/, translate("Календарь")],
+  [/^\/chat\/?$/, translate("Чат")],
+  [/^\/funds\/[^/]+\/analytics\/?$/, translate("Аналитика")],
 ]
 
 const FUND_PATH = /^\/funds\/([^/]+)\/.+/
 
 /** Заголовок вкладки: «Копилки · Поездка в горы — QOR». Корень: лендинг для гостя, «Главная» для вошедшего. */
 export function pageTitle(pathname: string, signedIn: boolean, fundName?: string): string {
-  if (pathname === '/') return signedIn ? `Главная — ${BRAND}` : `${BRAND}: общие деньги, которые никто не потратит в одиночку`
+  if (pathname === '/') return signedIn ? translate("Главная — {0}", BRAND) : translate("{0}: общие деньги, которые никто не потратит в одиночку", BRAND)
   const page = PAGE_TITLES.find(([pattern]) => pattern.test(pathname))?.[1]
   if (!page) return BRAND
   return fundName ? `${page} · ${fundName} — ${BRAND}` : `${page} — ${BRAND}`

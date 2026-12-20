@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { ClipboardList, Plus } from 'lucide-react'
@@ -17,10 +18,10 @@ import { useFundContext } from '../lib/use-fund-context'
 import { cn } from '../lib/utils'
 
 const FILTERS = [
-  { key: 'all', label: 'Все' },
-  { key: 'voting', label: 'На голосовании' },
-  { key: 'open', label: 'В работе' },
-  { key: 'done', label: 'Завершённые' },
+  { key: 'all', label: translate("Все") },
+  { key: 'voting', label: translate("На голосовании") },
+  { key: 'open', label: translate("В работе") },
+  { key: 'done', label: translate("Завершённые") },
 ] as const
 type FilterKey = (typeof FILTERS)[number]['key']
 
@@ -42,18 +43,16 @@ export function ProposalsPage() {
   return (
     <div className="stagger">
       <PageHeader
-        title="Заявки"
-        subtitle="Любое движение денег начинается с заявки и решения участников"
+        title={translate("Заявки")}
+        subtitle={translate("Любое движение денег начинается с заявки и решения участников")}
         actions={
           canTransact && (
             <Link to="/funds/$fundId/proposals/new" params={{ fundId }} className="btn btn-bg">
-              <Plus className="size-5" strokeWidth={2.2} />
-              Новая заявка
-            </Link>
+              <Plus className="size-5" strokeWidth={2.2} />{translate("Новая заявка")}</Link>
           )
         }
       />
-      <div role="group" aria-label="Фильтр заявок" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+      <div role="group" aria-label={translate("Фильтр заявок")} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         {FILTERS.map((f) => (
           <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} className={cn('chip', filter === f.key && 'chip-on')}>
             {f.label}
@@ -66,7 +65,7 @@ export function ProposalsPage() {
           <>
             {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
             {query.isSuccess && items.length === 0 && (
-              <EmptyState icon={<ClipboardList className="size-6" strokeWidth={1.8} />} title="Заявок нет" text="Расход, перенос в копилку, заём или возмещение появятся здесь, как только кто-то их создаст." />
+              <EmptyState icon={<ClipboardList className="size-6" strokeWidth={1.8} />} title={translate("Заявок нет")} text={translate("Расход, перенос в копилку, заём или возмещение появятся здесь, как только кто-то их создаст.")} />
             )}
             <div className="stagger space-y-3">
               {items.map((p) => (
@@ -92,9 +91,7 @@ export function ProposalsPage() {
             {query.hasNextPage && (
               <div className="mt-4 text-center">
                 <button type="button" className="btn btn-bo" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-                  {query.isFetchingNextPage && <Spinner />}
-                  Показать ещё
-                </button>
+                  {query.isFetchingNextPage && <Spinner />}{translate("Показать ещё")}</button>
               </div>
             )}
           </>

@@ -1,3 +1,4 @@
+import { dateLocale, translate } from '../i18n/translate'
 import type { AnalyticsBucket } from '../api/queries'
 import type { components } from '../api/types.gen'
 import { addDays, periodRange, startOfDay } from './calendar'
@@ -8,17 +9,17 @@ type Period = components['schemas']['AnalyticsPeriod']
 export type RangePreset = '7d' | '30d' | '90d' | 'month' | 'custom'
 
 export const PRESETS: ReadonlyArray<{ id: RangePreset; label: string; bucket: AnalyticsBucket }> = [
-  { id: '7d', label: '7 дней', bucket: 'day' },
-  { id: '30d', label: '30 дней', bucket: 'day' },
-  { id: '90d', label: '90 дней', bucket: 'week' },
-  { id: 'month', label: 'Этот месяц', bucket: 'day' },
-  { id: 'custom', label: 'Свой период', bucket: 'week' },
+  { id: '7d', label: translate("7 дней"), bucket: 'day' },
+  { id: '30d', label: translate("30 дней"), bucket: 'day' },
+  { id: '90d', label: translate("90 дней"), bucket: 'week' },
+  { id: 'month', label: translate("Этот месяц"), bucket: 'day' },
+  { id: 'custom', label: translate("Свой период"), bucket: 'week' },
 ]
 
 export const BUCKETS: ReadonlyArray<{ id: AnalyticsBucket; label: string }> = [
-  { id: 'day', label: 'По дням' },
-  { id: 'week', label: 'По неделям' },
-  { id: 'month', label: 'По месяцам' },
+  { id: 'day', label: translate("По дням") },
+  { id: 'week', label: translate("По неделям") },
+  { id: 'month', label: translate("По месяцам") },
 ]
 
 /** Диапазон пресета: границы по локальным суткам, конец включает сегодняшний день. */
@@ -55,8 +56,8 @@ export function zatForPlot(zat: string): number {
   return Number(parseZatString(zat))
 }
 
-const dayFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const monthFmt = new Intl.DateTimeFormat('ru-RU', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+const dayFmt = new Intl.DateTimeFormat(dateLocale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const monthFmt = new Intl.DateTimeFormat(dateLocale, { month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 /** Подпись периода; бэкенд режет периоды по UTC, поэтому и подписи в UTC. */
 export function periodLabel(startIso: string, bucket: AnalyticsBucket): string {

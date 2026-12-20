@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translate'
 import { FormMoneyInput } from '../components/money/MoneyInput'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -29,7 +30,7 @@ import { Pulse } from '../components/ui/motion'
 
 type FundClosing = components['schemas']['FundClosing']
 
-const STAGES = ['Фонд работает', 'Закрывается', 'Закрыт'] as const
+const STAGES = [translate("Фонд работает"), translate("Закрывается"), translate("Закрыт")] as const
 
 function BlockerLink({ fundId, target, label }: { fundId: string; target: BlockerTarget; label?: string }) {
   if (!target || !label) return null
@@ -73,11 +74,11 @@ function PayoutAddressCard({ fundId, locked }: { fundId: string; locked: boolean
 
   return (
     <section id="payout-address" className="card scroll-mt-24">
-      <h2 className="text-xl font-extrabold">Мой адрес выплаты</h2>
-      <p className="mut mt-1.5 text-[14px] leading-[1.55]">Укажите адрес своего Zcash-кошелька в тестовой сети. Если вам положена выплата, ZEC поступят на этот адрес после подтверждения перевода. Изменить адрес можно до начала голосования по выплате.</p>
+      <h2 className="text-xl font-extrabold">{translate("Мой адрес выплаты")}</h2>
+      <p className="mut mt-1.5 text-[14px] leading-[1.55]">{translate("Укажите адрес своего Zcash-кошелька в тестовой сети. Если вам положена выплата, ZEC поступят на этот адрес после подтверждения перевода. Изменить адрес можно до начала голосования по выплате.")}</p>
       {query.isPending && <Skeleton className="mt-4 h-12" />}
       {query.isError && !notSet && <div className="mt-4"><ErrorState error={query.error} onRetry={() => void query.refetch()} /></div>}
-      {notSet && !locked && <div className="mt-4"><Alert>Если у вас есть чистый вклад, укажите адрес до создания заявки на выплату.</Alert></div>}
+      {notSet && !locked && <div className="mt-4"><Alert>{translate("Если у вас есть чистый вклад, укажите адрес до создания заявки на выплату.")}</Alert></div>}
       {query.data && (
         <div className="mt-4 flex items-center gap-2 rounded-[14px] bg-[#F4F7F4] px-4 py-3">
           <Check className="size-5 flex-none text-[#13804A]" strokeWidth={2.4} />
@@ -85,20 +86,18 @@ function PayoutAddressCard({ fundId, locked }: { fundId: string; locked: boolean
         </div>
       )}
       {locked ? (
-        <div className="mt-4"><Note>Фонд закрыт: адрес изменить нельзя.</Note></div>
+        <div className="mt-4"><Note>{translate("Фонд закрыт: адрес изменить нельзя.")}</Note></div>
       ) : (
         !query.isPending && (query.isSuccess || notSet) && (
           <form onSubmit={(e) => void form.handleSubmit((v) => mutation.mutate(v))(e)} noValidate className="mt-4">
-            <label className="l" htmlFor="payout-input">{query.data ? 'Новый адрес' : 'Адрес'}</label>
+            <label className="l" htmlFor="payout-input">{query.data ? translate("Новый адрес") : translate("Адрес")}</label>
             <div className="flex flex-wrap gap-2.5">
               <input id="payout-input" className="f mono min-w-0 flex-[1_1_240px] !text-[13px]" placeholder="utest1…" autoComplete="off" {...form.register('address')} />
               <button type="submit" className="btn btn-bg" disabled={mutation.isPending}>
-                {mutation.isPending && <Spinner className="text-white" />}
-                Сохранить
-              </button>
+                {mutation.isPending && <Spinner className="text-white" />}{translate("Сохранить")}</button>
             </div>
             {form.formState.errors.address && <p role="alert" className="shake mt-1 text-xs text-destructive">{form.formState.errors.address.message}</p>}
-            {mutation.isError && <div className="mt-3"><Alert variant="destructive">{serverInvalid ? 'Некорректный адрес Zcash testnet' : errorText(mutation.error)}</Alert></div>}
+            {mutation.isError && <div className="mt-3"><Alert variant="destructive">{serverInvalid ? translate("Некорректный адрес Zcash testnet") : errorText(mutation.error)}</Alert></div>}
           </form>
         )
       )}
@@ -165,25 +164,21 @@ function PayoutPreview({ fundId, closing, isOwner, finish, finishing, finishErro
   if (closing.status === 'closed') {
     return lastConfirmed ? (
       <section className="card">
-        <h2 className="text-xl font-extrabold">Последняя выплата подтверждена</h2>
-        {myPayout && <p className="mt-2 text-sm">Вам отправлено <Amount zat={myPayout.amount_zat} fiat="inline" className="font-bold" /></p>}
-        <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: lastConfirmed.id }} className="lnk mt-3">
-          Посмотреть выплату
-        </Link>
+        <h2 className="text-xl font-extrabold">{translate("Последняя выплата подтверждена")}</h2>
+        {myPayout && <p className="mt-2 text-sm">{translate("Вам отправлено ")}<Amount zat={myPayout.amount_zat} fiat="inline" className="font-bold" /></p>}
+        <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: lastConfirmed.id }} className="lnk mt-3">{translate("Посмотреть выплату")}</Link>
       </section>
     ) : null
   }
 
   return (
     <>
-      <ClosingBlockers fundId={fundId} title="Что мешает выплате" blockers={closing.blockers} />
+      <ClosingBlockers fundId={fundId} title={translate("Что мешает выплате")} blockers={closing.blockers} />
 
       <section className="card !p-0">
         <div className="px-5 pb-3 pt-5 md:px-6">
-          <h2 className="text-xl font-extrabold">Расчёт выплат</h2>
-          <p className="mut mt-1 text-[14px]">
-            Пул <Amount fiat="inline" zat={closing.pool_zat} className="font-extrabold text-[#14231C]" /> (свободный остаток минус комиссия до <Amount fiat="inline" zat={closing.max_fee_zat} size="md" />) делится пропорционально чистым вкладам.
-          </p>
+          <h2 className="text-xl font-extrabold">{translate("Расчёт выплат")}</h2>
+          <p className="mut mt-1 text-[14px]">{translate("Пул ")}<Amount fiat="inline" zat={closing.pool_zat} className="font-extrabold text-[#14231C]" />{translate(" (свободный остаток минус комиссия до ")}<Amount fiat="inline" zat={closing.max_fee_zat} size="md" />{translate(") делится пропорционально чистым вкладам.")}</p>
         </div>
         {closing.payouts.length > 0 && (
           <>
@@ -191,22 +186,22 @@ function PayoutPreview({ fundId, closing, isOwner, finish, finishing, finishErro
               <table className="w-full min-w-[640px] border-collapse text-left text-[14px]">
                 <thead>
                   <tr className="text-[13px] text-[#5B6B62]">
-                    <th scope="col" className="px-6 py-3 font-bold">Участник</th>
-                    <th scope="col" className="px-3 py-3 text-right font-bold">Чистый вклад</th>
-                    <th scope="col" className="px-3 py-3 text-right font-bold">К выплате</th>
-                    <th scope="col" className="px-6 py-3 font-bold">Адрес</th>
+                    <th scope="col" className="px-6 py-3 font-bold">{translate("Участник")}</th>
+                    <th scope="col" className="px-3 py-3 text-right font-bold">{translate("Чистый вклад")}</th>
+                    <th scope="col" className="px-3 py-3 text-right font-bold">{translate("К выплате")}</th>
+                    <th scope="col" className="px-6 py-3 font-bold">{translate("Адрес")}</th>
                   </tr>
                 </thead>
                 <tbody className="stagger-fade">
                   {closing.payouts.map((p) => (
                     <tr key={p.member_id} className="border-t border-[#EAF0EB]">
                       <th scope="row" className="px-6 py-3 font-bold">
-                        <span className="flex items-center gap-3"><Avatar name={nameOf(p.member_id)} size="sm" />{nameOf(p.member_id)}{p.member_id === myMember?.id && <span className="mut text-[12px] font-semibold">вы</span>}</span>
+                        <span className="flex items-center gap-3"><Avatar name={nameOf(p.member_id)} size="sm" />{nameOf(p.member_id)}{p.member_id === myMember?.id && <span className="mut text-[12px] font-semibold">{translate("вы")}</span>}</span>
                       </th>
                       <td className="px-3 py-3 text-right"><Amount zat={p.net_zat} /></td>
                       <td className="px-3 py-3 text-right font-extrabold"><Amount zat={p.payout_zat} /></td>
                       <td className="px-6 py-3">
-                        {p.address ? <span className="mono break-all text-[12px]">{p.address}</span> : BigInt(p.payout_zat) > 0n ? <span className="pill pill-warn">адрес не задан</span> : <span className="mut">не требуется</span>}
+                        {p.address ? <span className="mono break-all text-[12px]">{p.address}</span> : BigInt(p.payout_zat) > 0n ? <span className="pill pill-warn">{translate("адрес не задан")}</span> : <span className="mut">{translate("не требуется")}</span>}
                       </td>
                     </tr>
                   ))}
@@ -220,14 +215,14 @@ function PayoutPreview({ fundId, closing, isOwner, finish, finishing, finishErro
                     <span className="flex items-center gap-2.5 font-bold"><Avatar name={nameOf(p.member_id)} size="sm" />{nameOf(p.member_id)}</span>
                     <Amount zat={p.payout_zat} className="font-extrabold" />
                   </div>
-                  <p className="mut mt-1 text-[13px]">Чистый вклад <Amount fiat="inline" zat={p.net_zat} size="sm" /></p>
-                  <p className="mt-1 break-all text-[12px]">{p.address ? <span className="mono">{p.address}</span> : BigInt(p.payout_zat) > 0n ? <span className="pill pill-warn">адрес не задан</span> : null}</p>
+                  <p className="mut mt-1 text-[13px]">{translate("Чистый вклад ")}<Amount fiat="inline" zat={p.net_zat} size="sm" /></p>
+                  <p className="mt-1 break-all text-[12px]">{p.address ? <span className="mono">{p.address}</span> : BigInt(p.payout_zat) > 0n ? <span className="pill pill-warn">{translate("адрес не задан")}</span> : null}</p>
                 </div>
               ))}
             </div>
             <div className="sep row flex-wrap justify-between px-5 py-4 text-[14px] md:px-6">
-              <span className="mut">Получателей: {recipients}</span>
-              <span>Всего к выплате: <Amount fiat="inline" zat={total} className="font-extrabold" /></span>
+              <span className="mut">{translate("Получателей: ")}{recipients}</span>
+              <span>{translate("Всего к выплате: ")}<Amount fiat="inline" zat={total} className="font-extrabold" /></span>
             </div>
           </>
         )}
@@ -235,45 +230,41 @@ function PayoutPreview({ fundId, closing, isOwner, finish, finishing, finishErro
 
       {payoutProposal ? (
         <section className="card">
-          <h2 className="text-xl font-extrabold">Заявка на выплату</h2>
+          <h2 className="text-xl font-extrabold">{translate("Заявка на выплату")}</h2>
           <div className="row mt-3 flex-wrap">
             <ProposalStatusBadge status={payoutProposal.status} />
-            <span className="mut text-[14px]">Голоса <Pulse value={payoutProposal.votes.approvals}>{payoutProposal.votes.approvals}</Pulse> из {payoutProposal.votes.threshold}</span>
-            <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: payoutProposal.id }} className="btn btn-bg ml-auto">Открыть заявку</Link>
+            <span className="mut text-[14px]">{translate("Голоса ")}<Pulse value={payoutProposal.votes.approvals}>{payoutProposal.votes.approvals}</Pulse>{translate(" из ")}{payoutProposal.votes.threshold}</span>
+            <Link to="/funds/$fundId/proposals/$proposalId" params={{ fundId, proposalId: payoutProposal.id }} className="btn btn-bg ml-auto">{translate("Открыть заявку")}</Link>
           </div>
-          <p className="mut mt-3 text-[14px]">Участники голосуют и подписывают общий перевод. Фонд закроется после подтверждения выплат и завершения остальных операций.</p>
+          <p className="mut mt-3 text-[14px]">{translate("Участники голосуют и подписывают общий перевод. Фонд закроется после подтверждения выплат и завершения остальных операций.")}</p>
         </section>
       ) : !blocked && nothingPayable ? (
         <section className="card">
-          <h2 className="text-xl font-extrabold">Нет остатка для выплаты</h2>
-          <p className="mut mt-1.5 text-sm">Закрытие завершится, когда подтвердятся ожидаемые пополнения и закончатся текущие операции.</p>
+          <h2 className="text-xl font-extrabold">{translate("Нет остатка для выплаты")}</h2>
+          <p className="mut mt-1.5 text-sm">{translate("Закрытие завершится, когда подтвердятся ожидаемые пополнения и закончатся текущие операции.")}</p>
           {finishError != null && <div className="mt-3"><Alert variant="destructive">{errorText(finishError)}</Alert></div>}
           {isOwner && (
             <button type="button" className="btn btn-bo mt-4" onClick={finish} disabled={finishing}>
-              {finishing && <Spinner />}
-              Проверить и завершить закрытие
-            </button>
+              {finishing && <Spinner />}{translate("Проверить и завершить закрытие")}</button>
           )}
         </section>
       ) : isOwner ? (
         <section className="card">
-          <h2 className="text-xl font-extrabold">Создать заявку на выплату</h2>
-          <p className="mut mt-1.5 text-[14px] leading-[1.55]">После одобрения и подписания ZEC отправятся на кошельки участников с положительной долей.</p>
-          {blocked && <div className="mt-3"><Note tone="warn">Сначала устраните препятствия выше: сервер не создаст заявку.</Note></div>}
+          <h2 className="text-xl font-extrabold">{translate("Создать заявку на выплату")}</h2>
+          <p className="mut mt-1.5 text-[14px] leading-[1.55]">{translate("После одобрения и подписания ZEC отправятся на кошельки участников с положительной долей.")}</p>
+          {blocked && <div className="mt-3"><Note tone="warn">{translate("Сначала устраните препятствия выше: сервер не создаст заявку.")}</Note></div>}
           <form onSubmit={(e) => void form.handleSubmit(() => createMutation.mutate())(e)} noValidate>
-            <Field id="closing-fee" label="Лимит комиссии" error={form.formState.errors.maxFee?.message} hint="Предложено сервером. Если изменить, сервер пересчитает доли под новую комиссию.">
+            <Field id="closing-fee" label={translate("Лимит комиссии")} error={form.formState.errors.maxFee?.message} hint={translate("Предложено сервером. Если изменить, сервер пересчитает доли под новую комиссию.")}>
               <FormMoneyInput id="closing-fee" control={form.control} name="maxFee" />
             </Field>
             <DurationSelect id="closing-hours" registration={form.register('hours')} />
             {createMutation.isError && <div className="mt-4"><Alert variant="destructive">{errorText(createMutation.error)}</Alert></div>}
             <button type="submit" className="btn btn-bg mt-5" disabled={createMutation.isPending || blocked}>
-              {createMutation.isPending && <Spinner className="text-white" />}
-              Создать заявку на выплату
-            </button>
+              {createMutation.isPending && <Spinner className="text-white" />}{translate("Создать заявку на выплату")}</button>
           </form>
         </section>
       ) : (
-        <Note>Заявку на выплату создаёт владелец фонда. Когда она появится, здесь будет ссылка на голосование.</Note>
+        <Note>{translate("Заявку на выплату создаёт владелец фонда. Когда она появится, здесь будет ссылка на голосование.")}</Note>
       )}
     </>
   )
@@ -305,16 +296,15 @@ export function ClosingPage() {
   return (
     <div className="stagger space-y-6">
       <PageHeader
-        title="Закрытие фонда"
+        title={translate("Закрытие фонда")}
         badges={<FundStatusBadge status={fund.status} />}
-        subtitle={fund.ends_at ? `Срок фонда: до ${formatDateTime(fund.ends_at)}` : 'Выплата остатка участникам'}
+        subtitle={fund.ends_at ? translate("Срок фонда: до {0}", formatDateTime(fund.ends_at)) : translate("Выплата остатка участникам")}
       />
 
       <section className="card !p-[22px_26px]">
         <Stages stage={closingStage(fund.status)} />
         {fund.status === 'active' && (
-          <p className="mut mt-4 text-[14px] leading-[1.55]">
-            При закрытии заявки на голосовании отменяются. Владелец создаёт заявку на выплату, а подписанты одобряют и подписывают перевод. Участники с положительным чистым вкладом получают свою часть остатка. {fund.ends_at && 'Когда наступит срок фонда, закрытие начнётся автоматически.'}
+          <p className="mut mt-4 text-[14px] leading-[1.55]">{translate("При закрытии заявки на голосовании отменяются. Владелец создаёт заявку на выплату, а подписанты одобряют и подписывают перевод. Участники с положительным чистым вкладом получают свою часть остатка. ")}{fund.ends_at && translate("Когда наступит срок фонда, закрытие начнётся автоматически.")}
           </p>
         )}
       </section>
@@ -323,8 +313,8 @@ export function ClosingPage() {
         <div role="status" className="row rounded-[20px] border border-[#CDE6D5] bg-[#F0F9F3] px-5 py-4 text-[#0F5C3A]">
           <Lock className="size-6 flex-none" strokeWidth={1.8} />
           <div>
-            <p className="text-[17px] font-extrabold">Фонд закрыт</p>
-            <p className="text-[14px]">Расчёт по фонду завершён. История фонда и заявок доступна для просмотра.</p>
+            <p className="text-[17px] font-extrabold">{translate("Фонд закрыт")}</p>
+            <p className="text-[14px]">{translate("Расчёт по фонду завершён. История фонда и заявок доступна для просмотра.")}</p>
           </div>
         </div>
       )}
@@ -332,16 +322,16 @@ export function ClosingPage() {
       {fund.status === 'active' && (
         <>
           {closingQuery.isError && <ErrorState error={closingQuery.error} onRetry={() => void closingQuery.refetch()} />}
-          {closingQuery.data && <ClosingBlockers fundId={fundId} title="Что мешает закрытию фонда" blockers={closingQuery.data.blockers} />}
+          {closingQuery.data && <ClosingBlockers fundId={fundId} title={translate("Что мешает закрытию фонда")} blockers={closingQuery.data.blockers} />}
           <section className="card">
-            <h2 className="text-xl font-extrabold">Начать закрытие</h2>
+            <h2 className="text-xl font-extrabold">{translate("Начать закрытие")}</h2>
             {isOwner ? (
               <>
-                <p className="mut mt-1.5 text-[14px]">Доступно владельцу. Действие нельзя отменить.</p>
-                <button type="button" className="btn btn-danger mt-4" disabled={!closingQuery.data || closingQuery.data.blockers.length > 0} onClick={() => setConfirming(true)}>Начать закрытие</button>
+                <p className="mut mt-1.5 text-[14px]">{translate("Доступно владельцу. Действие нельзя отменить.")}</p>
+                <button type="button" className="btn btn-danger mt-4" disabled={!closingQuery.data || closingQuery.data.blockers.length > 0} onClick={() => setConfirming(true)}>{translate("Начать закрытие")}</button>
               </>
             ) : (
-              <p className="mut mt-1.5 text-[14px]">Начать закрытие может только владелец фонда.</p>
+              <p className="mut mt-1.5 text-[14px]">{translate("Начать закрытие может только владелец фонда.")}</p>
             )}
           </section>
         </>
@@ -371,19 +361,17 @@ export function ClosingPage() {
 
       {(fund.status === 'active' || fund.status === 'closing' || fund.status === 'closed') && <PayoutAddressCard fundId={fundId} locked={fund.status === 'closed'} />}
 
-      <Modal open={confirming} onClose={() => setConfirming(false)} title="Начать закрытие фонда?">
+      <Modal open={confirming} onClose={() => setConfirming(false)} title={translate("Начать закрытие фонда?")}>
         <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-[1.55]">
-          <li>Заявки на голосовании будут отменены, новые не принимаются.</li>
-          <li>Копилки должны быть пусты и закрыты, займы возвращены или списаны.</li>
-          <li>Остаток уйдёт на Zcash-кошельки участников с положительными чистыми вкладами после голосования и подписи.</li>
+          <li>{translate("Заявки на голосовании будут отменены, новые не принимаются.")}</li>
+          <li>{translate("Копилки должны быть пусты и закрыты, займы возвращены или списаны.")}</li>
+          <li>{translate("Остаток уйдёт на Zcash-кошельки участников с положительными чистыми вкладами после голосования и подписи.")}</li>
         </ul>
         {startMutation.isError && <div className="mt-4"><Alert variant="destructive">{errorText(startMutation.error)}</Alert></div>}
         <div className="mt-6 flex flex-wrap justify-end gap-2.5">
-          <button type="button" className="btn btn-bo" onClick={() => setConfirming(false)}>Отмена</button>
+          <button type="button" className="btn btn-bo" onClick={() => setConfirming(false)}>{translate("Отмена")}</button>
           <button type="button" className="btn btn-danger" disabled={startMutation.isPending} onClick={() => startMutation.mutate()}>
-            {startMutation.isPending && <Spinner className="text-white" />}
-            Начать закрытие
-          </button>
+            {startMutation.isPending && <Spinner className="text-white" />}{translate("Начать закрытие")}</button>
         </div>
       </Modal>
     </div>
